@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:cindrium"
+  },
+  "pattern": [
+    "XXX",
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:cindrium_leggings"
+  },
+  "type": "minecraft:crafting_shaped"
+}

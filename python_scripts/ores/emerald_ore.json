@@ -1,0 +1,14 @@
+{
+  "name": "emerald_ore",
+  "colors": {
+    "highlight": "#7CF29A",
+    "base": "#29C255",
+    "shadow": "#147A34"
+  },
+  "background": "stone",
+  "clusters": 2,
+  "cluster_size": 5,
+  "sparkle": true,
+  "grain": 8,
+  "seed": 1801
+}

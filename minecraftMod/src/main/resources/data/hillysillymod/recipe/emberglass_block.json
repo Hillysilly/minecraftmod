@@ -1,0 +1,15 @@
+{
+  "category": "building",
+  "key": {
+    "#": "hillysillymod:emberglass"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "hillysillymod:emberglass_block"
+  },
+  "type": "minecraft:crafting_shaped"
+}

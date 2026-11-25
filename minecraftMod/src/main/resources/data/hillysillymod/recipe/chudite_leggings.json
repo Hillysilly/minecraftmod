@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:chudite"
+  },
+  "pattern": [
+    "XXX",
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:chudite_leggings"
+  },
+  "type": "minecraft:crafting_shaped"
+}

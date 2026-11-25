@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "P": "minecraft:sticky_piston",
+    "R": "minecraft:redstone_block",
+    "S": "hillysillymod:sunken_silver"
+  },
+  "pattern": [
+    "SPS",
+    "SRS",
+    "SPS"
+  ],
+  "result": {
+    "id": "hillysillymod:motor"
+  },
+  "type": "minecraft:crafting_shaped"
+}

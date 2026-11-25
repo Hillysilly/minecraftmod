@@ -1,0 +1,54 @@
+{
+  "name": "balance_gem",
+  "display_name": "Balance",
+  "colors": {
+    "highlight": "#FFFFFF",
+    "base": "#000000",
+    "shadow": "#000000"
+  },
+  "textures": {
+    "ore_template": "emerald",
+    "storage_template": "netherite",
+    "item_template": "emerald",
+    "tool_template": "netherite",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "enabled": false
+  },
+  "alloy": {
+    "ingredients": [
+      { "item": "hillysillymod:yang_gem", "count": 3 },
+      { "item": "hillysillymod:yin_gem", "count": 3 }
+    ],
+    "count": 1
+  },
+
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "iron"
+  },
+  "tool": {
+    "durability": 2500,
+    "mining_speed": 12.0,
+    "attack_damage_bonus": 5,
+    "enchantment_value": 14,
+    "mining_level": "netherite"
+  },
+  "armor": {
+    "durability_multiplier": 45,
+    "defense": { "helmet": 3, "chestplate": 8, "leggings": 6, "boots": 3 },
+    "toughness": 3.0,
+    "knockback_resistance": 0.0,
+    "enchantment_value": 20,
+    "equip_sound": "diamond"
+  },
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:night_vision"
+    }
+  ]
+
+}

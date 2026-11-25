@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:yang_gem"
+  },
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:yang_gem_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

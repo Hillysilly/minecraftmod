@@ -1,0 +1,102 @@
+{
+  "name": "emberglass",
+  "display_name": "Emberglass",
+  "colors": {
+    "highlight": "#ffd08a",
+    "base": "#f0642a",
+    "shadow": "#8c2410"
+  },
+  "textures": {
+    "ore_template": "redstone",
+    "storage_template": "amethyst",
+    "item_template": "amethyst",
+    "tool_template": "diamond",
+    "armor_template": "golden"
+  },
+  "ore": {
+    "harvest_level": "diamond",
+    "hardness": 7.0,
+    "blast_resistance": 12.0,
+    "deepslate_hardness": 8.0,
+    "deepslate_variant": false,
+    "experience": {
+      "min": 5,
+      "max": 10
+    },
+    "drops": {
+      "min": 2,
+      "max": 5
+    },
+    "raw_item": false
+  },
+  "storage_block": {
+    "hardness": 9.0,
+    "blast_resistance": 12.0,
+    "harvest_level": "enderite"
+  },
+  "worldgen": {
+    "naturally_spawns": true,
+    "dimension": "nether",
+    "vein_size": 4,
+    "veins_per_chunk": 3,
+    "min_y": 12,
+    "max_y": 45
+  },
+  "smithing": {
+    "tools": false,
+    "base_armor": "cindrium",
+    "template": {
+      "texture": "flow",
+      "block": "minecraft:magma_block",
+      "craft": [
+        {
+          "item": "minecraft:blaze_rod",
+          "count": 1
+        },
+        {
+          "item": "minecraft:magma_block",
+          "count": 4
+        },
+        {
+          "item": "hillysillymod:cindrium",
+          "count": 2
+        }
+      ]
+    }
+  },
+  "tool": {
+    "durability": 2500,
+    "mining_speed": 11.0,
+    "attack_damage_bonus": 4.0,
+    "enchantment_value": 18,
+    "mining_level": "diamond"
+  },
+  "armor": {
+    "durability_multiplier": 45,
+    "defense": {
+      "helmet": 3,
+      "chestplate": 7,
+      "leggings": 6,
+      "boots": 3
+    },
+    "toughness": 4.0,
+    "knockback_resistance": 0.2,
+    "enchantment_value": 18,
+    "equip_sound": "netherite"
+  },
+  "abilities": [
+    {
+      "ability": "ignite_on_hit",
+      "seconds": 6
+    },
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:fire_resistance"
+    },
+    {
+      "ability": "reflect_damage",
+      "fraction": 0.3,
+      "pieces": 3
+    }
+  ]
+}

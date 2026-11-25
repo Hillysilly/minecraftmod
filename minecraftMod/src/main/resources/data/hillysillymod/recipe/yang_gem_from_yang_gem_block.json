@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:yang_gem_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:yang_gem"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

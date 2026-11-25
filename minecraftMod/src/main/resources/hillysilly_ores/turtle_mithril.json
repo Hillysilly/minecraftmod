@@ -1,0 +1,157 @@
+{
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "params": {
+        "amplifier": 0,
+        "effect": "minecraft:water_breathing",
+        "pieces": 2,
+        "show_icon": true
+      },
+      "trigger": "worn"
+    },
+    {
+      "ability": "set_effect",
+      "params": {
+        "amplifier": 0,
+        "effect": "minecraft:resistance",
+        "pieces": 4,
+        "show_icon": true
+      },
+      "trigger": "worn"
+    },
+    {
+      "ability": "set_attribute",
+      "params": {
+        "amount": -0.3,
+        "attribute": "minecraft:movement_speed",
+        "operation": "add_multiplied_base",
+        "pieces": 4
+      },
+      "trigger": "worn"
+    }
+  ],
+  "alloy": {
+    "count": 1,
+    "enabled": true,
+    "ingredients": [
+      {
+        "count": 1,
+        "item": "hillysillymod:drowned_mithril"
+      },
+      {
+        "count": 1,
+        "item": "hillysillymod:ancient_scute"
+      },
+      {
+        "count": 1,
+        "item": "hillysillymod:acid_glue"
+      }
+    ]
+  },
+  "armor": {
+    "crafted": false,
+    "defense": {
+      "boots": 3,
+      "chestplate": 8,
+      "helmet": 4,
+      "leggings": 7
+    },
+    "durability_multiplier": 52,
+    "enabled": true,
+    "enchantment_value": 15,
+    "equip_sound": "turtle",
+    "knockback_resistance": 0.2,
+    "toughness": 4.0
+  },
+  "colors": {
+    "base": "#57853f",
+    "highlight": "#e3e0a8",
+    "shadow": "#23361c"
+  },
+  "display_name": "Turtle Mithril",
+  "name": "turtle_mithril",
+  "ore": {
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": false,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": false,
+    "experience": {
+      "max": 7,
+      "min": 3
+    },
+    "hardness": 3.0,
+    "harvest_level": "iron",
+    "raw_item": false
+  },
+  "smithing": {
+    "armor": false,
+    "base_armor": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": false,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:stone",
+      "count": 2,
+      "craft": [],
+      "duplicate": true,
+      "enabled": false,
+      "material": "#c:gems/diamond",
+      "texture": "netherite_upgrade"
+    },
+    "tools": false
+  },
+  "storage_block": {
+    "blast_resistance": 6.0,
+    "enabled": false,
+    "hardness": 5.0,
+    "harvest_level": "iron"
+  },
+  "textures": {
+    "armor_template": "netherite",
+    "item_template": "shard",
+    "ore_rock": "stone",
+    "ore_template": "diamond",
+    "raw_template": "raw_iron",
+    "storage_template": "diamond",
+    "tool_template": "diamond"
+  },
+  "tool": {
+    "attack_damage_bonus": 3.0,
+    "boomerang": false,
+    "dagger": false,
+    "durability": 1561,
+    "enabled": false,
+    "enchantment_value": 10,
+    "mining_level": "diamond",
+    "mining_speed": 8.0,
+    "scythe": false,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#minecraft:is_overworld",
+    "deep_sea": true,
+    "dimension": "overworld",
+    "discard_chance_on_air_exposure": 0.0,
+    "max_y": 16,
+    "min_y": -64,
+    "naturally_spawns": false,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 8,
+    "veins_per_chunk": 2
+  }
+}

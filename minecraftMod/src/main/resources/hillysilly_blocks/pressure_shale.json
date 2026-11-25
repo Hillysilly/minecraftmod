@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#3d4c58",
+    "highlight": "#8496a5",
+    "shadow": "#161d24"
+  },
+  "contrast": 1.0,
+  "display_name": "Pressure Shale",
+  "drops": null,
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "color_gray",
+  "name": "pressure_shale",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "tuff",
+  "template": "tuff",
+  "tool": "pickaxe"
+}

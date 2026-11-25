@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "hillysillymod:abyssal_aquamarine"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "hillysillymod:abyssal_aquamarine"
+      }
+    ]
+  }
+}

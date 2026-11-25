@@ -1,0 +1,8 @@
+{
+  "addition": "minecraft:gold_ingot",
+  "base": "hillysillymod:titanium",
+  "result": {
+    "id": "hillysillymod:gold_titanium_alloy"
+  },
+  "type": "minecraft:smithing_transform"
+}

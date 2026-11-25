@@ -1,0 +1,19 @@
+{
+  "type": "hillysillymod:brimstone_patch",
+  "config": {
+    "radius": {
+      "type": "minecraft:uniform",
+      "min_inclusive": 4,
+      "max_inclusive": 8
+    },
+    "core": {
+      "Name": "hillysillymod:poison_core"
+    },
+    "crust": {
+      "Name": "hillysillymod:brimstone_crust"
+    },
+    "rim": {
+      "Name": "hillysillymod:bleached_reefrock"
+    }
+  }
+}

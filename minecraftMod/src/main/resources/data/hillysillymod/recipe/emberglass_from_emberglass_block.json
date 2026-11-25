@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:emberglass_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:emberglass"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

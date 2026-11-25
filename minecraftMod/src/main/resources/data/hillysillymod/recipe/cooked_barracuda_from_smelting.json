@@ -1,0 +1,10 @@
+{
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": "hillysillymod:raw_barracuda",
+  "result": {
+    "id": "hillysillymod:cooked_barracuda"
+  },
+  "type": "minecraft:smelting"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "redstone_ore",
+  "colors": {
+    "highlight": "#FF6B6B",
+    "base": "#D42A2A",
+    "shadow": "#8E1111"
+  },
+  "background": "stone",
+  "clusters": 5,
+  "cluster_size": 5,
+  "sparkle": false,
+  "grain": 8,
+  "seed": 1601
+}

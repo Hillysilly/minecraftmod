@@ -1,0 +1,113 @@
+{
+  "abilities": [],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 2,
+      "chestplate": 6,
+      "helmet": 2,
+      "leggings": 5
+    },
+    "durability_multiplier": 20,
+    "enabled": true,
+    "enchantment_value": 22,
+    "equip_sound": "gold",
+    "knockback_resistance": 0.0,
+    "toughness": 1.0
+  },
+  "colors": {
+    "base": "#9bd44a",
+    "highlight": "#e8ffb0",
+    "shadow": "#4a7a1c"
+  },
+  "display_name": "Cindrium",
+  "name": "cindrium",
+  "ore": {
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": false,
+    "drops": {
+      "max": 2,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 5,
+      "min": 2
+    },
+    "hardness": 3.0,
+    "harvest_level": "iron",
+    "raw_item": false
+  },
+  "smithing": {
+    "armor": false,
+    "base_armor": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": false,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:netherrack",
+      "count": 2,
+      "craft": [],
+      "duplicate": true,
+      "enabled": false,
+      "material": "#c:gems/diamond",
+      "texture": "netherite_upgrade"
+    },
+    "tools": false
+  },
+  "storage_block": {
+    "blast_resistance": 6.0,
+    "enabled": true,
+    "hardness": 5.0,
+    "harvest_level": "iron"
+  },
+  "textures": {
+    "armor_template": "golden",
+    "item_template": "quartz",
+    "ore_rock": "netherrack",
+    "ore_template": "nether_quartz",
+    "raw_template": "raw_iron",
+    "storage_template": "emerald",
+    "tool_template": "golden"
+  },
+  "tool": {
+    "attack_damage_bonus": 2.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 900,
+    "enabled": true,
+    "enchantment_value": 22,
+    "mining_level": "diamond",
+    "mining_speed": 9.0,
+    "scythe": true,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#minecraft:is_nether",
+    "deep_sea": false,
+    "dimension": "nether",
+    "discard_chance_on_air_exposure": 0.0,
+    "max_y": 116,
+    "min_y": 12,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 10,
+    "veins_per_chunk": 12
+  }
+}

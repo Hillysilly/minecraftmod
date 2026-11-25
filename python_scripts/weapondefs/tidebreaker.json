@@ -1,0 +1,76 @@
+{
+  "_comment": [
+    "A longsword of the deep: blue from pommel to point, a crescent guard,",
+    "and a faceted blade fading from blue at the ridge to white at the edge,",
+    "honed to a true point. The first weapon here drawn as a hand-built 3D",
+    "model rather than a recoloured or painted sprite; the model, its sheet",
+    "and its inventory icon are all in orekit/sword3d.py."
+  ],
+  "name": "tidebreaker",
+  "display_name": "Soul Tide",
+
+  "_colors": [
+    "Only the icon's generic parts read these - the model and its sheet are",
+    "painted in sword3d.py, where the blues sit beside the shapes they colour."
+  ],
+  "colors": {
+    "highlight": "#cfe9ff",
+    "base": "#3d7fe0",
+    "shadow": "#0b1f4d"
+  },
+
+  "texture": { "model": "wave_sword" },
+
+  "_combo": [
+    "Swings chain: a jab, a slash to the left, a slash up and to the right,",
+    "then a blow from above, and round again. Stop swinging for a second and",
+    "it starts over from the jab."
+  ],
+  "combo": true,
+
+  "_charge": [
+    "Hold use to charge: the wielder is driven forward along where they look",
+    "for as long as it is held, up to three seconds, and anything in the way",
+    "takes a spear's hit - damage from the speed of the charge."
+  ],
+  "charge": true,
+
+  "durability": 2400,
+  "damage": 11.0,
+  "attack_speed": 1.6,
+  "enchantment_value": 18,
+  "repair": "hillysillymod:abyssal_aquamarine",
+
+  "_numbers": [
+    "11 damage at vanilla's sword speed of 1.6 is 17.6 a second - well past",
+    "a netherite sword's 12.8. No extra knockback. Durability a",
+    "little over netherite's 2031, and a high enchantment value, because a",
+    "sword this made is one worth putting a table's best on."
+  ],
+
+  "_tags": [
+    "The sword tags, for the reason the Fredy Sword and the Jingu Bang have",
+    "them: they are what pull an item into the sword enchantments."
+  ],
+  "tags": [
+    "swords",
+    "breaks_decorated_pots"
+  ],
+
+  "_recipe": [
+    "An abyssal aquamarine sword for the grip with two souls above it as the",
+    "blade, in a sword's own pattern, walled in by six abyssal aquamarine."
+  ],
+  "recipe": {
+    "pattern": [
+      "AOA",
+      "AOA",
+      "AWA"
+    ],
+    "key": {
+      "A": "hillysillymod:abyssal_aquamarine",
+      "O": "hillysillymod:soul",
+      "W": "hillysillymod:abyssal_aquamarine_sword"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "category": "equipment",
+  "key": {
+    "B": "hillysillymod:tungsten_boots",
+    "C": "minecraft:crying_obsidian",
+    "M": "minecraft:magma_block",
+    "S": "hillysillymod:scoria"
+  },
+  "pattern": [
+    "S S",
+    "MBM",
+    "C C"
+  ],
+  "result": {
+    "id": "hillysillymod:tungsten_titanium_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

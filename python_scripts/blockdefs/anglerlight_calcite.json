@@ -1,0 +1,17 @@
+{
+  "name": "anglerlight_calcite",
+  "display_name": "Anglerlight Calcite",
+  "_why": "The one pale thing down there. Calcite already reads as something that grew rather than was laid down, and a sickly green-white is the colour of the only light in the abyss.",
+  "template": "calcite",
+  "colors": {
+    "highlight": "#e6ffe8",
+    "base": "#9fc4a6",
+    "shadow": "#41564a"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 0.75,
+  "blast_resistance": 0.75,
+  "sound": "calcite",
+  "map_color": "color_light_gray"
+}

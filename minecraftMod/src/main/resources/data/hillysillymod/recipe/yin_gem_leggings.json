@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:yin_gem"
+  },
+  "pattern": [
+    "XXX",
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:yin_gem_leggings"
+  },
+  "type": "minecraft:crafting_shaped"
+}

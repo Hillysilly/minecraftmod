@@ -1,0 +1,192 @@
+{
+  "abilities": {
+    "harpoon": {
+      "item_swap": {
+        "component": "hillysillymod:harpooned",
+        "doc": "while the line is out the trident is gone: the slot shows the rope",
+        "suffix": "tether",
+        "texture": "lead"
+      },
+      "notes": {
+        "riptide": "Riptide replaces the throw, so this cannot harpoon"
+      },
+      "params": {
+        "lift": {
+          "default": 0.35,
+          "doc": "upward kick added to the yank, so the target clears the ground",
+          "max": 2.0,
+          "min": 0.0,
+          "type": "number"
+        },
+        "max_distance": {
+          "default": 48.0,
+          "doc": "the line snaps rather than reeling past this many blocks",
+          "max": 128.0,
+          "min": 4.0,
+          "type": "number"
+        },
+        "pull": {
+          "default": 1.2,
+          "doc": "how hard the reel yanks, in blocks per tick",
+          "max": 5.0,
+          "min": 0.1,
+          "type": "number"
+        }
+      },
+      "summary": "the thrown trident sticks in what it hits, on a line you can reel in",
+      "tooltip": "Harpoons what it hits - right click to reel it in",
+      "trigger": "trident"
+    },
+    "harpoon_teleport": {
+      "item_swap": {
+        "component": "hillysillymod:harpooned",
+        "doc": "the line is a pearl waiting to be spent, not a rope to haul on",
+        "suffix": "warp",
+        "texture": "ender_pearl"
+      },
+      "notes": {
+        "riptide": "Riptide replaces the throw, so this cannot harpoon"
+      },
+      "params": {
+        "distance": {
+          "default": 1.6,
+          "doc": "how far behind the target to arrive, in blocks",
+          "max": 8.0,
+          "min": 0.5,
+          "type": "number"
+        },
+        "max_distance": {
+          "default": 48.0,
+          "doc": "the line snaps rather than pulling you further than this",
+          "max": 128.0,
+          "min": 4.0,
+          "type": "number"
+        }
+      },
+      "summary": "the thrown trident sticks in what it hits, and the line pulls you to it",
+      "tooltip": "Harpoons what it hits - right click to appear behind it",
+      "trigger": "trident"
+    },
+    "ignite_on_hit": {
+      "item_swap": null,
+      "notes": {},
+      "params": {
+        "seconds": {
+          "default": 4.0,
+          "doc": "how long the target burns",
+          "max": 60.0,
+          "min": 0.5,
+          "type": "number"
+        }
+      },
+      "summary": "sets whatever this ore's weapon hits on fire",
+      "tooltip": "Sets targets alight for %ss",
+      "trigger": "melee_hit"
+    },
+    "oathbound": {
+      "item_swap": null,
+      "notes": {},
+      "params": {
+        "warn": {
+          "default": true,
+          "doc": "put the line above on the tooltip; false leaves the curse to be discovered",
+          "type": "bool"
+        }
+      },
+      "summary": "the weapon turns on its wielder the moment it lands a hit on anything",
+      "tooltip": "Bound: it turns on anyone who swings it",
+      "trigger": "melee_hit"
+    },
+    "reflect_damage": {
+      "item_swap": null,
+      "notes": {},
+      "params": {
+        "fraction": {
+          "default": 0.25,
+          "doc": "the share sent back, 0 to 1",
+          "max": 1.0,
+          "min": 0.0,
+          "type": "number"
+        },
+        "pieces": {
+          "default": 4,
+          "doc": "pieces that must be worn",
+          "max": 4,
+          "min": 1,
+          "type": "int"
+        }
+      },
+      "summary": "returns a share of any melee damage to whoever dealt it",
+      "tooltip": "%s: returns %s%% of melee damage",
+      "trigger": "hurt"
+    },
+    "set_attribute": {
+      "item_swap": null,
+      "notes": {},
+      "params": {
+        "amount": {
+          "doc": "how much to add",
+          "max": 1024.0,
+          "min": -1024.0,
+          "type": "number"
+        },
+        "attribute": {
+          "doc": "the attribute, e.g. minecraft:movement_speed",
+          "type": "id"
+        },
+        "operation": {
+          "default": "add_value",
+          "doc": "vanilla's own names: add_value is flat, the others scale",
+          "type": "choice",
+          "values": [
+            "add_value",
+            "add_multiplied_base",
+            "add_multiplied_total"
+          ]
+        },
+        "pieces": {
+          "default": 4,
+          "doc": "pieces that must be worn",
+          "max": 4,
+          "min": 1,
+          "type": "int"
+        }
+      },
+      "summary": "an attribute modifier, for as long as enough of the set is worn",
+      "tooltip": "%s: %s %s",
+      "trigger": "worn"
+    },
+    "set_effect": {
+      "item_swap": null,
+      "notes": {},
+      "params": {
+        "amplifier": {
+          "default": 0,
+          "doc": "0 is level I",
+          "max": 9,
+          "min": 0,
+          "type": "int"
+        },
+        "effect": {
+          "doc": "the mob effect, e.g. minecraft:water_breathing",
+          "type": "id"
+        },
+        "pieces": {
+          "default": 4,
+          "doc": "pieces that must be worn; 4 is a full set",
+          "max": 4,
+          "min": 1,
+          "type": "int"
+        },
+        "show_icon": {
+          "default": true,
+          "doc": "show the effect's icon in the HUD",
+          "type": "bool"
+        }
+      },
+      "summary": "a potion effect, for as long as enough of the set is worn",
+      "tooltip": "%s: %s",
+      "trigger": "worn"
+    }
+  }
+}

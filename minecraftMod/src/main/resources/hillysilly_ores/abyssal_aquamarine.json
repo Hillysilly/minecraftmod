@@ -1,0 +1,170 @@
+{
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "params": {
+        "amplifier": 0,
+        "effect": "minecraft:water_breathing",
+        "pieces": 4,
+        "show_icon": true
+      },
+      "trigger": "worn"
+    },
+    {
+      "ability": "set_effect",
+      "params": {
+        "amplifier": 0,
+        "effect": "minecraft:dolphins_grace",
+        "pieces": 2,
+        "show_icon": true
+      },
+      "trigger": "worn"
+    },
+    {
+      "ability": "set_attribute",
+      "params": {
+        "amount": 0.1,
+        "attribute": "minecraft:movement_speed",
+        "operation": "add_multiplied_total",
+        "pieces": 4
+      },
+      "trigger": "worn"
+    },
+    {
+      "ability": "harpoon_teleport",
+      "params": {
+        "distance": 1.6,
+        "max_distance": 48.0
+      },
+      "trigger": "trident"
+    }
+  ],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 4,
+      "chestplate": 9,
+      "helmet": 4,
+      "leggings": 8
+    },
+    "durability_multiplier": 675,
+    "enabled": true,
+    "enchantment_value": 18,
+    "equip_sound": "netherite",
+    "knockback_resistance": 0.2,
+    "toughness": 3.5
+  },
+  "colors": {
+    "base": "#1d134d",
+    "highlight": "#d1d2ff",
+    "shadow": "#1a1945"
+  },
+  "display_name": "Abyssal Aquamarine",
+  "name": "abyssal_aquamarine",
+  "ore": {
+    "blast_resistance": 12.0,
+    "deepslate_hardness": 8.0,
+    "deepslate_variant": true,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 10,
+      "min": 5
+    },
+    "hardness": 7.0,
+    "harvest_level": "netherite",
+    "raw_item": false
+  },
+  "smithing": {
+    "armor": true,
+    "base_armor": {
+      "display_name": "Drowned Mithril",
+      "material": "drowned_mithril",
+      "vanilla": false
+    },
+    "base_tool": {
+      "display_name": "Drowned Mithril",
+      "has_trident": true,
+      "material": "drowned_mithril",
+      "vanilla": false,
+      "weapon_kinds": [
+        "scythe",
+        "dagger",
+        "boomerang"
+      ]
+    },
+    "enabled": true,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:dark_prismarine",
+      "count": 2,
+      "craft": [
+        {
+          "count": 1,
+          "item": "minecraft:heart_of_the_sea"
+        },
+        {
+          "count": 4,
+          "item": "minecraft:prismarine_crystals"
+        },
+        {
+          "count": 2,
+          "item": "hillysillymod:abyssal_aquamarine"
+        }
+      ],
+      "duplicate": true,
+      "enabled": true,
+      "material": "#c:gems/diamond",
+      "texture": "silence"
+    },
+    "tools": true
+  },
+  "storage_block": {
+    "blast_resistance": 12.0,
+    "enabled": true,
+    "hardness": 9.0,
+    "harvest_level": "netherite"
+  },
+  "textures": {
+    "armor_template": "netherite",
+    "item_template": "diamond",
+    "ore_rock": "stone",
+    "ore_template": "diamond",
+    "raw_template": "raw_iron",
+    "storage_template": "diamond",
+    "tool_template": "netherite"
+  },
+  "tool": {
+    "attack_damage_bonus": 5.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 4500,
+    "enabled": true,
+    "enchantment_value": 18,
+    "mining_level": "enderite",
+    "mining_speed": 17.0,
+    "scythe": true,
+    "trident": true
+  },
+  "worldgen": {
+    "biomes": "#hillysillymod:is_deep_sea",
+    "deep_sea": false,
+    "dimension": "overworld",
+    "discard_chance_on_air_exposure": 0.5,
+    "max_y": 75,
+    "min_y": -64,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 7,
+    "veins_per_chunk": 4
+  }
+}

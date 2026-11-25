@@ -1,0 +1,19 @@
+{
+  "category": "equipment",
+  "key": {
+    "A": "hillysillymod:tungsten_titanium_alloy",
+    "K": "hillysillymod:typhoon_coolant",
+    "M": "hillysillymod:motor",
+    "R": "hillysillymod:nether_star_reactor",
+    "T": "hillysillymod:tungsten_chestplate"
+  },
+  "pattern": [
+    " K ",
+    "ARA",
+    "MTM"
+  ],
+  "result": {
+    "id": "hillysillymod:tungsten_titanium_chestplate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

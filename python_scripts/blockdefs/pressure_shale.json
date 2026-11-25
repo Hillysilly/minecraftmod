@@ -1,0 +1,17 @@
+{
+  "name": "pressure_shale",
+  "display_name": "Pressure Shale",
+  "_why": "Tuff's banding reads as rock that has been squeezed, which is the whole idea of the deep: the depth mechanic is the water pressing on you and this is what it does to stone.",
+  "template": "tuff",
+  "colors": {
+    "highlight": "#8496a5",
+    "base": "#3d4c58",
+    "shadow": "#161d24"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "tuff",
+  "map_color": "color_gray"
+}

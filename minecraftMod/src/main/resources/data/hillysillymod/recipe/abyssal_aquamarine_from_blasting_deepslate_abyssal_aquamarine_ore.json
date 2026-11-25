@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "abyssal_aquamarine",
+  "ingredient": "hillysillymod:deepslate_abyssal_aquamarine_ore",
+  "result": {
+    "id": "hillysillymod:abyssal_aquamarine"
+  },
+  "type": "minecraft:blasting"
+}

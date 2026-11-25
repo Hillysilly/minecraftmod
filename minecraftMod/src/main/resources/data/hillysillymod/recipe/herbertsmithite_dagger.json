@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#hillysillymod:herbertsmithite_tool_materials"
+  },
+  "pattern": [
+    "X",
+    "#"
+  ],
+  "result": {
+    "id": "hillysillymod:herbertsmithite_dagger"
+  },
+  "type": "minecraft:crafting_shaped"
+}

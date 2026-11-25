@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:herbertsmithite_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:herbertsmithite"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

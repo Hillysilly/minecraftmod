@@ -1,0 +1,6 @@
+{
+  "biomes": "#hillysillymod:is_deep_sea",
+  "features": "hillysillymod:ore_voidsteel",
+  "step": "underground_ores",
+  "type": "forge:add_features"
+}

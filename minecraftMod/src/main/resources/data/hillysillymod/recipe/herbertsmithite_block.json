@@ -1,0 +1,15 @@
+{
+  "category": "building",
+  "key": {
+    "#": "hillysillymod:herbertsmithite"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "hillysillymod:herbertsmithite_block"
+  },
+  "type": "minecraft:crafting_shaped"
+}

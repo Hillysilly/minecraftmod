@@ -1,0 +1,113 @@
+{
+  "abilities": [],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 2,
+      "chestplate": 2,
+      "helmet": 2,
+      "leggings": 2
+    },
+    "durability_multiplier": 70,
+    "enabled": true,
+    "enchantment_value": 20,
+    "equip_sound": "diamond",
+    "knockback_resistance": 0.0,
+    "toughness": 0.0
+  },
+  "colors": {
+    "base": "#ffffff",
+    "highlight": "#b5b0b0",
+    "shadow": "#5c5151"
+  },
+  "display_name": "Yang Gem",
+  "name": "yang_gem",
+  "ore": {
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": true,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 9,
+      "min": 4
+    },
+    "hardness": 3.0,
+    "harvest_level": "diamond",
+    "raw_item": false
+  },
+  "smithing": {
+    "armor": false,
+    "base_armor": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": false,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:stone",
+      "count": 2,
+      "craft": [],
+      "duplicate": true,
+      "enabled": false,
+      "material": "#c:gems/diamond",
+      "texture": "netherite_upgrade"
+    },
+    "tools": false
+  },
+  "storage_block": {
+    "blast_resistance": 6.0,
+    "enabled": true,
+    "hardness": 5.0,
+    "harvest_level": "iron"
+  },
+  "textures": {
+    "armor_template": "diamond",
+    "item_template": "emerald",
+    "ore_rock": "stone",
+    "ore_template": "emerald",
+    "raw_template": "raw_iron",
+    "storage_template": "netherite",
+    "tool_template": "netherite"
+  },
+  "tool": {
+    "attack_damage_bonus": 2.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 3200,
+    "enabled": true,
+    "enchantment_value": 14,
+    "mining_level": "diamond",
+    "mining_speed": 4.0,
+    "scythe": true,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#minecraft:is_overworld",
+    "deep_sea": false,
+    "dimension": "overworld",
+    "discard_chance_on_air_exposure": 0.4,
+    "max_y": 24,
+    "min_y": -60,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 6,
+    "veins_per_chunk": 3
+  }
+}

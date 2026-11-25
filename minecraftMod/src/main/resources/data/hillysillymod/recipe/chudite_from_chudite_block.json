@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:chudite_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:chudite"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

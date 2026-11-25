@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:enderite_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:enderite"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

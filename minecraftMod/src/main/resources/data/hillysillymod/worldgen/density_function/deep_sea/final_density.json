@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:interpolated",
+  "argument": {
+    "type": "minecraft:min",
+    "argument1": "hillysillymod:deep_sea/base_density",
+    "argument2": "hillysillymod:deep_sea/cheese_caves"
+  }
+}

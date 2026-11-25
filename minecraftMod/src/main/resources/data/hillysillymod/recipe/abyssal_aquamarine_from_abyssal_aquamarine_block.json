@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:abyssal_aquamarine_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:abyssal_aquamarine"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

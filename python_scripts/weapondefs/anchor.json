@@ -1,0 +1,30 @@
+{
+  "name": "anchor",
+  "display_name": "Anchor",
+  "colors": {
+    "highlight": "#c9d6dd",
+    "base": "#5a6a75",
+    "shadow": "#20282e"
+  },
+  "texture": { "shape": "anchor" },
+
+  "durability": 900,
+  "damage": 14.0,
+  "attack_speed": 0.4,
+  "knockback": 1.5,
+  "enchantment_value": 8,
+  "repair": "minecraft:iron_ingot",
+
+  "recipe": {
+    "pattern": [
+      " C ",
+      "#I#",
+      "# #"
+    ],
+    "key": {
+      "C": "minecraft:iron_chain",
+      "I": "minecraft:iron_block",
+      "#": "minecraft:iron_ingot"
+    }
+  }
+}

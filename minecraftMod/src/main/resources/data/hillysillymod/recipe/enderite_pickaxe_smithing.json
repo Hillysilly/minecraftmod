@@ -1,0 +1,9 @@
+{
+  "addition": "#hillysillymod:enderite_tool_materials",
+  "base": "hillysillymod:voidsteel_pickaxe",
+  "result": {
+    "id": "hillysillymod:enderite_pickaxe"
+  },
+  "template": "hillysillymod:enderite_upgrade_smithing_template",
+  "type": "minecraft:smithing_transform"
+}

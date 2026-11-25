@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "group": "drowned_mithril",
+  "ingredients": [
+    "minecraft:nautilus_shell",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "minecraft:prismarine_shard",
+    "hillysillymod:drowned_mithril",
+    "hillysillymod:drowned_mithril"
+  ],
+  "result": {
+    "id": "hillysillymod:drowned_mithril_upgrade_smithing_template"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

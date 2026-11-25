@@ -1,0 +1,50 @@
+{
+  "type": "minecraft:simple_block",
+  "config": {
+    "to_place": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "data": {
+            "Name": "minecraft:skeleton_skull",
+            "Properties": {
+              "rotation": "0",
+              "powered": "false"
+            }
+          },
+          "weight": 2
+        },
+        {
+          "data": {
+            "Name": "minecraft:skeleton_skull",
+            "Properties": {
+              "rotation": "4",
+              "powered": "false"
+            }
+          },
+          "weight": 2
+        },
+        {
+          "data": {
+            "Name": "minecraft:skeleton_skull",
+            "Properties": {
+              "rotation": "8",
+              "powered": "false"
+            }
+          },
+          "weight": 2
+        },
+        {
+          "data": {
+            "Name": "minecraft:skeleton_skull",
+            "Properties": {
+              "rotation": "12",
+              "powered": "false"
+            }
+          },
+          "weight": 2
+        }
+      ]
+    }
+  }
+}

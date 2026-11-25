@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:balance_gem"
+  },
+  "pattern": [
+    "XXX",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:balance_gem_helmet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

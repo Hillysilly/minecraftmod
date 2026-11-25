@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:yin_gem_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:yin_gem"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

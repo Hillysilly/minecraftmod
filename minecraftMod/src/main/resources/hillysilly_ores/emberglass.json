@@ -1,0 +1,152 @@
+{
+  "abilities": [
+    {
+      "ability": "ignite_on_hit",
+      "params": {
+        "seconds": 6.0
+      },
+      "trigger": "melee_hit"
+    },
+    {
+      "ability": "set_effect",
+      "params": {
+        "amplifier": 0,
+        "effect": "minecraft:fire_resistance",
+        "pieces": 4,
+        "show_icon": true
+      },
+      "trigger": "worn"
+    },
+    {
+      "ability": "reflect_damage",
+      "params": {
+        "fraction": 0.3,
+        "pieces": 3
+      },
+      "trigger": "hurt"
+    }
+  ],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 3,
+      "chestplate": 7,
+      "helmet": 3,
+      "leggings": 6
+    },
+    "durability_multiplier": 45,
+    "enabled": true,
+    "enchantment_value": 18,
+    "equip_sound": "netherite",
+    "knockback_resistance": 0.2,
+    "toughness": 4.0
+  },
+  "colors": {
+    "base": "#f0642a",
+    "highlight": "#ffd08a",
+    "shadow": "#8c2410"
+  },
+  "display_name": "Emberglass",
+  "name": "emberglass",
+  "ore": {
+    "blast_resistance": 12.0,
+    "deepslate_hardness": 8.0,
+    "deepslate_variant": false,
+    "drops": {
+      "max": 5,
+      "min": 2
+    },
+    "enabled": true,
+    "experience": {
+      "max": 10,
+      "min": 5
+    },
+    "hardness": 7.0,
+    "harvest_level": "diamond",
+    "raw_item": false
+  },
+  "smithing": {
+    "armor": true,
+    "base_armor": {
+      "display_name": "Cindrium",
+      "material": "cindrium",
+      "vanilla": false
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": true,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:magma_block",
+      "count": 2,
+      "craft": [
+        {
+          "count": 1,
+          "item": "minecraft:blaze_rod"
+        },
+        {
+          "count": 4,
+          "item": "minecraft:magma_block"
+        },
+        {
+          "count": 2,
+          "item": "hillysillymod:cindrium"
+        }
+      ],
+      "duplicate": true,
+      "enabled": true,
+      "material": "#c:gems/diamond",
+      "texture": "flow"
+    },
+    "tools": false
+  },
+  "storage_block": {
+    "blast_resistance": 12.0,
+    "enabled": true,
+    "hardness": 9.0,
+    "harvest_level": "enderite"
+  },
+  "textures": {
+    "armor_template": "golden",
+    "item_template": "amethyst",
+    "ore_rock": "netherrack",
+    "ore_template": "redstone",
+    "raw_template": "raw_iron",
+    "storage_template": "amethyst",
+    "tool_template": "diamond"
+  },
+  "tool": {
+    "attack_damage_bonus": 4.0,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 2500,
+    "enabled": true,
+    "enchantment_value": 18,
+    "mining_level": "diamond",
+    "mining_speed": 11.0,
+    "scythe": true,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#minecraft:is_nether",
+    "deep_sea": false,
+    "dimension": "nether",
+    "discard_chance_on_air_exposure": 0.0,
+    "max_y": 45,
+    "min_y": 12,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 4,
+    "veins_per_chunk": 3
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#hillysillymod:tungsten_tool_materials"
+  },
+  "pattern": [
+    "XX",
+    "X#",
+    " #"
+  ],
+  "result": {
+    "id": "hillysillymod:tungsten_axe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

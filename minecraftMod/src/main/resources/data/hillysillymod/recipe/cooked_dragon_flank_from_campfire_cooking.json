@@ -1,0 +1,10 @@
+{
+  "category": "food",
+  "cookingtime": 600,
+  "experience": 0.35,
+  "ingredient": "hillysillymod:raw_dragon_flank",
+  "result": {
+    "id": "hillysillymod:cooked_dragon_flank"
+  },
+  "type": "minecraft:campfire_cooking"
+}

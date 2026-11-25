@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "minecraft:slime_ball",
+    "hillysillymod:venom_sac"
+  ],
+  "result": {
+    "id": "hillysillymod:acid_glue"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

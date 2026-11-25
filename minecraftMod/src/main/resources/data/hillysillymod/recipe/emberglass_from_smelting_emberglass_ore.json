@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "emberglass",
+  "ingredient": "hillysillymod:emberglass_ore",
+  "result": {
+    "id": "hillysillymod:emberglass"
+  },
+  "type": "minecraft:smelting"
+}

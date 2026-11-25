@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 4.2,
+  "colors": {
+    "base": "#2a1a20",
+    "highlight": "#8f4a52",
+    "shadow": "#0b0609"
+  },
+  "contrast": 1.0,
+  "display_name": "Blacksmoker Glass",
+  "drops": null,
+  "hardness": 1.25,
+  "harvest_level": "none",
+  "map_color": "color_black",
+  "name": "blacksmoker_glass",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "basalt",
+  "template": "smooth_basalt",
+  "tool": "pickaxe"
+}

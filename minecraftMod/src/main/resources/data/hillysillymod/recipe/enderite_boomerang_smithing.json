@@ -1,0 +1,9 @@
+{
+  "addition": "#hillysillymod:enderite_tool_materials",
+  "base": "hillysillymod:voidsteel_boomerang",
+  "result": {
+    "id": "hillysillymod:enderite_boomerang"
+  },
+  "template": "hillysillymod:enderite_upgrade_smithing_template",
+  "type": "minecraft:smithing_transform"
+}

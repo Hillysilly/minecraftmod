@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "type": "hillysillymod:ring_spread",
+    "salt": 34222645,
+    "separation": 15,
+    "spacing": 40,
+    "min_ring": 1
+  },
+  "structures": [
+    {
+      "structure": "minecraft:ruined_portal_nether",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.35,
+  "ingredient": "hillysillymod:raw_eel",
+  "result": {
+    "id": "hillysillymod:cooked_eel"
+  },
+  "type": "minecraft:smelting"
+}

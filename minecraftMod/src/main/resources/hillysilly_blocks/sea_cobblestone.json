@@ -1,0 +1,37 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#4d7188",
+    "highlight": "#9fc6d9",
+    "shadow": "#1e3140"
+  },
+  "contrast": 1.0,
+  "display_name": "Sea Cobblestone",
+  "drops": null,
+  "hardness": 2.0,
+  "harvest_level": "none",
+  "map_color": "color_light_blue",
+  "name": "sea_cobblestone",
+  "recipe": {
+    "category": "building",
+    "key": {
+      "#": "minecraft:cobblestone",
+      "P": "minecraft:prismarine_shard"
+    },
+    "pattern": [
+      "###",
+      "#P#",
+      "###"
+    ],
+    "result": {
+      "count": 8,
+      "id": "hillysillymod:sea_cobblestone"
+    },
+    "type": "minecraft:crafting_shaped"
+  },
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "stone",
+  "template": "cobblestone",
+  "tool": "pickaxe"
+}

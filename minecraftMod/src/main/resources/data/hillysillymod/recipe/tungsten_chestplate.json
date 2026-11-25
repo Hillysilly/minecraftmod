@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:tungsten"
+  },
+  "pattern": [
+    "X X",
+    "XXX",
+    "XXX"
+  ],
+  "result": {
+    "id": "hillysillymod:tungsten_chestplate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

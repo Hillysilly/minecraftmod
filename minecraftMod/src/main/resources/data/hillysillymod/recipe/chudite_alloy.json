@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "group": "chudite",
+  "ingredients": [
+    "hillysillymod:bobium",
+    "hillysillymod:hillysillium",
+    "hillysillymod:stevium"
+  ],
+  "result": {
+    "count": 1,
+    "id": "hillysillymod:chudite"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

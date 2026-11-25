@@ -1,0 +1,20 @@
+{
+  "name": "sea_stone",
+  "display_name": "Sea Stone",
+  "colors": {
+    "highlight": "#a9c6d6",
+    "base": "#5d7f91",
+    "shadow": "#2b3f4e"
+  },
+  "template": "stone",
+
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "stone",
+  "map_color": "color_light_blue",
+
+  "drops": "hillysillymod:sea_cobblestone",
+  "smelting": { "from": "hillysillymod:sea_cobblestone", "experience": 0.1 }
+}

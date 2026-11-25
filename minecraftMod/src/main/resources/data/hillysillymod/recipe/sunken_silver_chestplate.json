@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:sunken_silver"
+  },
+  "pattern": [
+    "X X",
+    "XXX",
+    "XXX"
+  ],
+  "result": {
+    "id": "hillysillymod:sunken_silver_chestplate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

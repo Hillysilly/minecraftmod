@@ -1,0 +1,162 @@
+{
+  "_comment": [
+    "Every ability the mod implements. An ore definition may only name an id",
+    "listed here, and may only set the parameters its entry declares.",
+    "",
+    "Adding an ability means two edits, and no more: an entry here, and a",
+    "matching implementation in the mod's Abilities.java. The generator refuses",
+    "an ore naming an ability this file does not list; the mod logs an error at",
+    "startup for anything this file lists that Abilities.java does not",
+    "implement. Neither side can drift from the other in silence.",
+    "",
+    "trigger  -  what the ability hangs off, and what the ore must therefore",
+    "            have: 'worn' and 'hurt' need armour, 'melee_hit' needs tools.",
+    "tooltip  -  the line shown on the gear that carries it. Its %s arguments",
+    "            are supplied by the implementation, in the order named by",
+    "            tooltip_args - the one thing the two files have to agree on",
+    "            beyond the id itself.",
+    "params   -  what an ore may set. A parameter with no 'default' is required.",
+    "notes    -  optional extra tooltip lines, for an ability that has more to",
+    "            say about some items than others. The implementation picks one",
+    "            by name; the generator writes them all to the language file.",
+    "item_swap-  optional. While the named data component is on the gear, its",
+    "            slot shows a recoloured vanilla 'texture' instead. The mod has",
+    "            to register that component and put it on the stack; startup",
+    "            checks that the component exists."
+  ],
+
+  "abilities": {
+    "set_effect": {
+      "trigger": "worn",
+      "summary": "a potion effect, for as long as enough of the set is worn",
+      "tooltip": "%s: %s",
+      "tooltip_args": "how much of the set is needed, the effect and its level",
+      "params": {
+        "effect": { "type": "id", "doc": "the mob effect, e.g. minecraft:water_breathing" },
+        "amplifier": { "type": "int", "default": 0, "min": 0, "max": 9, "doc": "0 is level I" },
+        "pieces": { "type": "int", "default": 4, "min": 1, "max": 4, "doc": "pieces that must be worn; 4 is a full set" },
+        "show_icon": { "type": "bool", "default": true, "doc": "show the effect's icon in the HUD" }
+      }
+    },
+
+    "set_attribute": {
+      "trigger": "worn",
+      "summary": "an attribute modifier, for as long as enough of the set is worn",
+      "tooltip": "%s: %s %s",
+      "tooltip_args": "how much of the set is needed, the signed amount, the attribute",
+      "params": {
+        "attribute": { "type": "id", "doc": "the attribute, e.g. minecraft:movement_speed" },
+        "amount": { "type": "number", "min": -1024.0, "max": 1024.0, "doc": "how much to add" },
+        "operation": {
+          "type": "choice",
+          "values": ["add_value", "add_multiplied_base", "add_multiplied_total"],
+          "default": "add_value",
+          "doc": "vanilla's own names: add_value is flat, the others scale"
+        },
+        "pieces": { "type": "int", "default": 4, "min": 1, "max": 4, "doc": "pieces that must be worn" }
+      }
+    },
+
+    "oathbound": {
+      "trigger": "melee_hit",
+      "summary": "the weapon turns on its wielder the moment it lands a hit on anything",
+      "tooltip": "Bound: it turns on anyone who swings it",
+      "tooltip_args": "none",
+      "_doc": [
+        "Kills the attacker, not the target, on any hit at all - mob or player,",
+        "there is no safe thing to swing it at. It goes through vanilla's",
+        "generic_kill, the damage type /kill uses, so armour, resistance and",
+        "protection make no difference to the outcome.",
+        "",
+        "Creative mode is a known gap: a creative player is invulnerable to",
+        "everything outside #minecraft:bypasses_invulnerability, and although",
+        "generic_kill is in that tag this does not in fact reach one. Left",
+        "alone on purpose - the ability is for survival play."
+      ],
+      "params": {
+        "warn": {
+          "type": "bool",
+          "default": true,
+          "doc": "put the line above on the tooltip; false leaves the curse to be discovered"
+        }
+      }
+    },
+
+    "harpoon": {
+      "trigger": "trident",
+      "summary": "the thrown trident sticks in what it hits, on a line you can reel in",
+      "tooltip": "Harpoons what it hits - right click to reel it in",
+      "tooltip_args": "none",
+      "notes": {
+        "riptide": "Riptide replaces the throw, so this cannot harpoon"
+      },
+      "item_swap": {
+        "component": "hillysillymod:harpooned",
+        "texture": "lead",
+        "suffix": "tether",
+        "doc": "while the line is out the trident is gone: the slot shows the rope"
+      },
+      "params": {
+        "pull": {
+          "type": "number", "default": 1.2, "min": 0.1, "max": 5.0,
+          "doc": "how hard the reel yanks, in blocks per tick"
+        },
+        "lift": {
+          "type": "number", "default": 0.35, "min": 0.0, "max": 2.0,
+          "doc": "upward kick added to the yank, so the target clears the ground"
+        },
+        "max_distance": {
+          "type": "number", "default": 48.0, "min": 4.0, "max": 128.0,
+          "doc": "the line snaps rather than reeling past this many blocks"
+        }
+      }
+    },
+
+    "harpoon_teleport": {
+      "trigger": "trident",
+      "summary": "the thrown trident sticks in what it hits, and the line pulls you to it",
+      "tooltip": "Harpoons what it hits - right click to appear behind it",
+      "tooltip_args": "none",
+      "notes": {
+        "riptide": "Riptide replaces the throw, so this cannot harpoon"
+      },
+      "item_swap": {
+        "component": "hillysillymod:harpooned",
+        "texture": "ender_pearl",
+        "suffix": "warp",
+        "doc": "the line is a pearl waiting to be spent, not a rope to haul on"
+      },
+      "params": {
+        "distance": {
+          "type": "number", "default": 1.6, "min": 0.5, "max": 8.0,
+          "doc": "how far behind the target to arrive, in blocks"
+        },
+        "max_distance": {
+          "type": "number", "default": 48.0, "min": 4.0, "max": 128.0,
+          "doc": "the line snaps rather than pulling you further than this"
+        }
+      }
+    },
+
+    "ignite_on_hit": {
+      "trigger": "melee_hit",
+      "summary": "sets whatever this ore's weapon hits on fire",
+      "tooltip": "Sets targets alight for %ss",
+      "tooltip_args": "the burn time in seconds",
+      "params": {
+        "seconds": { "type": "number", "default": 4.0, "min": 0.5, "max": 60.0, "doc": "how long the target burns" }
+      }
+    },
+
+    "reflect_damage": {
+      "trigger": "hurt",
+      "summary": "returns a share of any melee damage to whoever dealt it",
+      "tooltip": "%s: returns %s%% of melee damage",
+      "tooltip_args": "how much of the set is needed, the percentage returned",
+      "params": {
+        "fraction": { "type": "number", "default": 0.25, "min": 0.0, "max": 1.0, "doc": "the share sent back, 0 to 1" },
+        "pieces": { "type": "int", "default": 4, "min": 1, "max": 4, "doc": "pieces that must be worn" }
+      }
+    }
+  }
+}

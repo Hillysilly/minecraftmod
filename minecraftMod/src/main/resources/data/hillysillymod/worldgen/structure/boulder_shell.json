@@ -1,0 +1,23 @@
+{
+  "type": "hillysillymod:boulder",
+  "biomes": "#hillysillymod:has_structure/boulder",
+  "step": "local_modifications",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none",
+  "outer": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 27,
+    "max_inclusive": 33
+  },
+  "shell": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 3,
+    "max_inclusive": 5
+  },
+  "offset": {
+    "type": "minecraft:uniform",
+    "min_inclusive": 5,
+    "max_inclusive": 8
+  },
+  "away_from_spawn": 240
+}

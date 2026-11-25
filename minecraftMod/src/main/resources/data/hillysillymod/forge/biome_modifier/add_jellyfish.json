@@ -1,0 +1,12 @@
+{
+  "biomes": "hillysillymod:shallow_ocean",
+  "spawners": [
+    {
+      "maxCount": 3,
+      "minCount": 1,
+      "type": "hillysillymod:jellyfish",
+      "weight": 20
+    }
+  ],
+  "type": "forge:add_spawns"
+}

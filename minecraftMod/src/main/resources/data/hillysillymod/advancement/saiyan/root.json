@@ -1,0 +1,31 @@
+{
+  "criteria": {
+    "tamed_animal": {
+      "trigger": "minecraft:tame_animal"
+    }
+  },
+  "display": {
+    "announce_to_chat": false,
+    "background": "minecraft:block/gold_block",
+    "description": {
+      "translate": "advancements.hillysillymod.saiyan.root.description"
+    },
+    "icon": {
+      "id": "minecraft:potion",
+      "components": {
+        "minecraft:potion_contents": {
+          "potion": "minecraft:awkward"
+        }
+      }
+    },
+    "show_toast": false,
+    "title": {
+      "translate": "advancements.hillysillymod.saiyan.root.title"
+    }
+  },
+  "requirements": [
+    [
+      "tamed_animal"
+    ]
+  ]
+}

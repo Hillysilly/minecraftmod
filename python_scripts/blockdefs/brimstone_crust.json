@@ -1,0 +1,17 @@
+{
+  "name": "brimstone_crust",
+  "display_name": "Brimstone Crust",
+  "_why": "Sulfur gone the green of the gas rather than the yellow of the mineral - the poison vents' tell is the colour of the air, and this is the ground agreeing with it.",
+  "template": "sulfur",
+  "colors": {
+    "highlight": "#e8ff7a",
+    "base": "#8fa62c",
+    "shadow": "#2f3c0d"
+  },
+  "tool": "pickaxe",
+  "requires_tool": false,
+  "hardness": 0.8,
+  "blast_resistance": 0.8,
+  "sound": "sulfur",
+  "map_color": "color_yellow"
+}

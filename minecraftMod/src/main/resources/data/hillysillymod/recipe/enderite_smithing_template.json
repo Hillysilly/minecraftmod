@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "group": "enderite",
+  "ingredients": [
+    "minecraft:ender_eye",
+    "minecraft:end_stone",
+    "minecraft:end_stone",
+    "minecraft:end_stone",
+    "minecraft:end_stone",
+    "hillysillymod:voidsteel",
+    "hillysillymod:voidsteel",
+    "hillysillymod:voidsteel",
+    "hillysillymod:voidsteel"
+  ],
+  "result": {
+    "id": "hillysillymod:enderite_upgrade_smithing_template"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

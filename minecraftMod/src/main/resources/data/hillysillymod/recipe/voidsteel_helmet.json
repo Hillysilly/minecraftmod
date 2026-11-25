@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:voidsteel"
+  },
+  "pattern": [
+    "XXX",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:voidsteel_helmet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

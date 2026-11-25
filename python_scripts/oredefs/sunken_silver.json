@@ -1,0 +1,68 @@
+{
+  "name": "sunken_silver",
+  "display_name": "Sunken Silver",
+  "colors": {
+    "highlight": "#DCEDE8",
+    "base": "#7E9E9B",
+    "shadow": "#25393F"
+  },
+  "textures": {
+    "ore_template": "gold",
+    "storage_template": "netherite",
+    "item_template": "netherite_ingot",
+    "raw_template": "raw_iron",
+    "tool_template": "golden",
+    "armor_template": "diamond"
+  },
+  "ore": {
+    "harvest_level": "stone",
+    "hardness": 3.0,
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": true,
+    "experience": {
+      "min": 0,
+      "max": 2
+    },
+    "drops": {
+      "min": 1,
+      "max": 1
+    },
+    "raw_item": true
+  },
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "stone"
+  },
+  "worldgen": {
+    "vein_size": 8,
+    "veins_per_chunk": 8,
+    "min_y": -64,
+    "max_y": 320,
+    "discard_chance_on_air_exposure": 0.35,
+    "_biomes": "is_deep_sea is every biome of the dimension. is_deep_ocean is only the four on the y=0 floor, which is where this ore was stuck - abyssal aquamarine wants that one, this one wants the whole sea.",
+    "biomes": "#hillysillymod:is_deep_sea",
+    "step": "underground_ores"
+  },
+  "tool": {
+    "durability": 225,
+    "mining_speed": 5.5,
+    "attack_damage_bonus": 1.5,
+    "enchantment_value": 12,
+    "mining_level": "iron"
+  },
+  "armor": {
+    "durability_multiplier": 13,
+    "defense": {
+      "helmet": 2,
+      "chestplate": 5,
+      "leggings": 4,
+      "boots": 2
+    },
+    "toughness": 0.0,
+    "knockback_resistance": 0.0,
+    "enchantment_value": 8,
+    "equip_sound": "iron"
+  }
+}

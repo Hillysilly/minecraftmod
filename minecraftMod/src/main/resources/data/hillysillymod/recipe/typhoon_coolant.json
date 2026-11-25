@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "T": "hillysillymod:typhoon_rod"
+  },
+  "pattern": [
+    "CTC",
+    "CTC",
+    "CTC"
+  ],
+  "result": {
+    "id": "hillysillymod:typhoon_coolant"
+  },
+  "type": "minecraft:crafting_shaped"
+}

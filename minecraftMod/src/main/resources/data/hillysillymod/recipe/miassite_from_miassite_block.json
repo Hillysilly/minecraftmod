@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:miassite_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:miassite"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

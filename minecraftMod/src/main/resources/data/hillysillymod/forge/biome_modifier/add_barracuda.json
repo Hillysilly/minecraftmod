@@ -1,0 +1,12 @@
+{
+  "biomes": "hillysillymod:normal_ocean",
+  "spawners": [
+    {
+      "maxCount": 5,
+      "minCount": 3,
+      "type": "hillysillymod:barracuda",
+      "weight": 12
+    }
+  ],
+  "type": "forge:add_spawns"
+}

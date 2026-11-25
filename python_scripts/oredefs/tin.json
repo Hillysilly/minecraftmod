@@ -1,0 +1,53 @@
+{
+  "name": "tin",
+  "display_name": "Tin",
+  "colors": {
+    "highlight": "#97a8e8",
+    "base": "#6f8ea3",
+    "shadow": "#303c45"
+  },
+  "textures": {
+    "ore_template": "iron",
+    "storage_template": "gold",
+    "item_template": "gold_ingot",
+    "raw_template": "raw_iron",
+    "tool_template": "golden",
+    "armor_template": "golden"
+  },
+  "ore": {
+    "harvest_level": "stone",
+    "hardness": 3.0,
+    "blast_resistance": 3.0,
+    "deepslate_variant": true,
+    "experience": { "min": 0, "max": 2 },
+    "drops": { "min": 1, "max": 1 },
+    "raw_item": true
+  },
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "stone"
+  },
+  "worldgen": {
+    "vein_size": 13,
+    "veins_per_chunk": 10,
+    "min_y": 38,
+    "max_y": 72,
+    "biomes": "#minecraft:is_overworld"
+  },
+  "tool": {
+    "durability": 500,
+    "mining_speed": 6.5,
+    "attack_damage_bonus": 2.0,
+    "enchantment_value": 16,
+    "mining_level": "iron"
+  },
+  "armor": {
+    "durability_multiplier": 18,
+    "defense": { "helmet": 1, "chestplate": 5, "leggings":4, "boots": 2 },
+    "toughness": 0.5,
+    "knockback_resistance": 0.0,
+    "enchantment_value": 12,
+    "equip_sound": "iron"
+  }
+}

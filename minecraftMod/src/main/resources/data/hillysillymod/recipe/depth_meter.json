@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "E": "minecraft:redstone_block",
+    "I": "minecraft:observer",
+    "P": "minecraft:ender_eye"
+  },
+  "pattern": [
+    "EPE",
+    "EIE",
+    "ECE"
+  ],
+  "result": {
+    "id": "hillysillymod:depth_meter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

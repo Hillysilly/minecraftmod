@@ -1,0 +1,15 @@
+{
+  "category": "building",
+  "key": {
+    "#": "hillysillymod:tin"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "hillysillymod:tin_block"
+  },
+  "type": "minecraft:crafting_shaped"
+}

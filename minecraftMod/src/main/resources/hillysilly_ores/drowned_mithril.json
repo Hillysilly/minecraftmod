@@ -1,0 +1,147 @@
+{
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "params": {
+        "amplifier": 0,
+        "effect": "minecraft:water_breathing",
+        "pieces": 4,
+        "show_icon": true
+      },
+      "trigger": "worn"
+    },
+    {
+      "ability": "harpoon",
+      "params": {
+        "lift": 0.35,
+        "max_distance": 48.0,
+        "pull": 1.2
+      },
+      "trigger": "trident"
+    }
+  ],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 3,
+      "chestplate": 8,
+      "helmet": 3,
+      "leggings": 7
+    },
+    "durability_multiplier": 45,
+    "enabled": true,
+    "enchantment_value": 18,
+    "equip_sound": "netherite",
+    "knockback_resistance": 0.1,
+    "toughness": 2.0
+  },
+  "colors": {
+    "base": "#0d28a1",
+    "highlight": "#95d3e8",
+    "shadow": "#040547"
+  },
+  "display_name": "Drowned Mithril",
+  "name": "drowned_mithril",
+  "ore": {
+    "blast_resistance": 12.0,
+    "deepslate_hardness": 8.0,
+    "deepslate_variant": true,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 10,
+      "min": 5
+    },
+    "hardness": 7.0,
+    "harvest_level": "diamond",
+    "raw_item": true
+  },
+  "smithing": {
+    "armor": true,
+    "base_armor": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "has_trident": true,
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": true,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:prismarine",
+      "count": 2,
+      "craft": [
+        {
+          "count": 1,
+          "item": "minecraft:nautilus_shell"
+        },
+        {
+          "count": 4,
+          "item": "minecraft:prismarine_shard"
+        },
+        {
+          "count": 2,
+          "item": "hillysillymod:drowned_mithril"
+        }
+      ],
+      "duplicate": true,
+      "enabled": true,
+      "material": "#c:gems/diamond",
+      "texture": "tide"
+    },
+    "tools": true
+  },
+  "storage_block": {
+    "blast_resistance": 12.0,
+    "enabled": true,
+    "hardness": 9.0,
+    "harvest_level": "diamond"
+  },
+  "textures": {
+    "armor_template": "netherite",
+    "item_template": "gold_ingot",
+    "ore_rock": "stone",
+    "ore_template": "redstone",
+    "raw_template": "raw_iron",
+    "storage_template": "gold",
+    "tool_template": "netherite"
+  },
+  "tool": {
+    "attack_damage_bonus": 4.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 3000,
+    "enabled": true,
+    "enchantment_value": 18,
+    "mining_level": "netherite",
+    "mining_speed": 13.0,
+    "scythe": true,
+    "trident": true
+  },
+  "worldgen": {
+    "biomes": "#hillysillymod:is_deep_sea",
+    "deep_sea": false,
+    "dimension": "overworld",
+    "discard_chance_on_air_exposure": 0.5,
+    "max_y": 200,
+    "min_y": -64,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 7,
+    "veins_per_chunk": 4
+  }
+}

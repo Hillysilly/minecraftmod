@@ -1,0 +1,17 @@
+{
+  "name": "castaway_granite",
+  "display_name": "Castaway Granite",
+  "_why": "The islands are the only ground that was ever nearly dry. Granite is the warmest stone vanilla has and reads as above-water rock beside everything else in the dimension.",
+  "template": "granite",
+  "colors": {
+    "highlight": "#e6b090",
+    "base": "#a36a4c",
+    "shadow": "#4a2b1d"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "stone",
+  "map_color": "color_orange"
+}

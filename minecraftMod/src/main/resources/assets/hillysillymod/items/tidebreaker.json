@@ -1,0 +1,23 @@
+{
+  "model": {
+    "cases": [
+      {
+        "model": {
+          "model": "hillysillymod:item/tidebreaker_flat",
+          "type": "minecraft:model"
+        },
+        "when": [
+          "gui",
+          "fixed",
+          "ground"
+        ]
+      }
+    ],
+    "fallback": {
+      "model": "hillysillymod:item/tidebreaker",
+      "type": "minecraft:model"
+    },
+    "property": "minecraft:display_context",
+    "type": "minecraft:select"
+  }
+}

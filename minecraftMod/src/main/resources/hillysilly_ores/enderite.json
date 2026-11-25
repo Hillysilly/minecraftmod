@@ -1,0 +1,130 @@
+{
+  "abilities": [],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 4,
+      "chestplate": 9,
+      "helmet": 4,
+      "leggings": 7
+    },
+    "durability_multiplier": 50,
+    "enabled": true,
+    "enchantment_value": 20,
+    "equip_sound": "netherite",
+    "knockback_resistance": 0.2,
+    "toughness": 4.0
+  },
+  "colors": {
+    "base": "#1b7a6b",
+    "highlight": "#5ff5d8",
+    "shadow": "#0a2f2e"
+  },
+  "display_name": "Enderite",
+  "name": "enderite",
+  "ore": {
+    "blast_resistance": 18.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": false,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 10,
+      "min": 8
+    },
+    "hardness": 8.0,
+    "harvest_level": "netherite",
+    "raw_item": true
+  },
+  "smithing": {
+    "armor": true,
+    "base_armor": {
+      "display_name": "Voidsteel",
+      "material": "voidsteel",
+      "vanilla": false
+    },
+    "base_tool": {
+      "display_name": "Voidsteel",
+      "material": "voidsteel",
+      "vanilla": false,
+      "weapon_kinds": [
+        "scythe",
+        "dagger",
+        "boomerang"
+      ]
+    },
+    "enabled": true,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:end_stone",
+      "count": 2,
+      "craft": [
+        {
+          "count": 1,
+          "item": "minecraft:ender_eye"
+        },
+        {
+          "count": 4,
+          "item": "minecraft:end_stone"
+        },
+        {
+          "count": 4,
+          "item": "hillysillymod:voidsteel"
+        }
+      ],
+      "duplicate": true,
+      "enabled": true,
+      "material": "#c:gems/diamond",
+      "texture": "netherite_upgrade"
+    },
+    "tools": true
+  },
+  "storage_block": {
+    "blast_resistance": 1200.0,
+    "enabled": true,
+    "hardness": 12.0,
+    "harvest_level": "netherite"
+  },
+  "textures": {
+    "armor_template": "netherite",
+    "item_template": "netherite_ingot",
+    "ore_rock": "end_stone",
+    "ore_template": "diamond",
+    "raw_template": "raw_gold",
+    "storage_template": "netherite",
+    "tool_template": "netherite"
+  },
+  "tool": {
+    "attack_damage_bonus": 5.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 3600,
+    "enabled": true,
+    "enchantment_value": 20,
+    "mining_level": "enderite",
+    "mining_speed": 12.0,
+    "scythe": true,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#minecraft:is_end",
+    "deep_sea": false,
+    "dimension": "end",
+    "discard_chance_on_air_exposure": 0.3,
+    "max_y": 72,
+    "min_y": 0,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 3,
+    "veins_per_chunk": 2
+  }
+}

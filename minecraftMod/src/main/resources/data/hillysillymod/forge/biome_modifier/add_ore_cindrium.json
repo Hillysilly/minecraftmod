@@ -1,0 +1,6 @@
+{
+  "biomes": "#minecraft:is_nether",
+  "features": "hillysillymod:ore_cindrium",
+  "step": "underground_ores",
+  "type": "forge:add_features"
+}

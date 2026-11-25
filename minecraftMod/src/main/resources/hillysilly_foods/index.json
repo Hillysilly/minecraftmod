@@ -1,0 +1,89 @@
+{
+  "foods": [
+    {
+      "id": "raw_dragon_flank",
+      "nutrition": 4,
+      "saturation": 0.3
+    },
+    {
+      "id": "cooked_dragon_flank",
+      "nutrition": 10,
+      "saturation": 1.2
+    },
+    {
+      "id": "raw_tortoise_meat",
+      "nutrition": 3,
+      "saturation": 0.3
+    },
+    {
+      "id": "cooked_tortoise_meat",
+      "nutrition": 8,
+      "saturation": 0.8
+    },
+    {
+      "id": "raw_eel",
+      "nutrition": 2,
+      "saturation": 0.2
+    },
+    {
+      "id": "cooked_eel",
+      "nutrition": 6,
+      "saturation": 0.7
+    },
+    {
+      "id": "raw_shark",
+      "nutrition": 3,
+      "saturation": 0.2
+    },
+    {
+      "id": "cooked_shark",
+      "nutrition": 8,
+      "saturation": 0.9
+    },
+    {
+      "id": "raw_crab_leg",
+      "nutrition": 2,
+      "saturation": 0.2
+    },
+    {
+      "id": "cooked_crab_leg",
+      "nutrition": 6,
+      "saturation": 0.8
+    },
+    {
+      "id": "raw_anglerfish",
+      "nutrition": 2,
+      "saturation": 0.1
+    },
+    {
+      "id": "cooked_anglerfish",
+      "nutrition": 5,
+      "saturation": 0.6
+    },
+    {
+      "id": "raw_barracuda",
+      "nutrition": 2,
+      "saturation": 0.2
+    },
+    {
+      "id": "cooked_barracuda",
+      "nutrition": 6,
+      "saturation": 0.6
+    },
+    {
+      "id": "raw_hermit_tail",
+      "nutrition": 2,
+      "saturation": 0.2
+    },
+    {
+      "id": "cooked_hermit_tail",
+      "nutrition": 5,
+      "saturation": 0.6
+    },
+    {
+      "id": "raw_coelacanth",
+      "nutrition": 1,
+      "saturation": 0.1
+    }
+  ]
+}

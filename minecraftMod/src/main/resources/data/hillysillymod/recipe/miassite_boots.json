@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:miassite"
+  },
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:miassite_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

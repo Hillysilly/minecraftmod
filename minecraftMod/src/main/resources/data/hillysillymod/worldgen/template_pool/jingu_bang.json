@@ -1,0 +1,14 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "hillysillymod:jingu_bang",
+        "processors": "hillysillymod:jingu_bang",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

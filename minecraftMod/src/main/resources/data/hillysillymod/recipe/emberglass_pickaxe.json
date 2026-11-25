@@ -1,0 +1,16 @@
+{
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#hillysillymod:emberglass_tool_materials"
+  },
+  "pattern": [
+    "XXX",
+    " # ",
+    " # "
+  ],
+  "result": {
+    "id": "hillysillymod:emberglass_pickaxe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

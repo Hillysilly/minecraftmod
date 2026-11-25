@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#4a1a14",
+    "highlight": "#ff5a14",
+    "shadow": "#1a0d0d"
+  },
+  "contrast": 1.0,
+  "display_name": "Scoria",
+  "drops": null,
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "color_red",
+  "name": "scoria",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "basalt",
+  "template": "gilded_blackstone",
+  "tool": "pickaxe"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "brackish_clay",
+  "display_name": "Brackish Clay",
+  "_why": "Where the mud goes green. Clay's smooth grain is the counterpoint to tanglepeat's roots, so the two read as one floor rather than two.",
+  "template": "clay",
+  "colors": {
+    "highlight": "#9ab08a",
+    "base": "#5b6e52",
+    "shadow": "#252e21"
+  },
+  "tool": "shovel",
+  "requires_tool": false,
+  "hardness": 0.6,
+  "blast_resistance": 0.6,
+  "sound": "mud",
+  "map_color": "terracotta_cyan"
+}

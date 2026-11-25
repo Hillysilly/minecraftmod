@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "hillysillymod:turtle_mithril_shelling_3"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "hillysillymod:turtle_mithril_shelling_3"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#hillysillymod:sunken_silver_tool_materials"
+  },
+  "pattern": [
+    "X",
+    "#"
+  ],
+  "result": {
+    "id": "hillysillymod:sunken_silver_dagger"
+  },
+  "type": "minecraft:crafting_shaped"
+}

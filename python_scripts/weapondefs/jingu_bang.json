@@ -1,0 +1,54 @@
+{
+  "name": "jingu_bang",
+  "display_name": "Ruyi Jingu Bang",
+  "colors": {
+    "highlight": "#ffe07a",
+    "base": "#8c1f14",
+    "shadow": "#33070a"
+  },
+  "texture": { "shape": "staff" },
+
+  "durability": 2500,
+  "knockback": 0.5,
+  "enchantment_value": 15,
+  "repair": "hillysillymod:sea_dragon_scale",
+
+  "_tags": [
+    "One tag does it all. Being in minecraft:swords pulls the staff into",
+    "enchantable/melee_weapon, and from there into sharp_weapon (Sharpness,",
+    "Smite, Bane of Arthropods), fire_aspect, sweeping (Sweeping Edge),",
+    "weapon (Looting) and durability (Unbreaking, Mending).",
+    "",
+    "The default tags did NOT do this, and the reason is a direction the tag",
+    "chain only runs one way: they put the item in enchantable/weapon, but",
+    "Sharpness asks for #enchantable/sharp_weapon, and weapon *contains*",
+    "sharp_weapon rather than the other way round. Being in the outer tag",
+    "grants nothing from the inner one. That is why sword enchantments did",
+    "not take before."
+  ],
+  "tags": [
+    "swords",
+    "breaks_decorated_pots"
+  ],
+
+  "placed": true,
+
+  "scaling": {
+    "min_length": 1,
+    "max_length": 12,
+    "length": 4,
+
+    "damage_per_block": 4.0,
+    "reach_per_block": 1.0,
+    "speed_constant": 4.8,
+    "min_speed": 0.35,
+    "max_speed": 2.5
+  },
+
+  "_recipe": [
+    "None, deliberately. The staff is not crafted - it is found standing in",
+    "the world and pulled out by whoever is worthy of it, which is what the",
+    "placed form above is for. A recipe would make the whole encounter",
+    "optional, and the point of the encounter is that it is not."
+  ]
+}

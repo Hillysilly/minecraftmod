@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 0.75,
+  "colors": {
+    "base": "#c4b998",
+    "highlight": "#f6f1d8",
+    "shadow": "#5f5a3e"
+  },
+  "contrast": 1.0,
+  "display_name": "Ossuary Chalk",
+  "drops": null,
+  "hardness": 0.75,
+  "harvest_level": "none",
+  "map_color": "sand",
+  "name": "ossuary_chalk",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "calcite",
+  "template": "calcite",
+  "tool": "pickaxe"
+}

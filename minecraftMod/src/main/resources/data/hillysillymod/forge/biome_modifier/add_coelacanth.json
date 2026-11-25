@@ -1,0 +1,12 @@
+{
+  "biomes": "hillysillymod:normal_ocean",
+  "spawners": [
+    {
+      "maxCount": 3,
+      "minCount": 1,
+      "type": "hillysillymod:coelacanth",
+      "weight": 14
+    }
+  ],
+  "type": "forge:add_spawns"
+}

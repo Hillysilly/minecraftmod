@@ -1,0 +1,46 @@
+{
+  "name": "chudite",
+  "display_name": "Chudite",
+  "colors": {
+    "highlight": "#D3AF37",
+    "base": "#7D0404",
+    "shadow": "#7D0404"
+  },
+  "textures": {
+    "storage_template": "gold",
+    "item_template": "gold_ingot",
+    "tool_template": "netherite",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "enabled": false
+  },
+  "alloy": {
+    "ingredients": [
+      { "item": "hillysillymod:bobium", "count": 1 },
+      { "item": "hillysillymod:hillysillium", "count": 1 },
+      { "item": "hillysillymod:stevium", "count": 1 }
+    ],
+    "count": 1
+  },
+  "storage_block": {
+    "hardness": 6.0,
+    "blast_resistance": 7.0,
+    "harvest_level": "iron"
+  },
+  "tool": {
+    "durability": 2000,
+    "mining_speed": 9.5,
+    "attack_damage_bonus": 10000,
+    "enchantment_value": 18,
+    "mining_level": "enderite"
+  },
+  "armor": {
+    "durability_multiplier": 380,
+    "defense": { "helmet": 100, "chestplate": 200, "leggings": 200, "boots": 100 },
+    "toughness": 3.0,
+    "knockback_resistance": 0.1,
+    "enchantment_value": 18,
+    "equip_sound": "iron"
+  }
+}

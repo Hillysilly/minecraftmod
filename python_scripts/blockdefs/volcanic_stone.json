@@ -1,0 +1,20 @@
+{
+  "name": "volcanic_stone",
+  "display_name": "Volcanic Stone",
+
+  "_template": "plain stone, not gilded blackstone. Scoria is speckled because the plan asked for gilded blackstone with the gold turned red, and the speckles are the whole of its character. This is the rock the cone is built of rather than the showpiece in it, so it wants an even grain and a lighter, dustier red - close enough to scoria to read as the same volcano, far enough to tell apart in the same screenful.",
+  "template": "stone",
+  "colors": {
+    "highlight": "#c9705a",
+    "base": "#8f4436",
+    "shadow": "#4a2119"
+  },
+  "contrast": 1.1,
+
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "basalt",
+  "map_color": "color_red"
+}

@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:tin"
+  },
+  "pattern": [
+    "XXX",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:tin_helmet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

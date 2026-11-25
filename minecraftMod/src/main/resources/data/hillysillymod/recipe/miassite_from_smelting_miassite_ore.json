@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "miassite",
+  "ingredient": "hillysillymod:miassite_ore",
+  "result": {
+    "id": "hillysillymod:miassite"
+  },
+  "type": "minecraft:smelting"
+}

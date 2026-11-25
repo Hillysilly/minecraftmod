@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 0.8,
+  "colors": {
+    "base": "#e0bc7c",
+    "highlight": "#ffeec2",
+    "shadow": "#8a6636"
+  },
+  "contrast": 1.0,
+  "display_name": "Sunlit Sandstone",
+  "drops": null,
+  "hardness": 0.8,
+  "harvest_level": "none",
+  "map_color": "sand",
+  "name": "sunlit_sandstone",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "stone",
+  "template": "sandstone",
+  "tool": "pickaxe"
+}

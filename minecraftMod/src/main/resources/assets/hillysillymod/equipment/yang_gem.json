@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "hillysillymod:yang_gem"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "hillysillymod:yang_gem"
+      }
+    ]
+  }
+}

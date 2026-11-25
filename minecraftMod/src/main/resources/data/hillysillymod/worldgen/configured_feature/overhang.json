@@ -1,0 +1,19 @@
+{
+  "type": "hillysillymod:overhang",
+  "config": {
+    "radius": {
+      "type": "minecraft:uniform",
+      "min_inclusive": 7,
+      "max_inclusive": 12
+    },
+    "thickness": {
+      "type": "minecraft:uniform",
+      "min_inclusive": 2,
+      "max_inclusive": 4
+    },
+    "min_drop": 7,
+    "reach": 12,
+    "tilt": 0.3,
+    "stretch": 1.6
+  }
+}

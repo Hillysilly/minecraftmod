@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "hillysillymod:block/network_orbital_laser"
+  }
+}

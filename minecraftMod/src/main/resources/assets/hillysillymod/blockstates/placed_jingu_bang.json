@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "part=base": {
+      "model": "hillysillymod:block/placed_jingu_bang_base"
+    },
+    "part=shaft": {
+      "model": "hillysillymod:block/placed_jingu_bang_shaft"
+    },
+    "part=tip": {
+      "model": "hillysillymod:block/placed_jingu_bang_tip"
+    }
+  }
+}

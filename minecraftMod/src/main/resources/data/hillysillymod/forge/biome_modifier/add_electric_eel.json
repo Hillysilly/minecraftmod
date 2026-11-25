@@ -1,0 +1,12 @@
+{
+  "biomes": "hillysillymod:normal_ocean",
+  "spawners": [
+    {
+      "maxCount": 1,
+      "minCount": 1,
+      "type": "hillysillymod:electric_eel",
+      "weight": 14
+    }
+  ],
+  "type": "forge:add_spawns"
+}

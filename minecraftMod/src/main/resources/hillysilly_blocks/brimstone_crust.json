@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 0.8,
+  "colors": {
+    "base": "#8fa62c",
+    "highlight": "#e8ff7a",
+    "shadow": "#2f3c0d"
+  },
+  "contrast": 1.0,
+  "display_name": "Brimstone Crust",
+  "drops": null,
+  "hardness": 0.8,
+  "harvest_level": "none",
+  "map_color": "color_yellow",
+  "name": "brimstone_crust",
+  "recipe": null,
+  "requires_tool": false,
+  "smelting": null,
+  "sound": "sulfur",
+  "template": "sulfur",
+  "tool": "pickaxe"
+}

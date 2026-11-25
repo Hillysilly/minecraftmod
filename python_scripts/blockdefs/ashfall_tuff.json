@@ -1,0 +1,17 @@
+{
+  "name": "ashfall_tuff",
+  "display_name": "Ashfall Tuff",
+  "_why": "Ash that has settled and set, which is what a volcano leaves on everything downwind of it. Warmer than pressure shale so the two are never confused.",
+  "template": "tuff",
+  "colors": {
+    "highlight": "#b3a294",
+    "base": "#6b5c50",
+    "shadow": "#2c241f"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "tuff",
+  "map_color": "color_gray"
+}

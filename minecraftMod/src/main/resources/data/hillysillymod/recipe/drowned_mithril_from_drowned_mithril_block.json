@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:drowned_mithril_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:drowned_mithril"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

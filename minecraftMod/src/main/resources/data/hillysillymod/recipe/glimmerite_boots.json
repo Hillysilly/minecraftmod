@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:glimmerite"
+  },
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:glimmerite_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

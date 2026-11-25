@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:balance_gem_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:balance_gem"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

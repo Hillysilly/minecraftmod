@@ -1,0 +1,14 @@
+{
+  "model": {
+    "on_false": {
+      "model": "hillysillymod:item/electric_eel_rod",
+      "type": "minecraft:model"
+    },
+    "on_true": {
+      "model": "hillysillymod:item/electric_eel_rod_cast",
+      "type": "minecraft:model"
+    },
+    "property": "minecraft:fishing_rod/cast",
+    "type": "minecraft:condition"
+  }
+}

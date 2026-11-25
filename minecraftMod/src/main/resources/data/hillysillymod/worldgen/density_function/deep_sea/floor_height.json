@@ -1,0 +1,76 @@
+{
+  "type": "minecraft:flat_cache",
+  "argument": {
+    "type": "minecraft:clamp",
+    "input": {
+      "type": "minecraft:max",
+      "argument1": {
+        "type": "minecraft:add",
+        "argument1": {
+          "type": "minecraft:add",
+          "argument1": {
+            "type": "minecraft:spline",
+            "spline": {
+              "coordinate": "hillysillymod:deep_sea/zone",
+              "points": [
+                {
+                  "location": -1.0,
+                  "value": -50.0,
+                  "derivative": 0.0
+                },
+                {
+                  "location": -0.42575,
+                  "value": -50.0,
+                  "derivative": 0.0
+                },
+                {
+                  "location": -0.41775,
+                  "value": 0.0,
+                  "derivative": 0.0
+                },
+                {
+                  "location": -0.08675,
+                  "value": 0.0,
+                  "derivative": 0.0
+                },
+                {
+                  "location": -0.05775,
+                  "value": 100.0,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.17075,
+                  "value": 100.0,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.20375,
+                  "value": 250.0,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 1.0,
+                  "value": 250.0,
+                  "derivative": 0.0
+                }
+              ]
+            }
+          },
+          "argument2": {
+            "type": "minecraft:mul",
+            "argument1": "hillysillymod:deep_sea/shallow_mask",
+            "argument2": {
+              "type": "minecraft:add",
+              "argument1": "hillysillymod:deep_sea/volcano_height",
+              "argument2": "hillysillymod:deep_sea/island_height"
+            }
+          }
+        },
+        "argument2": "hillysillymod:deep_sea/floor_variation"
+      },
+      "argument2": "hillysillymod:deep_sea/spawn_island"
+    },
+    "min": -64.0,
+    "max": 380.0
+  }
+}

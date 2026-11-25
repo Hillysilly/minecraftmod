@@ -1,0 +1,15 @@
+{
+  "category": "building",
+  "key": {
+    "#": "hillysillymod:sunken_silver"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "hillysillymod:sunken_silver_block"
+  },
+  "type": "minecraft:crafting_shaped"
+}

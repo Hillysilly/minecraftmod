@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:spline",
+  "spline": {
+    "coordinate": "hillysillymod:deep_sea/spawn_distance",
+    "points": [
+      {
+        "location": 0.0,
+        "value": -0.9,
+        "derivative": 0.0
+      },
+      {
+        "location": 200.0,
+        "value": -0.9,
+        "derivative": 0.0
+      },
+      {
+        "location": 330.0,
+        "value": -0.3,
+        "derivative": 0.0
+      },
+      {
+        "location": 450.0,
+        "value": 2.0,
+        "derivative": 0.0
+      },
+      {
+        "location": 700.0,
+        "value": 2.0,
+        "derivative": 0.0
+      }
+    ]
+  }
+}

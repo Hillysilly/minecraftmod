@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "type": "hillysillymod:ring_spread",
+    "salt": 20083232,
+    "separation": 8,
+    "spacing": 24,
+    "min_ring": 2
+  },
+  "structures": [
+    {
+      "structure": "minecraft:ancient_city",
+      "weight": 1
+    }
+  ]
+}

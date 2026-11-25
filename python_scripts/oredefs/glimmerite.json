@@ -1,0 +1,53 @@
+{
+  "name": "glimmerite",
+  "display_name": "Glimmerite",
+  "colors": {
+    "highlight": "#ffe9a8",
+    "base": "#e0b44a",
+    "shadow": "#96701f"
+  },
+  "textures": {
+    "ore_template": "iron",
+    "storage_template": "gold",
+    "item_template": "gold_ingot",
+    "raw_template": "raw_iron",
+    "tool_template": "golden",
+    "armor_template": "golden"
+  },
+  "ore": {
+    "harvest_level": "stone",
+    "hardness": 3.0,
+    "blast_resistance": 3.0,
+    "deepslate_variant": true,
+    "experience": { "min": 0, "max": 2 },
+    "drops": { "min": 1, "max": 1 },
+    "raw_item": true
+  },
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "stone"
+  },
+  "worldgen": {
+    "vein_size": 9,
+    "veins_per_chunk": 10,
+    "min_y": -24,
+    "max_y": 72,
+    "biomes": "#minecraft:is_overworld"
+  },
+  "tool": {
+    "durability": 320,
+    "mining_speed": 6.5,
+    "attack_damage_bonus": 2.0,
+    "enchantment_value": 16,
+    "mining_level": "iron"
+  },
+  "armor": {
+    "durability_multiplier": 18,
+    "defense": { "helmet": 2, "chestplate": 6, "leggings": 5, "boots": 2 },
+    "toughness": 0.5,
+    "knockback_resistance": 0.0,
+    "enchantment_value": 12,
+    "equip_sound": "iron"
+  }
+}

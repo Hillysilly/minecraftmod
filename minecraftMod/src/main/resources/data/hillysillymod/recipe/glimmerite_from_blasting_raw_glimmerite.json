@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "glimmerite",
+  "ingredient": "hillysillymod:raw_glimmerite",
+  "result": {
+    "id": "hillysillymod:glimmerite"
+  },
+  "type": "minecraft:blasting"
+}

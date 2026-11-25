@@ -1,0 +1,10 @@
+{
+  "category": "food",
+  "cookingtime": 600,
+  "experience": 0.35,
+  "ingredient": "hillysillymod:raw_anglerfish",
+  "result": {
+    "id": "hillysillymod:cooked_anglerfish"
+  },
+  "type": "minecraft:campfire_cooking"
+}

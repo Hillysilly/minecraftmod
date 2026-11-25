@@ -1,0 +1,46 @@
+{
+  "name": "starsteel",
+  "display_name": "Starsteel",
+  "colors": {
+    "highlight": "#ffffff",
+    "base": "#b8c8e8",
+    "shadow": "#5a6a8a"
+  },
+  "textures": {
+    "storage_template": "iron",
+    "item_template": "iron_ingot",
+    "tool_template": "iron",
+    "armor_template": "iron"
+  },
+  "ore": {
+    "enabled": false
+  },
+  "alloy": {
+    "ingredients": [
+      { "item": "hillysillymod:glimmerite", "count": 4 },
+      { "item": "hillysillymod:hillysillium", "count": 2 },
+      { "item": "minecraft:amethyst_shard", "count": 1 }
+    ],
+    "count": 1
+  },
+  "storage_block": {
+    "hardness": 6.0,
+    "blast_resistance": 7.0,
+    "harvest_level": "iron"
+  },
+  "tool": {
+    "durability": 2000,
+    "mining_speed": 9.5,
+    "attack_damage_bonus": 4.0,
+    "enchantment_value": 18,
+    "mining_level": "diamond"
+  },
+  "armor": {
+    "durability_multiplier": 38,
+    "defense": { "helmet": 4, "chestplate": 9, "leggings": 6, "boots": 4 },
+    "toughness": 3.0,
+    "knockback_resistance": 0.1,
+    "enchantment_value": 18,
+    "equip_sound": "iron"
+  }
+}

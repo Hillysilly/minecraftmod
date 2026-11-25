@@ -1,0 +1,11 @@
+{
+  "attributes": {
+    "minecraft:armor": 9.0,
+    "minecraft:armor_toughness": 3.0
+  },
+  "description_id": "item.minecraft.diamond_chestplate",
+  "durability": 900,
+  "enchantment_value": null,
+  "kind": "item",
+  "target": "minecraft:diamond_chestplate"
+}

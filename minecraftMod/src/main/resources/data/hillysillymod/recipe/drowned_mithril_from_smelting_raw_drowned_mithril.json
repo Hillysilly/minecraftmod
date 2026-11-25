@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "drowned_mithril",
+  "ingredient": "hillysillymod:raw_drowned_mithril",
+  "result": {
+    "id": "hillysillymod:drowned_mithril"
+  },
+  "type": "minecraft:smelting"
+}

@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:chudite"
+  },
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:chudite_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

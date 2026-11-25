@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IRI",
+    "DBD",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone_block",
+    "D": "minecraft:diamond",
+    "B": "minecraft:beacon"
+  },
+  "result": {
+    "id": "hillysillymod:network_orbital_laser"
+  }
+}

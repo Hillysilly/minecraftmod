@@ -1,0 +1,72 @@
+{
+  "name": "turtle_mithril",
+  "display_name": "Turtle Mithril",
+  "colors": {
+    "highlight": "#E3E0A8",
+    "base": "#57853F",
+    "shadow": "#23361C"
+  },
+  "textures": {
+    "item_template": "shard",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "enabled": false
+  },
+  "storage_block": {
+    "enabled": false
+  },
+  "tool": {
+    "enabled": false
+  },
+  "alloy": {
+    "ingredients": [
+      {
+        "item": "hillysillymod:drowned_mithril",
+        "count": 1
+      },
+      {
+        "item": "hillysillymod:ancient_scute",
+        "count": 1
+      },
+      {
+        "item": "hillysillymod:acid_glue",
+        "count": 1
+      }
+    ],
+    "count": 1
+  },
+  "armor": {
+    "crafted": false,
+    "durability_multiplier": 52,
+    "defense": {
+      "helmet": 4,
+      "chestplate": 8,
+      "leggings": 7,
+      "boots": 3
+    },
+    "toughness": 4.0,
+    "knockback_resistance": 0.2,
+    "enchantment_value": 15,
+    "equip_sound": "turtle"
+  },
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:water_breathing",
+      "pieces": 2
+    },
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:resistance",
+      "pieces": 4
+    },
+    {
+      "ability": "set_attribute",
+      "attribute": "minecraft:movement_speed",
+      "amount": -0.30,
+      "operation": "add_multiplied_base",
+      "pieces": 4
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "category": "building",
+  "key": {
+    "#": "hillysillymod:balance_gem"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "hillysillymod:balance_gem_block"
+  },
+  "type": "minecraft:crafting_shaped"
+}

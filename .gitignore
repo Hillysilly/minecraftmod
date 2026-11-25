@@ -1,0 +1,17 @@
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# local Claude Code settings
+settings.local.json
+
+# Jarvis bridge state (player and session ids)
+minecraftMod/jarvis/jarvis_sessions.json
+
+# Forge data run directory
+minecraftMod/run-data/
+
+# editors
+.idea/
+.vscode/

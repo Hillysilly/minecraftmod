@@ -1,0 +1,49 @@
+{
+  "abilities": [],
+  "attack_speed": 0.4,
+  "charge": false,
+  "colors": {
+    "base": "#5a6a75",
+    "highlight": "#c9d6dd",
+    "shadow": "#20282e"
+  },
+  "combo": false,
+  "damage": 14.0,
+  "display_name": "Anchor",
+  "durability": 900,
+  "enchantment_value": 8,
+  "knockback": 1.5,
+  "name": "anchor",
+  "placed": false,
+  "recipe": {
+    "category": "equipment",
+    "key": {
+      "#": "minecraft:iron_ingot",
+      "C": "minecraft:iron_chain",
+      "I": "minecraft:iron_block"
+    },
+    "pattern": [
+      " C ",
+      "#I#",
+      "# #"
+    ],
+    "result": {
+      "count": 1,
+      "id": "hillysillymod:anchor"
+    },
+    "type": "minecraft:crafting_shaped"
+  },
+  "repair": "minecraft:iron_ingot",
+  "scaling": null,
+  "tags": [
+    "enchantable/weapon",
+    "enchantable/durability",
+    "enchantable/fire_aspect",
+    "breaks_decorated_pots"
+  ],
+  "texture": {
+    "model": null,
+    "shape": "anchor",
+    "template": null
+  }
+}

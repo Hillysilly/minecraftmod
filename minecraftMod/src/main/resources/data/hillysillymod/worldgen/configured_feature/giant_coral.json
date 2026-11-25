@@ -1,0 +1,7 @@
+{
+  "type": "hillysillymod:giant_coral",
+  "config": {
+    "scale": 3.0,
+    "radius": 1.25
+  }
+}

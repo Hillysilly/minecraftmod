@@ -1,0 +1,9 @@
+{
+  "addition": "#hillysillymod:enderite_tool_materials",
+  "base": "hillysillymod:voidsteel_hoe",
+  "result": {
+    "id": "hillysillymod:enderite_hoe"
+  },
+  "template": "hillysillymod:enderite_upgrade_smithing_template",
+  "type": "minecraft:smithing_transform"
+}

@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#5c7382",
+    "highlight": "#a8bccb",
+    "shadow": "#25343d"
+  },
+  "contrast": 1.0,
+  "display_name": "Driftstone",
+  "drops": null,
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "color_light_blue",
+  "name": "driftstone",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "stone",
+  "template": "stone",
+  "tool": "pickaxe"
+}

@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "type": "hillysillymod:ring_spread",
+    "salt": 10387313,
+    "separation": 5,
+    "spacing": 32,
+    "spread_type": "triangular",
+    "min_ring": 3
+  },
+  "structures": [
+    {
+      "structure": "minecraft:monument",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "group": "balance_gem",
+  "ingredients": [
+    "hillysillymod:yang_gem",
+    "hillysillymod:yang_gem",
+    "hillysillymod:yang_gem",
+    "hillysillymod:yin_gem",
+    "hillysillymod:yin_gem",
+    "hillysillymod:yin_gem"
+  ],
+  "result": {
+    "count": 1,
+    "id": "hillysillymod:balance_gem"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#8f4436",
+    "highlight": "#c9705a",
+    "shadow": "#4a2119"
+  },
+  "contrast": 1.1,
+  "display_name": "Volcanic Stone",
+  "drops": null,
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "color_red",
+  "name": "volcanic_stone",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "basalt",
+  "template": "stone",
+  "tool": "pickaxe"
+}

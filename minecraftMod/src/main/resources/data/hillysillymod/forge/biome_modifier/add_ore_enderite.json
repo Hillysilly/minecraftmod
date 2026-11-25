@@ -1,0 +1,6 @@
+{
+  "biomes": "#minecraft:is_end",
+  "features": "hillysillymod:ore_enderite",
+  "step": "underground_ores",
+  "type": "forge:add_features"
+}

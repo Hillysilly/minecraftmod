@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "E": "minecraft:ender_eye",
+    "N": "hillysillymod:enderite"
+  },
+  "pattern": [
+    "NNN",
+    "ENE",
+    "NNN"
+  ],
+  "result": {
+    "id": "hillysillymod:ender_goggles"
+  },
+  "type": "minecraft:crafting_shaped"
+}

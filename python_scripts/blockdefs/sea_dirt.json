@@ -1,0 +1,29 @@
+{
+  "name": "sea_dirt",
+  "display_name": "Sea Dirt",
+  "colors": {
+    "highlight": "#7aa39a",
+    "base": "#3f6168",
+    "shadow": "#1b2e36"
+  },
+  "template": "dirt",
+
+  "tool": "shovel",
+  "hardness": 0.5,
+  "blast_resistance": 0.5,
+  "sound": "gravel",
+  "map_color": "terracotta_cyan",
+
+  "recipe": {
+    "pattern": [
+      "###",
+      "#P#",
+      "###"
+    ],
+    "key": {
+      "#": "minecraft:dirt",
+      "P": "minecraft:prismarine_shard"
+    },
+    "count": 8
+  }
+}

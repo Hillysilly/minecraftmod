@@ -1,0 +1,66 @@
+{
+  "name": "voidsteel",
+  "display_name": "Voidsteel",
+  "colors": {
+    "highlight": "#8a7fb5",
+    "base": "#4a3f6b",
+    "shadow": "#221c35"
+  },
+  "textures": {
+    "ore_template": "gold",
+    "storage_template": "netherite",
+    "item_template": "netherite_ingot",
+    "raw_template": "raw_gold",
+    "tool_template": "netherite",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "harvest_level": "diamond",
+    "hardness": 5.0,
+    "blast_resistance": 9.0,
+    "deepslate_hardness": 6.0,
+    "deepslate_variant": true,
+    "experience": {
+      "min": 6,
+      "max": 10
+    },
+    "drops": {
+      "min": 1,
+      "max": 1
+    },
+    "raw_item": true
+  },
+  "storage_block": {
+    "hardness": 9.0,
+    "blast_resistance": 1200.0,
+    "harvest_level": "diamond"
+  },
+  "worldgen": {
+    "vein_size": 3,
+    "veins_per_chunk": 1,
+    "min_y": -64,
+    "max_y": -32,
+    "discard_chance_on_air_exposure": 0.75,
+    "biomes": "#minecraft:is_overworld"
+  },
+  "tool": {
+    "durability": 2400,
+    "mining_speed": 10.0,
+    "attack_damage_bonus": 4.5,
+    "enchantment_value": 15,
+    "mining_level": "netherite"
+  },
+  "armor": {
+    "durability_multiplier": 40,
+    "defense": {
+      "helmet": 3,
+      "chestplate": 8,
+      "leggings": 6,
+      "boots": 3
+    },
+    "toughness": 3.5,
+    "knockback_resistance": 0.15,
+    "enchantment_value": 15,
+    "equip_sound": "netherite"
+  }
+}

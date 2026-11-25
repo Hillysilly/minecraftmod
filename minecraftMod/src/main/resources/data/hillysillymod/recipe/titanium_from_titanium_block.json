@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:titanium_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:titanium"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

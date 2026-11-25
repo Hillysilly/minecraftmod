@@ -1,0 +1,39 @@
+{
+  "abilities": [],
+  "attack_speed": 1.6,
+  "charge": false,
+  "colors": {
+    "base": "#8c1f14",
+    "highlight": "#ffe07a",
+    "shadow": "#33070a"
+  },
+  "combo": false,
+  "damage": 7.0,
+  "display_name": "Ruyi Jingu Bang",
+  "durability": 2500,
+  "enchantment_value": 15,
+  "knockback": 0.5,
+  "name": "jingu_bang",
+  "placed": true,
+  "recipe": null,
+  "repair": "hillysillymod:sea_dragon_scale",
+  "scaling": {
+    "damage_per_block": 4.0,
+    "length": 4,
+    "max_length": 12,
+    "max_speed": 2.5,
+    "min_length": 1,
+    "min_speed": 0.35,
+    "reach_per_block": 1.0,
+    "speed_constant": 4.8
+  },
+  "tags": [
+    "swords",
+    "breaks_decorated_pots"
+  ],
+  "texture": {
+    "model": null,
+    "shape": "staff",
+    "template": null
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "category": "equipment",
+  "key": {
+    "L": "hillysillymod:tungsten_leggings",
+    "M": "hillysillymod:motor"
+  },
+  "pattern": [
+    "M M",
+    "MLM",
+    "M M"
+  ],
+  "result": {
+    "id": "hillysillymod:tungsten_titanium_leggings"
+  },
+  "type": "minecraft:crafting_shaped"
+}

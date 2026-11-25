@@ -1,0 +1,17 @@
+{
+  "name": "cinder_crust",
+  "display_name": "Cinder Crust",
+  "_why": "What settles out of a vent plume. Gravel for the loose grain, in scoria's reds so it reads as the same field's debris rather than a second rock type.",
+  "template": "gravel",
+  "colors": {
+    "highlight": "#d1683a",
+    "base": "#6b2b1c",
+    "shadow": "#241009"
+  },
+  "tool": "shovel",
+  "requires_tool": false,
+  "hardness": 0.6,
+  "blast_resistance": 0.6,
+  "sound": "gravel",
+  "map_color": "color_red"
+}

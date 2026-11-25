@@ -1,0 +1,87 @@
+{
+  "name": "enderite",
+  "display_name": "Enderite",
+  "colors": {
+    "highlight": "#5ff5d8",
+    "base": "#1b7a6b",
+    "shadow": "#0a2f2e"
+  },
+  "textures": {
+    "ore_template": "diamond",
+    "ore_rock": "end_stone",
+    "storage_template": "netherite",
+    "item_template": "netherite_ingot",
+    "raw_template": "raw_gold",
+    "tool_template": "netherite",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "harvest_level": "netherite",
+    "hardness": 8.0,
+    "blast_resistance": 18.0,
+    "deepslate_variant": false,
+    "experience": {
+      "min": 8,
+      "max": 10
+    },
+    "drops": {
+      "min": 1,
+      "max": 1
+    },
+    "raw_item": true
+  },
+  "storage_block": {
+    "hardness": 12.0,
+    "blast_resistance": 1200.0,
+    "harvest_level": "netherite"
+  },
+  "worldgen": {
+    "naturally_spawns": true,
+    "dimension": "end",
+    "vein_size": 3,
+    "veins_per_chunk": 2,
+    "min_y": 0,
+    "max_y": 72,
+    "discard_chance_on_air_exposure": 0.3
+  },
+  "smithing": {
+    "base": "voidsteel",
+    "template": {
+      "block": "minecraft:end_stone",
+      "craft": [
+        {
+          "item": "minecraft:ender_eye",
+          "count": 1
+        },
+        {
+          "item": "minecraft:end_stone",
+          "count": 4
+        },
+        {
+          "item": "hillysillymod:voidsteel",
+          "count": 4
+        }
+      ]
+    }
+  },
+  "tool": {
+    "durability": 3600,
+    "mining_speed": 12.0,
+    "attack_damage_bonus": 5.5,
+    "enchantment_value": 20,
+    "mining_level": "enderite"
+  },
+  "armor": {
+    "durability_multiplier": 50,
+    "defense": {
+      "helmet":  4,
+      "chestplate": 9,
+      "leggings": 7,
+      "boots": 4
+    },
+    "toughness": 4.0,
+    "knockback_resistance": 0.2,
+    "enchantment_value": 20,
+    "equip_sound": "netherite"
+  }
+}

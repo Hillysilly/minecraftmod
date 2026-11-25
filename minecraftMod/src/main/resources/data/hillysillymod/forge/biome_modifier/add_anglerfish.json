@@ -1,0 +1,12 @@
+{
+  "biomes": "#hillysillymod:is_deep_ocean",
+  "spawners": [
+    {
+      "maxCount": 1,
+      "minCount": 1,
+      "type": "hillysillymod:anglerfish",
+      "weight": 8
+    }
+  ],
+  "type": "forge:add_spawns"
+}

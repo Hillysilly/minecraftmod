@@ -1,0 +1,6 @@
+{
+  "type": "hillysillymod:abyssal_lava",
+  "config": {
+    "max_y": -55
+  }
+}

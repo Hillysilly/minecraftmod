@@ -1,0 +1,14 @@
+{
+  "name": "end_amethyst_ore",
+  "colors": {
+    "highlight": "#D6B4FF",
+    "base": "#9A5BE8",
+    "shadow": "#5E2E96"
+  },
+  "background": "end_stone",
+  "clusters": 3,
+  "cluster_size": 6,
+  "sparkle": true,
+  "grain": 8,
+  "seed": 2101
+}

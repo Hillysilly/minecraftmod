@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "group": "abyssal_aquamarine",
+  "ingredients": [
+    "minecraft:heart_of_the_sea",
+    "minecraft:prismarine_crystals",
+    "minecraft:prismarine_crystals",
+    "minecraft:prismarine_crystals",
+    "minecraft:prismarine_crystals",
+    "hillysillymod:abyssal_aquamarine",
+    "hillysillymod:abyssal_aquamarine"
+  ],
+  "result": {
+    "id": "hillysillymod:abyssal_aquamarine_upgrade_smithing_template"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

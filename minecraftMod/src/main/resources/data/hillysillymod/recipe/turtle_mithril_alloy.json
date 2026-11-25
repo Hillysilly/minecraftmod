@@ -1,0 +1,14 @@
+{
+  "category": "misc",
+  "group": "turtle_mithril",
+  "ingredients": [
+    "hillysillymod:drowned_mithril",
+    "hillysillymod:ancient_scute",
+    "hillysillymod:acid_glue"
+  ],
+  "result": {
+    "count": 1,
+    "id": "hillysillymod:turtle_mithril"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

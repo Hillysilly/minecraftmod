@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "hillysillymod:tungsten"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "hillysillymod:tungsten"
+      }
+    ]
+  }
+}

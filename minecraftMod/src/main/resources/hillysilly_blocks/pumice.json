@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 1.0,
+  "colors": {
+    "base": "#b9a6a2",
+    "highlight": "#f2e4e0",
+    "shadow": "#63514e"
+  },
+  "contrast": 1.0,
+  "display_name": "Pumice",
+  "drops": null,
+  "hardness": 0.8,
+  "harvest_level": "none",
+  "map_color": "color_light_gray",
+  "name": "pumice",
+  "recipe": null,
+  "requires_tool": false,
+  "smelting": null,
+  "sound": "basalt",
+  "template": "diorite",
+  "tool": "pickaxe"
+}

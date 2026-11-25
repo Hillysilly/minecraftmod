@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "type": "hillysillymod:ring_spread",
+    "salt": 10387319,
+    "separation": 20,
+    "spacing": 80,
+    "spread_type": "triangular",
+    "min_ring": 3
+  },
+  "structures": [
+    {
+      "structure": "minecraft:mansion",
+      "weight": 1
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:cindrium"
+  },
+  "pattern": [
+    "XXX",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:cindrium_helmet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

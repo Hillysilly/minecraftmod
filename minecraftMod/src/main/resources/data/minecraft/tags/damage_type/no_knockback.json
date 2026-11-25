@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "hillysillymod:nanotech_laser",
+    "hillysillymod:combat_drone",
+    "hillysillymod:orbital_laser",
+    "hillysillymod:ki_blast"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "copper_ore",
+  "colors": {
+    "highlight": "#E8A05C",
+    "base": "#C1682F",
+    "shadow": "#8A4620"
+  },
+  "background": "stone",
+  "clusters": 4,
+  "cluster_size": 6,
+  "sparkle": false,
+  "grain": 8,
+  "seed": 1401
+}

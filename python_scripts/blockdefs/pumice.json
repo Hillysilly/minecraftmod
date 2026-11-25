@@ -1,0 +1,17 @@
+{
+  "name": "pumice",
+  "display_name": "Pumice",
+  "_why": "The rock that floats. Diorite's speckle is the closest vanilla has to a froth of bubbles frozen in stone, and pale grey-pink is what a volcano throws that does not sink.",
+  "template": "diorite",
+  "colors": {
+    "highlight": "#f2e4e0",
+    "base": "#b9a6a2",
+    "shadow": "#63514e"
+  },
+  "tool": "pickaxe",
+  "requires_tool": false,
+  "hardness": 0.8,
+  "blast_resistance": 1.0,
+  "sound": "basalt",
+  "map_color": "color_light_gray"
+}

@@ -1,0 +1,30 @@
+{
+  "name": "sea_cobblestone",
+  "display_name": "Sea Cobblestone",
+  "colors": {
+    "highlight": "#9fc6d9",
+    "base": "#4d7188",
+    "shadow": "#1e3140"
+  },
+  "template": "cobblestone",
+
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 2.0,
+  "blast_resistance": 6.0,
+  "sound": "stone",
+  "map_color": "color_light_blue",
+
+  "recipe": {
+    "pattern": [
+      "###",
+      "#P#",
+      "###"
+    ],
+    "key": {
+      "#": "minecraft:cobblestone",
+      "P": "minecraft:prismarine_shard"
+    },
+    "count": 8
+  }
+}

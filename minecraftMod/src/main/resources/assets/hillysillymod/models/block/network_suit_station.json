@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "hillysillymod:block/network_suit_station_side",
+    "top": "hillysillymod:block/network_suit_station_top",
+    "bottom": "hillysillymod:block/network_hub_top"
+  }
+}

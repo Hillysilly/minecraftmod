@@ -1,0 +1,17 @@
+{
+  "name": "sunlit_sandstone",
+  "display_name": "Sunlit Sandstone",
+  "_why": "The shelf is the only place light reaches the floor. A warm sandstone says that without needing a light level.",
+  "template": "sandstone",
+  "colors": {
+    "highlight": "#ffeec2",
+    "base": "#e0bc7c",
+    "shadow": "#8a6636"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 0.8,
+  "blast_resistance": 0.8,
+  "sound": "stone",
+  "map_color": "sand"
+}

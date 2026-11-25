@@ -1,0 +1,9 @@
+{
+  "addition": "#hillysillymod:emberglass_tool_materials",
+  "base": "hillysillymod:cindrium_leggings",
+  "result": {
+    "id": "hillysillymod:emberglass_leggings"
+  },
+  "template": "hillysillymod:emberglass_upgrade_smithing_template",
+  "type": "minecraft:smithing_transform"
+}

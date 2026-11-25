@@ -1,0 +1,17 @@
+{
+  "name": "blacksmoker_glass",
+  "display_name": "Blacksmoker Glass",
+  "_why": "Rock quenched the instant it met cold water. Smooth basalt is already the glassiest dark stone vanilla has; this is it with the last of the heat still in it.",
+  "template": "smooth_basalt",
+  "colors": {
+    "highlight": "#8f4a52",
+    "base": "#2a1a20",
+    "shadow": "#0b0609"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.25,
+  "blast_resistance": 4.2,
+  "sound": "basalt",
+  "map_color": "color_black"
+}

@@ -1,0 +1,15 @@
+{
+  "biomes": [
+    "hillysillymod:hydrothermal_vents",
+    "hillysillymod:poison_vents"
+  ],
+  "spawners": [
+    {
+      "maxCount": 2,
+      "minCount": 1,
+      "type": "hillysillymod:rock_golem",
+      "weight": 12
+    }
+  ],
+  "type": "forge:add_spawns"
+}

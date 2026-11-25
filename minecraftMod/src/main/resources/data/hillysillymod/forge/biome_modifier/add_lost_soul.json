@@ -1,0 +1,12 @@
+{
+  "biomes": "hillysillymod:graveyard",
+  "spawners": [
+    {
+      "maxCount": 3,
+      "minCount": 1,
+      "type": "hillysillymod:lost_soul",
+      "weight": 20
+    }
+  ],
+  "type": "forge:add_spawns"
+}

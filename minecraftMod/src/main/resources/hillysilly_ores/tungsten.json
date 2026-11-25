@@ -1,0 +1,124 @@
+{
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "params": {
+        "amplifier": 0,
+        "effect": "minecraft:strength",
+        "pieces": 4,
+        "show_icon": true
+      },
+      "trigger": "worn"
+    }
+  ],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 3,
+      "chestplate": 8,
+      "helmet": 3,
+      "leggings": 6
+    },
+    "durability_multiplier": 18,
+    "enabled": true,
+    "enchantment_value": 12,
+    "equip_sound": "netherite",
+    "knockback_resistance": 0.1,
+    "toughness": 1.5
+  },
+  "colors": {
+    "base": "#525240",
+    "highlight": "#cee5f5",
+    "shadow": "#2b2b1d"
+  },
+  "display_name": "Tungsten",
+  "name": "tungsten",
+  "ore": {
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": true,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 2,
+      "min": 0
+    },
+    "hardness": 3.0,
+    "harvest_level": "diamond",
+    "raw_item": true
+  },
+  "smithing": {
+    "armor": false,
+    "base_armor": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": false,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:stone",
+      "count": 2,
+      "craft": [],
+      "duplicate": true,
+      "enabled": false,
+      "material": "#c:gems/diamond",
+      "texture": "netherite_upgrade"
+    },
+    "tools": false
+  },
+  "storage_block": {
+    "blast_resistance": 6.0,
+    "enabled": true,
+    "hardness": 5.0,
+    "harvest_level": "netherite"
+  },
+  "textures": {
+    "armor_template": "netherite",
+    "item_template": "gold_ingot",
+    "ore_rock": "stone",
+    "ore_template": "iron",
+    "raw_template": "raw_iron",
+    "storage_template": "gold",
+    "tool_template": "netherite"
+  },
+  "tool": {
+    "attack_damage_bonus": 4.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 5000,
+    "enabled": true,
+    "enchantment_value": 16,
+    "mining_level": "enderite",
+    "mining_speed": 12.0,
+    "scythe": true,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#minecraft:is_overworld",
+    "deep_sea": false,
+    "dimension": "overworld",
+    "discard_chance_on_air_exposure": 0.0,
+    "max_y": -32,
+    "min_y": -64,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 13,
+    "veins_per_chunk": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "coal_ore",
+  "colors": {
+    "highlight": "#4A4A4A",
+    "base": "#2B2B2B",
+    "shadow": "#111111"
+  },
+  "background": "stone",
+  "clusters": 4,
+  "cluster_size": 7,
+  "sparkle": false,
+  "grain": 8,
+  "seed": 1201
+}

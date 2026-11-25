@@ -1,0 +1,17 @@
+{
+  "name": "ossuary_chalk",
+  "display_name": "Ossuary Chalk",
+  "_why": "Bone that has become rock. Calcite for the grain and a yellowed off-white for the age - it has to sit beside real bone blocks without pretending to be one.",
+  "template": "calcite",
+  "colors": {
+    "highlight": "#f6f1d8",
+    "base": "#c4b998",
+    "shadow": "#5f5a3e"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 0.75,
+  "blast_resistance": 0.75,
+  "sound": "calcite",
+  "map_color": "sand"
+}

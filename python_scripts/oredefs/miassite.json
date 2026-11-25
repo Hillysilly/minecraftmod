@@ -1,0 +1,55 @@
+{
+  "name": "miassite",
+  "display_name": "Miassite",
+  "colors": {
+    "highlight": "#76DE43",
+    "base": "#3B6924",
+    "shadow": "#76DE43"
+  },
+  "textures": {
+    "ore_template": "copper",
+    "storage_template": "diamond",
+    "item_template": "diamond",
+    "tool_template": "diamond",
+    "armor_template": "diamond"
+  },
+  "ore": {
+    "harvest_level": "netherite",
+    "hardness": 3.0,
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": true,
+    "experience": { "min": 4, "max": 9 },
+    "drops": { "min": 1, "max": 1 },
+    "raw_item": false
+  },
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "netherite"
+  },
+  "worldgen": {
+    "vein_size": 6,
+    "veins_per_chunk": 3,
+    "min_y": -60,
+    "max_y": 24,
+    "discard_chance_on_air_exposure": 0.4,
+    "biomes": "#minecraft:is_overworld",
+    "step": "underground_ores"
+  },
+  "tool": {
+    "durability": 1000,
+    "mining_speed": 2,
+    "attack_damage_bonus": 2,
+    "enchantment_value": 2,
+    "mining_level": "diamond"
+  },
+  "armor": {
+    "durability_multiplier": 100,
+    "defense": { "helmet": 1, "chestplate": 2, "leggings": 2, "boots": 1 },
+    "toughness": 1,
+    "knockback_resistance": 1.0,
+    "enchantment_value": 14,
+    "equip_sound": "diamond"
+  }
+}

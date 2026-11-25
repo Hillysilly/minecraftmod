@@ -1,0 +1,17 @@
+{
+  "name": "bleached_reefrock",
+  "display_name": "Bleached Reefrock",
+  "_why": "Dead coral, which is what a reef is built on. Prismarine's cellular grain is exactly the right shape; taking the colour out of it is the whole idea.",
+  "template": "prismarine",
+  "colors": {
+    "highlight": "#fff4ec",
+    "base": "#d3b6ab",
+    "shadow": "#6e564f"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "stone",
+  "map_color": "sand"
+}

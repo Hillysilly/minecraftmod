@@ -1,0 +1,10 @@
+{
+  "category": "blocks",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": "hillysillymod:sea_cobblestone",
+  "result": {
+    "id": "hillysillymod:sea_stone"
+  },
+  "type": "minecraft:smelting"
+}

@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "hillysillymod:abyss",
+    "hillysillymod:coral_reef",
+    "hillysillymod:deep_sea",
+    "hillysillymod:graveyard",
+    "hillysillymod:hydrothermal_vents",
+    "hillysillymod:island_chain",
+    "hillysillymod:mangrove_jungle",
+    "hillysillymod:normal_ocean",
+    "hillysillymod:poison_vents",
+    "hillysillymod:shallow_ocean",
+    "hillysillymod:volcanic_shallows"
+  ]
+}

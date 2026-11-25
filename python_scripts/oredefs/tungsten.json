@@ -1,0 +1,72 @@
+{
+  "name": "tungsten",
+  "display_name": "Tungsten",
+  "colors": {
+    "highlight": "#cee5f5",
+    "base": "#525240",
+    "shadow": "#2b2b1d"
+  },
+  "textures": {
+    "ore_template": "iron",
+    "storage_template": "gold",
+    "item_template": "gold_ingot",
+    "raw_template": "raw_iron",
+    "tool_template": "netherite",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "harvest_level": "diamond",
+    "hardness": 3.0,
+    "blast_resistance": 3.0,
+    "deepslate_variant": true,
+    "experience": {
+      "min": 0,
+      "max": 2
+    },
+    "drops": {
+      "min": 1,
+      "max": 1
+    },
+    "raw_item": true
+  },
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "netherite"
+  },
+  "worldgen": {
+    "vein_size": 13,
+    "veins_per_chunk": 1,
+    "min_y": -64,
+    "max_y": -32,
+    "biomes": "#minecraft:is_overworld",
+    "deep_sea": false
+  },
+  "tool": {
+    "durability": 5000,
+    "mining_speed": 12.0,
+    "attack_damage_bonus": 4.5,
+    "enchantment_value": 16,
+    "mining_level": "enderite"
+  },
+  "armor": {
+    "durability_multiplier": 18,
+    "defense": {
+      "helmet": 3,
+      "chestplate": 8,
+      "leggings": 6,
+      "boots": 3
+    },
+    "toughness": 1.5,
+    "knockback_resistance": 0.1,
+    "enchantment_value": 12,
+    "equip_sound": "netherite"
+  },
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:strength",
+      "pieces": 4
+    }
+  ]
+}

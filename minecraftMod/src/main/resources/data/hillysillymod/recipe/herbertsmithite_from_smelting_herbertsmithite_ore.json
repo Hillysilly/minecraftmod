@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "herbertsmithite",
+  "ingredient": "hillysillymod:herbertsmithite_ore",
+  "result": {
+    "id": "hillysillymod:herbertsmithite"
+  },
+  "type": "minecraft:smelting"
+}

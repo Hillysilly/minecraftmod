@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#d3b6ab",
+    "highlight": "#fff4ec",
+    "shadow": "#6e564f"
+  },
+  "contrast": 1.0,
+  "display_name": "Bleached Reefrock",
+  "drops": null,
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "sand",
+  "name": "bleached_reefrock",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "stone",
+  "template": "prismarine",
+  "tool": "pickaxe"
+}

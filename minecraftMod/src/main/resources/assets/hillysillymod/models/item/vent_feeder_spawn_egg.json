@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "hillysillymod:item/vent_feeder_spawn_egg"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "yin_gem",
+  "ingredient": "hillysillymod:deepslate_yin_gem_ore",
+  "result": {
+    "id": "hillysillymod:yin_gem"
+  },
+  "type": "minecraft:smelting"
+}

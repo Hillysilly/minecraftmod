@@ -1,0 +1,20 @@
+{
+  "values": [
+    "hillysillymod:deepslate_drowned_mithril_ore",
+    "hillysillymod:deepslate_titanium_ore",
+    "hillysillymod:deepslate_tungsten_ore",
+    "hillysillymod:deepslate_voidsteel_ore",
+    "hillysillymod:deepslate_yang_gem_ore",
+    "hillysillymod:deepslate_yin_gem_ore",
+    "hillysillymod:drowned_mithril_block",
+    "hillysillymod:drowned_mithril_ore",
+    "hillysillymod:emberglass_ore",
+    "hillysillymod:titanium_block",
+    "hillysillymod:titanium_ore",
+    "hillysillymod:tungsten_ore",
+    "hillysillymod:voidsteel_block",
+    "hillysillymod:voidsteel_ore",
+    "hillysillymod:yang_gem_ore",
+    "hillysillymod:yin_gem_ore"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "category": "building",
+  "key": {
+    "#": "hillysillymod:abyssal_aquamarine"
+  },
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "result": {
+    "id": "hillysillymod:abyssal_aquamarine_block"
+  },
+  "type": "minecraft:crafting_shaped"
+}

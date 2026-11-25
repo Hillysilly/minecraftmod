@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "#hillysillymod:drowned_mithril_tool_materials"
+  },
+  "pattern": [
+    " X",
+    " X",
+    "XX"
+  ],
+  "result": {
+    "id": "hillysillymod:drowned_mithril_boomerang"
+  },
+  "type": "minecraft:crafting_shaped"
+}

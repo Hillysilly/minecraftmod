@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "hillysillymod:tungsten_titanium_alloy",
+    "C": "hillysillymod:silver_circuit",
+    "N": "minecraft:nether_star"
+  },
+  "pattern": [
+    "CAC",
+    "ANA",
+    "CAC"
+  ],
+  "result": {
+    "id": "hillysillymod:nether_star_reactor"
+  },
+  "type": "minecraft:crafting_shaped"
+}

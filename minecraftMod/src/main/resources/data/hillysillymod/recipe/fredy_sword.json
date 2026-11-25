@@ -1,0 +1,18 @@
+{
+  "category": "equipment",
+  "key": {
+    "B": "hillysillymod:balance_gem",
+    "E": "hillysillymod:enderite",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    " E ",
+    "BEB",
+    " S "
+  ],
+  "result": {
+    "count": 1,
+    "id": "hillysillymod:fredy_sword"
+  },
+  "type": "minecraft:crafting_shaped"
+}

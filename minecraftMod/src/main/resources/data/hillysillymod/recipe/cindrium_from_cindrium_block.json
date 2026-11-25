@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:cindrium_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:cindrium"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

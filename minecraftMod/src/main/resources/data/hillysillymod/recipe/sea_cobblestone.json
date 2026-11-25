@@ -1,0 +1,17 @@
+{
+  "category": "building",
+  "key": {
+    "#": "minecraft:cobblestone",
+    "P": "minecraft:prismarine_shard"
+  },
+  "pattern": [
+    "###",
+    "#P#",
+    "###"
+  ],
+  "result": {
+    "count": 8,
+    "id": "hillysillymod:sea_cobblestone"
+  },
+  "type": "minecraft:crafting_shaped"
+}

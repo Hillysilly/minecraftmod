@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:sunken_silver"
+  },
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:sunken_silver_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

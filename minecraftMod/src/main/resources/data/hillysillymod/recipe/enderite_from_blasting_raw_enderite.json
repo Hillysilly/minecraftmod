@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "enderite",
+  "ingredient": "hillysillymod:raw_enderite",
+  "result": {
+    "id": "hillysillymod:enderite"
+  },
+  "type": "minecraft:blasting"
+}

@@ -1,0 +1,18 @@
+{
+  "category": "equipment",
+  "key": {
+    "A": "hillysillymod:abyssal_aquamarine",
+    "O": "hillysillymod:soul",
+    "W": "hillysillymod:abyssal_aquamarine_sword"
+  },
+  "pattern": [
+    "AOA",
+    "AOA",
+    "AWA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "hillysillymod:tidebreaker"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "G": "hillysillymod:abyssal_aquamarine",
+    "O": "hillysillymod:soul",
+    "S": "hillysillymod:ancient_scute",
+    "T": "minecraft:totem_of_undying"
+  },
+  "pattern": [
+    "GSG",
+    "OTO",
+    "GSG"
+  ],
+  "result": {
+    "id": "hillysillymod:abyss_totem"
+  },
+  "type": "minecraft:crafting_shaped"
+}

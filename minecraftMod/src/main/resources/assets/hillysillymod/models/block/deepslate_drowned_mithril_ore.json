@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "hillysillymod:block/deepslate_drowned_mithril_ore"
+  }
+}

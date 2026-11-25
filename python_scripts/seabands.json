@@ -1,0 +1,159 @@
+{
+  "_comment": [
+    "Depth bands of the Deep Sea, listed from the floor up. Each band runs from",
+    "the previous band's max_y to its own; the last one has no max_y and runs to",
+    "the top of the dimension (min_y 0, height 384).",
+    "",
+    "These are NOT biomes. Minecraft's flat generator takes one fixed biome and",
+    "cannot vary it by height, and fog distance is not a biome property in any",
+    "case - a biome picks the water's colour, not how far you can see through",
+    "it. So these are bands the mod applies from the player's own y.",
+    "",
+    "fog_start / fog_end are in blocks: where the water starts to close in and",
+    "where it becomes opaque. night_vision says whether a potion is allowed to",
+    "push fog_end further out; where it is false the band's number is final.",
+    "darkness applies the warden's own effect on top, for the band where being",
+    "unable to see is the point.",
+    "",
+    "blend is how many blocks a boundary takes to cross, centred on it - so 5",
+    "means the two bands are mixed from 2.5 below to 2.5 above, and are an even",
+    "half-and-half exactly on the line. Set it to 0 for a hard edge."
+  ],
+
+  "blend": 5.0,
+
+  "_crush": [
+    "The crushing depth. Past safe_y the water does the damage itself, and the",
+    "rate grows with how far past it you are: blocks_per_damage is the plan's",
+    "slope, five blocks deeper for one more damage a second.",
+    "",
+    "safe_y is where a FULL set of that material stops protecting you. A",
+    "partial set is worth its fraction - two pieces of drowned mithril get you",
+    "half way from the bare-skin baseline to drowned mithril's own depth -",
+    "which is what stops the ladder being four hard walls.",
+    "",
+    "These numbers are the progression. Changing one changes which ore you",
+    "need to reach the next ore, so check the ore bands in deepSea.md too."
+  ],
+
+  "crush": {
+    "baseline_y": 250,
+    "blocks_per_damage": 5.0,
+    "interval_ticks": 20,
+    "armor": [
+      { "material": "sunken_silver", "safe_y": 175 },
+      { "material": "drowned_mithril", "safe_y": 80 },
+      { "material": "turtle_mithril", "safe_y": 30 },
+      { "material": "abyssal_aquamarine", "safe_y": -30 }
+    ]
+  },
+
+  "_render_distance": [
+    "How far the client is allowed to render while the player is inside this",
+    "band, in chunks. It is a ceiling, never a floor: a player already playing",
+    "below it keeps their own setting. 0 leaves them alone entirely.",
+    "",
+    "This exists because the Deep Sea is enormously more expensive to draw than",
+    "anywhere else, and for a reason nothing else in the mod can reach. A chunk",
+    "here has 20 non-air sections out of 24 against the overworld's 8 or 9 - the",
+    "column is solid from the bedrock to the seafloor and then water to sea",
+    "level - and water is transparent, so the renderer's occlusion walk never",
+    "stops and builds every one of them. At render distance 16 that is about",
+    "22,000 sections against two or three thousand in a normal world.",
+    "",
+    "The numbers below follow fog_end, because fog_end is what the player can",
+    "actually see: rendering 256 blocks of ocean to look at 54 of them is the",
+    "whole of the waste. One chunk is 16 blocks."
+  ],
+
+
+  "_tints": [
+    "A biome's claim on the colour of the water it is seen through. A band",
+    "still decides how far you can see; without these it also decided what",
+    "colour the water was while you did, and painted straight over whatever the",
+    "biome asked for. That was fine while every biome down here was a shade of",
+    "blue. It is not fine for the deep ocean, where the tint is the biome.",
+    "",
+    "strength is how much of the biome's colour to take, from 0 to 1. Short of",
+    "1 the band still shows through, which is what keeps the abyss dark rather",
+    "than merely tinted.",
+    "",
+    "max_y is how high the tint reaches, and fade is how many blocks it takes",
+    "to let go below that. A biome is the same biome at every height above it -",
+    "the climate entries leave depth wide open - so without a ceiling the",
+    "hydrothermal vents would paint the water red all the way to the surface,",
+    "three hundred blocks above a vent field nobody can see. The ceiling is the",
+    "floor of the zone above: rise out of the deep ocean and the deep ocean",
+    "stops colouring what you are looking at."
+  ],
+
+  "tints": [
+    {
+      "biome": "hillysillymod:graveyard",
+      "color": "#6d7f3c",
+      "max_y": 100,
+      "fade": 30.0,
+      "strength": 0.8
+    },
+    {
+      "biome": "hillysillymod:hydrothermal_vents",
+      "color": "#8e3117",
+      "max_y": 100,
+      "fade": 30.0,
+      "strength": 0.8
+    },
+    {
+      "biome": "hillysillymod:poison_vents",
+      "color": "#8cb831",
+      "max_y": 100,
+      "fade": 30.0,
+      "strength": 0.8
+    }
+  ],
+
+  "bands": [
+    {
+      "name": "abyss",
+      "display_name": "The Abyss",
+      "max_y": 0,
+      "fog_start": 1.5,
+      "fog_end": 18.0,
+      "render_distance": 4,
+      "fog_color": "#04070c",
+      "night_vision": false,
+      "darkness": true
+    },
+    {
+      "name": "deep_sea",
+      "display_name": "The Deep",
+      "max_y": 100,
+      "fog_start": 6.0,
+      "fog_end": 54.0,
+      "render_distance": 6,
+      "fog_color": "#08202e",
+      "night_vision": false,
+      "darkness": false
+    },
+    {
+      "name": "normal_sea",
+      "display_name": "The Open Water",
+      "max_y": 150,
+      "fog_start": 36.0,
+      "fog_end": 288.0,
+      "render_distance": 10,
+      "fog_color": "#1a4a63",
+      "night_vision": true,
+      "darkness": false
+    },
+    {
+      "name": "shallow_sea",
+      "display_name": "The Shallows",
+      "fog_start": 60.0,
+      "fog_end": 480.0,
+      "render_distance": 12,
+      "fog_color": "#3a7ea0",
+      "night_vision": true,
+      "darkness": false
+    }
+  ]
+}

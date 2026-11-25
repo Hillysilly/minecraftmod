@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "group": "emberglass",
+  "ingredients": [
+    "minecraft:blaze_rod",
+    "minecraft:magma_block",
+    "minecraft:magma_block",
+    "minecraft:magma_block",
+    "minecraft:magma_block",
+    "hillysillymod:cindrium",
+    "hillysillymod:cindrium"
+  ],
+  "result": {
+    "id": "hillysillymod:emberglass_upgrade_smithing_template"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

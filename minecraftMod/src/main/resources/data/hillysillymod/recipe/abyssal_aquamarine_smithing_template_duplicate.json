@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "#": "#c:gems/diamond",
+    "C": "minecraft:dark_prismarine",
+    "S": "hillysillymod:abyssal_aquamarine_upgrade_smithing_template"
+  },
+  "pattern": [
+    "#S#",
+    "#C#",
+    "###"
+  ],
+  "result": {
+    "count": 2,
+    "id": "hillysillymod:abyssal_aquamarine_upgrade_smithing_template"
+  },
+  "type": "minecraft:crafting_shaped"
+}

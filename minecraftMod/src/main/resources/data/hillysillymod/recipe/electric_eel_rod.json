@@ -1,0 +1,17 @@
+{
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "S": "hillysillymod:eel_spine",
+    "X": "minecraft:string"
+  },
+  "pattern": [
+    "  S",
+    " SX",
+    "# X"
+  ],
+  "result": {
+    "id": "hillysillymod:electric_eel_rod"
+  },
+  "type": "minecraft:crafting_shaped"
+}

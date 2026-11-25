@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "hillysillymod:sunken_silver"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "hillysillymod:sunken_silver"
+      }
+    ]
+  }
+}

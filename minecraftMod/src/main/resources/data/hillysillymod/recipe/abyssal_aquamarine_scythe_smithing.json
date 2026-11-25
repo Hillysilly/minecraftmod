@@ -1,0 +1,9 @@
+{
+  "addition": "#hillysillymod:abyssal_aquamarine_tool_materials",
+  "base": "hillysillymod:drowned_mithril_scythe",
+  "result": {
+    "id": "hillysillymod:abyssal_aquamarine_scythe"
+  },
+  "template": "hillysillymod:abyssal_aquamarine_upgrade_smithing_template",
+  "type": "minecraft:smithing_transform"
+}

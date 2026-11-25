@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "type": "hillysillymod:ring_spread",
+    "salt": 14357921,
+    "separation": 1,
+    "spacing": 2,
+    "min_ring": 1
+  },
+  "structures": [
+    {
+      "structure": "minecraft:nether_fossil",
+      "weight": 1
+    }
+  ]
+}

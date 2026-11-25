@@ -1,0 +1,14 @@
+{
+  "name": "nether_quartz_ore",
+  "colors": {
+    "highlight": "#FFFFFF",
+    "base": "#EDE3DC",
+    "shadow": "#B9A79A"
+  },
+  "background": "netherrack",
+  "clusters": 4,
+  "cluster_size": 5,
+  "sparkle": false,
+  "grain": 8,
+  "seed": 2001
+}

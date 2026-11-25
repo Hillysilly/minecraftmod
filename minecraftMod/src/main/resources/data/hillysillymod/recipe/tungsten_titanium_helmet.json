@@ -1,0 +1,18 @@
+{
+  "category": "equipment",
+  "key": {
+    "C": "hillysillymod:silver_circuit",
+    "G": "hillysillymod:ender_goggles",
+    "H": "hillysillymod:tungsten_helmet",
+    "K": "hillysillymod:typhoon_coolant"
+  },
+  "pattern": [
+    " G ",
+    "KHK",
+    "C C"
+  ],
+  "result": {
+    "id": "hillysillymod:tungsten_titanium_helmet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

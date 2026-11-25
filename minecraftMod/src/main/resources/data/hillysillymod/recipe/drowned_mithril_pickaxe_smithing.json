@@ -1,0 +1,9 @@
+{
+  "addition": "#hillysillymod:drowned_mithril_tool_materials",
+  "base": "minecraft:diamond_pickaxe",
+  "result": {
+    "id": "hillysillymod:drowned_mithril_pickaxe"
+  },
+  "template": "hillysillymod:drowned_mithril_upgrade_smithing_template",
+  "type": "minecraft:smithing_transform"
+}

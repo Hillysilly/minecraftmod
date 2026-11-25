@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 0.6,
+  "colors": {
+    "base": "#5b6e52",
+    "highlight": "#9ab08a",
+    "shadow": "#252e21"
+  },
+  "contrast": 1.0,
+  "display_name": "Brackish Clay",
+  "drops": null,
+  "hardness": 0.6,
+  "harvest_level": "none",
+  "map_color": "terracotta_cyan",
+  "name": "brackish_clay",
+  "recipe": null,
+  "requires_tool": false,
+  "smelting": null,
+  "sound": "mud",
+  "template": "clay",
+  "tool": "shovel"
+}

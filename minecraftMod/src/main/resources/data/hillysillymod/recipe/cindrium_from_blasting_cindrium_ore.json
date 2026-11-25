@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "cindrium",
+  "ingredient": "hillysillymod:cindrium_ore",
+  "result": {
+    "id": "hillysillymod:cindrium"
+  },
+  "type": "minecraft:blasting"
+}

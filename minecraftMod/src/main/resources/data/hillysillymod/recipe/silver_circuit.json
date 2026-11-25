@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:redstone_torch",
+    "S": "hillysillymod:sunken_silver",
+    "W": "#minecraft:planks"
+  },
+  "pattern": [
+    "RCR",
+    "SSS",
+    "WWW"
+  ],
+  "result": {
+    "id": "hillysillymod:silver_circuit"
+  },
+  "type": "minecraft:crafting_shaped"
+}

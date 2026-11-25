@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "yang_gem",
+  "ingredient": "hillysillymod:deepslate_yang_gem_ore",
+  "result": {
+    "id": "hillysillymod:yang_gem"
+  },
+  "type": "minecraft:blasting"
+}

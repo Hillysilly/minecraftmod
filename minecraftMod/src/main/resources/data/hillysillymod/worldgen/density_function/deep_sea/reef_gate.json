@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:mul",
+  "argument1": "hillysillymod:deep_sea/reef_mask",
+  "argument2": "hillysillymod:deep_sea/reef_biome_mask"
+}

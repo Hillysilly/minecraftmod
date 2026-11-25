@@ -1,0 +1,99 @@
+{
+  "bands": [
+    {
+      "darkness": true,
+      "display_name": "The Abyss",
+      "fog_color": 263948,
+      "fog_end": 18.0,
+      "fog_start": 1.5,
+      "max_y": 0,
+      "min_y": -64,
+      "name": "abyss",
+      "night_vision": false,
+      "render_distance": 4
+    },
+    {
+      "darkness": false,
+      "display_name": "The Deep",
+      "fog_color": 532526,
+      "fog_end": 54.0,
+      "fog_start": 6.0,
+      "max_y": 100,
+      "min_y": 0,
+      "name": "deep_sea",
+      "night_vision": false,
+      "render_distance": 6
+    },
+    {
+      "darkness": false,
+      "display_name": "The Open Water",
+      "fog_color": 1722979,
+      "fog_end": 288.0,
+      "fog_start": 36.0,
+      "max_y": 150,
+      "min_y": 100,
+      "name": "normal_sea",
+      "night_vision": true,
+      "render_distance": 10
+    },
+    {
+      "darkness": false,
+      "display_name": "The Shallows",
+      "fog_color": 3833504,
+      "fog_end": 480.0,
+      "fog_start": 60.0,
+      "max_y": 384,
+      "min_y": 150,
+      "name": "shallow_sea",
+      "night_vision": true,
+      "render_distance": 12
+    }
+  ],
+  "blend": 5.0,
+  "crush": {
+    "armor": [
+      {
+        "material": "sunken_silver",
+        "safe_y": 175
+      },
+      {
+        "material": "drowned_mithril",
+        "safe_y": 80
+      },
+      {
+        "material": "turtle_mithril",
+        "safe_y": 30
+      },
+      {
+        "material": "abyssal_aquamarine",
+        "safe_y": -30
+      }
+    ],
+    "baseline_y": 250,
+    "blocks_per_damage": 5.0,
+    "interval_ticks": 20
+  },
+  "tints": [
+    {
+      "biome": "hillysillymod:graveyard",
+      "fade": 30.0,
+      "fog_color": 7175996,
+      "max_y": 100,
+      "strength": 0.8
+    },
+    {
+      "biome": "hillysillymod:hydrothermal_vents",
+      "fade": 30.0,
+      "fog_color": 9318679,
+      "max_y": 100,
+      "strength": 0.8
+    },
+    {
+      "biome": "hillysillymod:poison_vents",
+      "fade": 30.0,
+      "fog_color": 9222193,
+      "max_y": 100,
+      "strength": 0.8
+    }
+  ]
+}

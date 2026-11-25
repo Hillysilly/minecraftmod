@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "voidsteel",
+  "ingredient": "hillysillymod:raw_voidsteel",
+  "result": {
+    "id": "hillysillymod:voidsteel"
+  },
+  "type": "minecraft:blasting"
+}

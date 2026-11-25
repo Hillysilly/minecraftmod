@@ -1,0 +1,13 @@
+{
+  "base": "drowned_mithril",
+  "bonding_ticks": 600,
+  "glue_item": "hillysillymod:acid_glue",
+  "result": "turtle_mithril",
+  "shell_item": "hillysillymod:ancient_scute",
+  "shells": 3,
+  "stage_assets": [
+    "turtle_mithril_shelling_1",
+    "turtle_mithril_shelling_2",
+    "turtle_mithril_shelling_3"
+  ]
+}

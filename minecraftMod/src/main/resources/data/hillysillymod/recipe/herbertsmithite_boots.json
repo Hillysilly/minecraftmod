@@ -1,0 +1,14 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "hillysillymod:herbertsmithite"
+  },
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "id": "hillysillymod:herbertsmithite_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

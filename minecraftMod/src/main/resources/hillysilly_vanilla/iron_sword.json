@@ -1,0 +1,11 @@
+{
+  "attributes": {
+    "minecraft:attack_damage": 6.0,
+    "minecraft:attack_speed": -2.2
+  },
+  "description_id": "item.minecraft.iron_sword",
+  "durability": null,
+  "enchantment_value": 16,
+  "kind": "item",
+  "target": "minecraft:iron_sword"
+}

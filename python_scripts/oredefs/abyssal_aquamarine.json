@@ -1,0 +1,109 @@
+{
+  "name": "abyssal_aquamarine",
+  "display_name": "Abyssal Aquamarine",
+  "colors": {
+    "highlight": "#D1D2FF",
+    "base": "#1D134D",
+    "shadow": "#1A1945"
+  },
+  "textures": {
+    "ore_template": "diamond",
+    "storage_template": "diamond",
+    "item_template": "diamond",
+    "tool_template": "netherite",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "harvest_level": "netherite",
+    "hardness": 7.0,
+    "blast_resistance": 12.0,
+    "deepslate_hardness": 8.0,
+    "deepslate_variant": true,
+    "experience": {
+      "min": 5,
+      "max": 10
+    },
+    "drops": {
+      "min": 1,
+      "max": 1
+    },
+    "raw_item": false
+  },
+  "storage_block": {
+    "hardness": 9.0,
+    "blast_resistance": 12.0,
+    "harvest_level": "netherite"
+  },
+  "worldgen": {
+    "vein_size": 7,
+    "veins_per_chunk": 4,
+    "min_y": -64,
+    "_max_y": "The finalized band in deepSea.md. Read it against the crushing depth in seabands.json - this is the depth the tier below can survive, which is what makes the ladder a route down.",
+    "max_y": 75,
+    "discard_chance_on_air_exposure": 0.5,
+    "_biomes": "Every biome of the dimension. The band is a depth, not a zone: what keeps you off an ore is the crushing depth, not which seafloor you are standing over.",
+    "biomes": "#hillysillymod:is_deep_sea"
+  },
+  "tool": {
+    "durability": 4500,
+    "mining_speed": 17.0,
+    "attack_damage_bonus": 5.5,
+    "enchantment_value": 18,
+    "mining_level": "enderite",
+    "trident": true
+  },
+  "armor": {
+    "durability_multiplier": 675,
+    "defense": {
+      "helmet": 4,
+      "chestplate": 9,
+      "leggings": 8,
+      "boots": 4
+    },
+    "toughness": 3.5,
+    "knockback_resistance": 0.2,
+    "enchantment_value": 18,
+    "equip_sound": "netherite"
+  },
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:water_breathing"
+    },
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:dolphins_grace",
+      "pieces": 2
+    },
+    {
+      "ability": "set_attribute",
+      "attribute": "minecraft:movement_speed",
+      "amount": 0.1,
+      "operation": "add_multiplied_total"
+    },
+    {
+      "ability": "harpoon_teleport"
+    }
+  ],
+  "smithing": {
+    "base": "drowned_mithril",
+    "template": {
+      "texture": "silence",
+      "block": "minecraft:dark_prismarine",
+      "craft": [
+        {
+          "item": "minecraft:heart_of_the_sea",
+          "count": 1
+        },
+        {
+          "item": "minecraft:prismarine_crystals",
+          "count": 4
+        },
+        {
+          "item": "hillysillymod:abyssal_aquamarine",
+          "count": 2
+        }
+      ]
+    }
+  }
+}

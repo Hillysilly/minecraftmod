@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:soul_fragment",
+    "hillysillymod:soul_fragment",
+    "hillysillymod:soul_fragment",
+    "hillysillymod:soul_fragment"
+  ],
+  "result": {
+    "id": "hillysillymod:soul"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

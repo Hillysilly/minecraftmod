@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 0.5,
+  "colors": {
+    "base": "#4a3522",
+    "highlight": "#8a6a44",
+    "shadow": "#1d140c"
+  },
+  "contrast": 1.0,
+  "display_name": "Tanglepeat",
+  "drops": null,
+  "hardness": 0.5,
+  "harvest_level": "none",
+  "map_color": "dirt",
+  "name": "tanglepeat",
+  "recipe": null,
+  "requires_tool": false,
+  "smelting": null,
+  "sound": "rooted_dirt",
+  "template": "rooted_dirt",
+  "tool": "shovel"
+}

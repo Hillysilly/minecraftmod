@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:tungsten_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:tungsten"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,114 @@
+{
+  "model": {
+    "cases": [
+      {
+        "model": {
+          "model": "hillysillymod:item/jingu_bang_flat",
+          "type": "minecraft:model"
+        },
+        "when": [
+          "gui",
+          "fixed",
+          "ground"
+        ]
+      }
+    ],
+    "fallback": {
+      "cases": [
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_1",
+            "type": "minecraft:model"
+          },
+          "when": 1
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_2",
+            "type": "minecraft:model"
+          },
+          "when": 2
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_3",
+            "type": "minecraft:model"
+          },
+          "when": 3
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_4",
+            "type": "minecraft:model"
+          },
+          "when": 4
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_5",
+            "type": "minecraft:model"
+          },
+          "when": 5
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_6",
+            "type": "minecraft:model"
+          },
+          "when": 6
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_7",
+            "type": "minecraft:model"
+          },
+          "when": 7
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_8",
+            "type": "minecraft:model"
+          },
+          "when": 8
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_9",
+            "type": "minecraft:model"
+          },
+          "when": 9
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_10",
+            "type": "minecraft:model"
+          },
+          "when": 10
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_11",
+            "type": "minecraft:model"
+          },
+          "when": 11
+        },
+        {
+          "model": {
+            "model": "hillysillymod:item/jingu_bang_12",
+            "type": "minecraft:model"
+          },
+          "when": 12
+        }
+      ],
+      "component": "hillysillymod:length",
+      "fallback": {
+        "model": "hillysillymod:item/jingu_bang_4",
+        "type": "minecraft:model"
+      },
+      "property": "minecraft:component",
+      "type": "minecraft:select"
+    },
+    "property": "minecraft:display_context",
+    "type": "minecraft:select"
+  }
+}

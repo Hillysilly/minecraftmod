@@ -1,0 +1,108 @@
+// This is a minimal setup of a Forge mod workspace.
+// For complex examples (including AccessTransformers, Jar-in-Jar, and Mixin), see our examples repository.
+// https://github.com/MinecraftForge/MDKExamples
+
+plugins {
+    id 'java'
+    id 'idea'
+    id 'eclipse'
+    id 'net.minecraftforge.gradle' version '[7.0.17,8)'
+}
+
+version = '1.0.0'
+group = 'com.hillysilly.hillysillymod'
+
+// Mojang ships Java 25 to end users in 26.1+, so your mod should target Java 25.
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+// Include generated resources
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+minecraft {
+    // Enables src/main/resources/META-INF/accesstransformer.cfg, which unfinals
+    // RangedAttribute.maxValue so the mod can lift the vanilla armour cap.
+    useDefaultAccessTransformer()
+
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+
+            systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+            systemProperty 'forge.enabledGameTestNamespaces', 'hillysillymod'
+        }
+
+        register('client')
+
+        register('server') {
+            args '--nogui'
+        }
+
+        register('gameTestServer')
+
+        register('data') {
+            workingDir = layout.projectDirectory.dir('run-data')
+
+            args '--mod', 'hillysillymod', '--all', '--output', layout.projectDirectory.dir('src/generated/resources'), '--existing', layout.projectDirectory.dir('src/main/resources')
+        }
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it) // In Kotlin, it = this
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:26.2-65.1.0')
+    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.5'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // Use the UTF-8 charset for Java compilation
+    // This is done by default in Java 18+, but this ensures it no matter the Java or Gradle version
+    options.encoding = 'UTF-8'
+}
+
+// compileJava and processResources share build/sourceSets/main, and one keeps deleting the
+// other's files. A game started from that state is missing registry data (2026-10-20: the
+// nanotech laser crashed on a missing damage_type). Once both have run, put back any resource
+// that is gone. Only missing files are copied, so nothing processResources wrote is replaced.
+interface InjectedFs {
+    @javax.inject.Inject
+    FileSystemOperations getFs()
+}
+
+// VS Code's Java extension compiles in the background into the folders the eclipse model
+// names, and ForgeGradle names build/sourceSets/main: the folder the game runs from. A full
+// rebuild there empties it first, then dies on the EventBus validator (an annotation
+// processor that only works under javac), leaving no classes at all; the running game then
+// crashes on the next class it loads (2026-10-31 and 2026-11-01, HubNetworks on exit).
+// Give the IDE its own folders under bin/. Registered in afterEvaluate so it runs after
+// ForgeGradle's own setting.
+afterEvaluate {
+    eclipse.classpath.file.whenMerged { cp ->
+        cp.entries.findAll { it.kind == 'src' && it.output?.startsWith('build/') }.each {
+            it.output = 'bin/' + it.output.substring('build/'.length())
+        }
+        cp.entries.findAll { it.kind == 'output' && it.path.startsWith('build/') }.each {
+            it.path = 'bin/' + it.path.substring('build/'.length())
+        }
+    }
+}
+
+tasks.named('classes') {
+    def fs = project.objects.newInstance(InjectedFs).fs
+    def resources = sourceSets.main.resources
+    def outDir = sourceSets.main.output.resourcesDir
+    doLast {
+        int restored = 0
+        fs.copy {
+            from resources
+            into outDir
+            eachFile { if (new File(outDir, it.relativePath.pathString).exists()) it.exclude() else restored++ }
+        }
+        if (restored > 0) logger.lifecycle("Restored ${restored} resource file(s) missing from ${outDir}")
+    }
+}

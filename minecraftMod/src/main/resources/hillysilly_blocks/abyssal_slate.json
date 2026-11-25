@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#232c3a",
+    "highlight": "#5a6b82",
+    "shadow": "#090c12"
+  },
+  "contrast": 1.0,
+  "display_name": "Abyssal Slate",
+  "drops": null,
+  "hardness": 3.0,
+  "harvest_level": "none",
+  "map_color": "color_black",
+  "name": "abyssal_slate",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "deepslate",
+  "template": "deepslate",
+  "tool": "pickaxe"
+}

@@ -1,0 +1,14 @@
+{
+  "name": "iron_ore",
+  "colors": {
+    "highlight": "#EFD3B4",
+    "base": "#D8AF93",
+    "shadow": "#A8785B"
+  },
+  "background": "stone",
+  "clusters": 4,
+  "cluster_size": 6,
+  "sparkle": false,
+  "grain": 8,
+  "seed": 1301
+}

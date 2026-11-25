@@ -1,0 +1,6 @@
+{
+  "biomes": "#minecraft:is_overworld",
+  "features": "hillysillymod:ore_herbertsmithite",
+  "step": "underground_ores",
+  "type": "forge:add_features"
+}

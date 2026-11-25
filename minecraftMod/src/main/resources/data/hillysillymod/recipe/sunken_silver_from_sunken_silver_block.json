@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:sunken_silver_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:sunken_silver"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

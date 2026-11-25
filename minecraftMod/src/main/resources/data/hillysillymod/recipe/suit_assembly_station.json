@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "EFT",
+    "UCO",
+    "BBB"
+  ],
+  "key": {
+    "E": "hillysillymod:egg_print",
+    "F": "hillysillymod:flying_print",
+    "T": "hillysillymod:totem_print",
+    "U": "hillysillymod:fuel_print",
+    "O": "hillysillymod:ore_print",
+    "C": "minecraft:crafting_table",
+    "B": "hillysillymod:titanium_block"
+  },
+  "result": {
+    "id": "hillysillymod:suit_assembly_station"
+  }
+}

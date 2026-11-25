@@ -1,0 +1,101 @@
+{
+  "name": "fredy_sword",
+  "display_name": "The Fredy Sword",
+
+  "_colors": [
+    "Nothing else in the pack is this colour, and that is the point. The two",
+    "weapons already here read as materials - the anchor is ship's iron, the",
+    "Jingu Bang is lacquer and gold - so a third in any ore's palette would",
+    "look like a fourth tool in somebody's set. A violet that belongs to no",
+    "ore says the sword is its own thing before a tooltip says anything.",
+    "",
+    "The shadow is nearly black on purpose. A wave-bladed sprite lives or dies",
+    "on its outline, and the ramp's dark end is what draws that outline."
+  ],
+  "colors": {
+    "highlight": "#ffd9f7",
+    "base": "#7b2bd4",
+    "shadow": "#160726"
+  },
+
+  "_texture": [
+    "A flamberge - a wave-bladed greatsword - painted rather than recoloured,",
+    "because vanilla has no sword that is not a straight one to borrow from."
+  ],
+  "texture": { "shape": "flamberge" },
+
+  "durability": 2800,
+  "damage": 30.0,
+  "attack_speed": 1.45,
+  "knockback": 0.4,
+  "enchantment_value": 24,
+  "repair": "hillysillymod:enderite",
+
+  "_numbers": [
+    "30 damage at 1.45 swings a second is 43.5 a second, which is off the end",
+    "of this pack rather than the top of it: an enderite sword is about 16.8",
+    "and vanilla's netherite 12.8. Thirty is fifteen hearts a swing - an",
+    "unarmoured player dies to it outright and most things die in one hit. The",
+    "sword is not balanced against the best set in the game and is not trying",
+    "to be; its own curse is what it is balanced against.",
+    "",
+    "Where it is actually unusual is the enchantment value. 24 is above every",
+    "ore here and above vanilla's gold, which is the highest vanilla goes, so",
+    "the sword pulls high enchantments off a table far more readily than its",
+    "damage alone would suggest. That is the real reward, and it is the one",
+    "the durability is paying for - 2800 is a lot to spend a table on."
+  ],
+
+  "_tags": [
+    "The same one tag the Jingu Bang uses, and for the same reason: being in",
+    "minecraft:swords pulls the item into enchantable/melee_weapon, and from",
+    "there into sharp_weapon (Sharpness, Smite, Bane of Arthropods),",
+    "fire_aspect, sweeping (Sweeping Edge), weapon (Looting) and durability",
+    "(Unbreaking, Mending). The default tag list does not do this - it puts",
+    "the item in enchantable/weapon, which *contains* sharp_weapon rather than",
+    "being contained by it, and being in the outer tag grants nothing from the",
+    "inner one."
+  ],
+  "tags": [
+    "swords",
+    "breaks_decorated_pots"
+  ],
+
+  "_abilities": [
+    "The sword has a condition, and the condition is the whole item: it will",
+    "not be swung. Land a hit with it on anything at all - a player, a mob, a",
+    "chicken in the way - and it kills the hand that swung it instead, through",
+    "generic_kill, so no armour or potion changes the answer. There is no safe",
+    "target to pick, which is what makes it a curse rather than a rule.",
+    "",
+    "Creative mode is the one gap, and a known one: the kill does not reach a",
+    "creative player today. Left as is deliberately - this is for survival.",
+    "",
+    "warn is false, so nothing on the tooltip says so. That is a deliberate",
+    "choice and a reversible one: set it true and the sword announces itself,",
+    "which is the kinder design and the one to prefer if this mod ever goes",
+    "anywhere near a server where someone else might pick the thing up."
+  ],
+  "abilities": [
+    { "ability": "oathbound", "warn": false }
+  ],
+
+  "_recipe": [
+    "The pattern is the sprite: a blade up the middle, the two quillons struck",
+    "across it, and a grip below. Two enderite is the whole cost in metal, and",
+    "the gems are what make it expensive - enderite is already smithed out of",
+    "voidsteel at the end, so anyone holding two of it has been there."
+  ],
+  "recipe": {
+    "pattern": [
+      " E ",
+      "BEB",
+      " S "
+    ],
+    "key": {
+      "E": "hillysillymod:enderite",
+      "B": "hillysillymod:balance_gem",
+      "S": "minecraft:stick"
+    }
+  }
+}

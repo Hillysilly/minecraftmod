@@ -1,0 +1,17 @@
+{
+  "name": "abyssal_slate",
+  "display_name": "Abyssal Slate",
+  "_why": "Deepslate taken almost to black with a cold blue cast. The abyss is the one place with no light at all, and its stone should read as the absence rather than a dark grey.",
+  "template": "deepslate",
+  "colors": {
+    "highlight": "#5a6b82",
+    "base": "#232c3a",
+    "shadow": "#090c12"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 3.0,
+  "blast_resistance": 6.0,
+  "sound": "deepslate",
+  "map_color": "color_black"
+}

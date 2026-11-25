@@ -1,0 +1,73 @@
+{
+  "model": {
+    "component": "hillysillymod:harpooned",
+    "on_false": {
+      "cases": [
+        {
+          "model": {
+            "model": "hillysillymod:item/abyssal_aquamarine_trident",
+            "type": "minecraft:model"
+          },
+          "when": [
+            "gui",
+            "ground",
+            "fixed",
+            "on_shelf"
+          ]
+        }
+      ],
+      "fallback": {
+        "on_false": {
+          "base": "hillysillymod:item/abyssal_aquamarine_trident_in_hand",
+          "model": {
+            "texture": "hillysillymod:textures/entity/trident/abyssal_aquamarine.png",
+            "type": "hillysillymod:trident"
+          },
+          "type": "minecraft:special"
+        },
+        "on_true": {
+          "base": "hillysillymod:item/abyssal_aquamarine_trident_throwing",
+          "model": {
+            "texture": "hillysillymod:textures/entity/trident/abyssal_aquamarine.png",
+            "type": "hillysillymod:trident"
+          },
+          "type": "minecraft:special"
+        },
+        "property": "minecraft:using_item",
+        "transformation": {
+          "left_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "right_rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            -1.0,
+            -1.0
+          ],
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "type": "minecraft:condition"
+      },
+      "property": "minecraft:display_context",
+      "type": "minecraft:select"
+    },
+    "on_true": {
+      "model": "hillysillymod:item/abyssal_aquamarine_warp",
+      "type": "minecraft:model"
+    },
+    "property": "minecraft:has_component",
+    "type": "minecraft:condition"
+  }
+}

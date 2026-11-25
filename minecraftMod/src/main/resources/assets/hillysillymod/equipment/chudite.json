@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "hillysillymod:chudite"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "hillysillymod:chudite"
+      }
+    ]
+  }
+}

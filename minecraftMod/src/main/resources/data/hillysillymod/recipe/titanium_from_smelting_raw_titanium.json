@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "titanium",
+  "ingredient": "hillysillymod:raw_titanium",
+  "result": {
+    "id": "hillysillymod:titanium"
+  },
+  "type": "minecraft:smelting"
+}

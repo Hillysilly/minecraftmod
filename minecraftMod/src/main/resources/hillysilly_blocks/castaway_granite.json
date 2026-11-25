@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#a36a4c",
+    "highlight": "#e6b090",
+    "shadow": "#4a2b1d"
+  },
+  "contrast": 1.0,
+  "display_name": "Castaway Granite",
+  "drops": null,
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "color_orange",
+  "name": "castaway_granite",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "stone",
+  "template": "granite",
+  "tool": "pickaxe"
+}

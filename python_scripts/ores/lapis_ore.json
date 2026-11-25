@@ -1,0 +1,14 @@
+{
+  "name": "lapis_ore",
+  "colors": {
+    "highlight": "#5AA0F0",
+    "base": "#2A5FCC",
+    "shadow": "#17357A"
+  },
+  "background": "stone",
+  "clusters": 4,
+  "cluster_size": 6,
+  "sparkle": false,
+  "grain": 8,
+  "seed": 1701
+}

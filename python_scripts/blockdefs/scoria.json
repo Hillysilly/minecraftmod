@@ -1,0 +1,19 @@
+{
+  "name": "scoria",
+  "display_name": "Scoria",
+
+  "_template": "gilded_blackstone, for its speckles. It is the only vanilla rock with bright inclusions in a dark matrix, and the inclusions are the whole point: the plan asks for gilded blackstone with the gold turned red, so the shape of the gold is what has to be borrowed.",
+  "template": "gilded_blackstone",
+  "colors": {
+    "highlight": "#ff5a14",
+    "base": "#4a1a14",
+    "shadow": "#1a0d0d"
+  },
+
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "basalt",
+  "map_color": "color_red"
+}

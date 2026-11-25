@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:tungsten",
+    "hillysillymod:tungsten",
+    "hillysillymod:tungsten",
+    "hillysillymod:titanium",
+    "hillysillymod:titanium",
+    "hillysillymod:titanium",
+    "minecraft:ancient_debris",
+    "minecraft:ancient_debris",
+    "minecraft:ancient_debris"
+  ],
+  "result": {
+    "id": "hillysillymod:weak_tungsten_titanium_alloy"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

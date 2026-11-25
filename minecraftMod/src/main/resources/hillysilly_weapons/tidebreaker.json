@@ -1,0 +1,47 @@
+{
+  "abilities": [],
+  "attack_speed": 1.6,
+  "charge": true,
+  "colors": {
+    "base": "#3d7fe0",
+    "highlight": "#cfe9ff",
+    "shadow": "#0b1f4d"
+  },
+  "combo": true,
+  "damage": 11.0,
+  "display_name": "Soul Tide",
+  "durability": 2400,
+  "enchantment_value": 18,
+  "knockback": 0.0,
+  "name": "tidebreaker",
+  "placed": false,
+  "recipe": {
+    "category": "equipment",
+    "key": {
+      "A": "hillysillymod:abyssal_aquamarine",
+      "O": "hillysillymod:soul",
+      "W": "hillysillymod:abyssal_aquamarine_sword"
+    },
+    "pattern": [
+      "AOA",
+      "AOA",
+      "AWA"
+    ],
+    "result": {
+      "count": 1,
+      "id": "hillysillymod:tidebreaker"
+    },
+    "type": "minecraft:crafting_shaped"
+  },
+  "repair": "hillysillymod:abyssal_aquamarine",
+  "scaling": null,
+  "tags": [
+    "swords",
+    "breaks_decorated_pots"
+  ],
+  "texture": {
+    "model": "wave_sword",
+    "shape": null,
+    "template": null
+  }
+}

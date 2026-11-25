@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "tungsten",
+  "ingredient": "hillysillymod:raw_tungsten",
+  "result": {
+    "id": "hillysillymod:tungsten"
+  },
+  "type": "minecraft:blasting"
+}

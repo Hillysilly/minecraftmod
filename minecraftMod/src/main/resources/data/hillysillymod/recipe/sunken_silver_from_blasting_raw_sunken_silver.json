@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "sunken_silver",
+  "ingredient": "hillysillymod:raw_sunken_silver",
+  "result": {
+    "id": "hillysillymod:sunken_silver"
+  },
+  "type": "minecraft:blasting"
+}

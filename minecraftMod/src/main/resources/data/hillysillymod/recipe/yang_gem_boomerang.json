@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "#hillysillymod:yang_gem_tool_materials"
+  },
+  "pattern": [
+    " X",
+    " X",
+    "XX"
+  ],
+  "result": {
+    "id": "hillysillymod:yang_gem_boomerang"
+  },
+  "type": "minecraft:crafting_shaped"
+}

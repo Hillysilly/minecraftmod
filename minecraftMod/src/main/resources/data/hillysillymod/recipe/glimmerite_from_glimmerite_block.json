@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:glimmerite_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:glimmerite"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

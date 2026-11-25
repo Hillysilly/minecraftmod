@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:stick",
+    "X": "#hillysillymod:drowned_mithril_tool_materials"
+  },
+  "pattern": [
+    "X",
+    "#"
+  ],
+  "result": {
+    "id": "hillysillymod:drowned_mithril_dagger"
+  },
+  "type": "minecraft:crafting_shaped"
+}

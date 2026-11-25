@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:flat_cache",
+  "argument": {
+    "type": "minecraft:add",
+    "argument1": {
+      "type": "minecraft:mul",
+      "argument1": 14.5,
+      "argument2": {
+        "type": "minecraft:noise",
+        "noise": "minecraft:cave_layer",
+        "xz_scale": 0.6,
+        "y_scale": 0.0
+      }
+    },
+    "argument2": {
+      "type": "minecraft:mul",
+      "argument1": 7.5,
+      "argument2": {
+        "type": "minecraft:noise",
+        "noise": "minecraft:surface",
+        "xz_scale": 0.7,
+        "y_scale": 0.0
+      }
+    }
+  }
+}

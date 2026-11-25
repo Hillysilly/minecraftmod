@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "E": "hillysillymod:elder_guardian_eye",
+    "G": "minecraft:gold_block",
+    "H": "minecraft:heart_of_the_sea"
+  },
+  "pattern": [
+    "GEG",
+    "GHG",
+    "GGG"
+  ],
+  "result": {
+    "id": "hillysillymod:deep_sea_key"
+  },
+  "type": "minecraft:crafting_shaped"
+}

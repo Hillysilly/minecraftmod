@@ -1,0 +1,98 @@
+{
+  "name": "drowned_mithril",
+  "display_name": "Drowned Mithril",
+  "colors": {
+    "highlight": "#95D3E8",
+    "base": "#0D28A1",
+    "shadow": "#040547"
+  },
+  "textures": {
+    "ore_template": "redstone",
+    "storage_template": "gold",
+    "item_template": "gold_ingot",
+    "tool_template": "netherite",
+    "armor_template": "netherite"
+  },
+  "ore": {
+    "harvest_level": "diamond",
+    "hardness": 7.0,
+    "blast_resistance": 12.0,
+    "deepslate_hardness": 8.0,
+    "deepslate_variant": true,
+    "experience": {
+      "min": 5,
+      "max": 10
+    },
+    "drops": {
+      "min": 1,
+      "max": 1
+    },
+    "raw_item": true
+  },
+  "storage_block": {
+    "hardness": 9.0,
+    "blast_resistance": 12.0,
+    "harvest_level": "diamond"
+  },
+  "worldgen": {
+    "vein_size": 7,
+    "veins_per_chunk": 4,
+    "min_y": -64,
+    "_max_y": "The finalized band in deepSea.md. Read it against the crushing depth in seabands.json - this is the depth the tier below can survive, which is what makes the ladder a route down.",
+    "max_y": 200,
+    "discard_chance_on_air_exposure": 0.5,
+    "_biomes": "Every biome of the dimension. The band is a depth, not a zone: what keeps you off an ore is the crushing depth, not which seafloor you are standing over.",
+    "biomes": "#hillysillymod:is_deep_sea"
+  },
+  "tool": {
+    "durability": 3000,
+    "mining_speed": 13.0,
+    "attack_damage_bonus": 4.5,
+    "enchantment_value": 18,
+    "mining_level": "netherite",
+    "trident": true
+  },
+  "armor": {
+    "durability_multiplier": 45,
+    "defense": {
+      "helmet": 3,
+      "chestplate": 8,
+      "leggings": 7,
+      "boots": 3
+    },
+    "toughness": 2.0,
+    "knockback_resistance": 0.1,
+    "enchantment_value": 18,
+    "equip_sound": "netherite"
+  },
+  "smithing": {
+    "base": "diamond",
+    "template": {
+      "texture": "tide",
+      "block": "minecraft:prismarine",
+      "craft": [
+        {
+          "item": "minecraft:nautilus_shell",
+          "count": 1
+        },
+        {
+          "item": "minecraft:prismarine_shard",
+          "count": 4
+        },
+        {
+          "item": "hillysillymod:drowned_mithril",
+          "count": 2
+        }
+      ]
+    }
+  },
+  "abilities": [
+    {
+      "ability": "set_effect",
+      "effect": "minecraft:water_breathing"
+    },
+    {
+      "ability": "harpoon"
+    }
+  ]
+}

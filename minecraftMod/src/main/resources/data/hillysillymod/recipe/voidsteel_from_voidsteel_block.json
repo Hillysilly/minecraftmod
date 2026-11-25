@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:voidsteel_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:voidsteel"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

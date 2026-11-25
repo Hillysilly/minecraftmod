@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " D ",
+    "DGD",
+    " D "
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "G": "minecraft:glowstone_dust"
+  },
+  "result": {
+    "id": "hillysillymod:enhanced_glowstone"
+  }
+}

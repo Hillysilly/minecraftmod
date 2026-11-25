@@ -1,0 +1,67 @@
+{
+  "name": "yang_gem",
+  "display_name": "Yang Gem",
+  "colors": {
+    "highlight": "#B5B0B0",
+    "base": "#ffffff",
+    "shadow": "#5C5151"
+  },
+  "textures": {
+    "ore_template": "emerald",
+    "storage_template": "netherite",
+    "item_template": "emerald",
+    "tool_template": "netherite",
+    "armor_template": "diamond"
+  },
+  "ore": {
+    "harvest_level": "diamond",
+    "hardness": 3.0,
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": true,
+    "experience": {
+      "min": 4,
+      "max": 9
+    },
+    "drops": {
+      "min": 1,
+      "max": 1
+    },
+    "raw_item": false
+  },
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "iron"
+  },
+  "worldgen": {
+    "vein_size": 6,
+    "veins_per_chunk": 3,
+    "min_y": -60,
+    "max_y": 24,
+    "discard_chance_on_air_exposure": 0.4,
+    "biomes": "#minecraft:is_overworld",
+    "step": "underground_ores",
+    "deep_sea": false
+  },
+  "tool": {
+    "durability": 3200,
+    "mining_speed": 4.0,
+    "attack_damage_bonus": 2.5,
+    "enchantment_value": 14,
+    "mining_level": "diamond"
+  },
+  "armor": {
+    "durability_multiplier": 70,
+    "defense": {
+      "helmet": 2,
+      "chestplate": 2,
+      "leggings": 2,
+      "boots": 2
+    },
+    "toughness": 0.0,
+    "knockback_resistance": 0.0,
+    "enchantment_value": 20,
+    "equip_sound": "diamond"
+  }
+}

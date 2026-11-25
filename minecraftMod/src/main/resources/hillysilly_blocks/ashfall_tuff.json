@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#6b5c50",
+    "highlight": "#b3a294",
+    "shadow": "#2c241f"
+  },
+  "contrast": 1.0,
+  "display_name": "Ashfall Tuff",
+  "drops": null,
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "color_gray",
+  "name": "ashfall_tuff",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "tuff",
+  "template": "tuff",
+  "tool": "pickaxe"
+}

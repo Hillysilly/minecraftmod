@@ -1,0 +1,432 @@
+{
+  "generator": {
+    "biome_source": {
+      "biomes": [
+        {
+          "biome": "hillysillymod:abyss",
+          "parameters": {
+            "continentalness": [
+              -2.0,
+              -0.42175
+            ],
+            "depth": [
+              1.0,
+              2.0
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:open_water",
+          "parameters": {
+            "continentalness": [
+              -2.0,
+              -0.42175
+            ],
+            "depth": [
+              -2.0,
+              1.0
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:graveyard",
+          "parameters": {
+            "continentalness": [
+              -0.42175,
+              -0.07225
+            ],
+            "depth": [
+              0.21875,
+              2.0
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              -0.249
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:deep_sea",
+          "parameters": {
+            "continentalness": [
+              -0.42175,
+              -0.07225
+            ],
+            "depth": [
+              0.21875,
+              2.0
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -0.249,
+              0.008
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:poison_vents",
+          "parameters": {
+            "continentalness": [
+              -0.42175,
+              -0.07225
+            ],
+            "depth": [
+              0.21875,
+              2.0
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              0.008,
+              0.265
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:hydrothermal_vents",
+          "parameters": {
+            "continentalness": [
+              -0.42175,
+              -0.07225
+            ],
+            "depth": [
+              0.21875,
+              2.0
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              0.265,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:open_water",
+          "parameters": {
+            "continentalness": [
+              -0.42175,
+              -0.07225
+            ],
+            "depth": [
+              -2.0,
+              0.21875
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:normal_ocean",
+          "parameters": {
+            "continentalness": [
+              -0.07225,
+              0.18725
+            ],
+            "depth": [
+              -0.95312,
+              2.0
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:open_water",
+          "parameters": {
+            "continentalness": [
+              -0.07225,
+              0.18725
+            ],
+            "depth": [
+              -2.0,
+              -0.95312
+            ],
+            "erosion": [
+              -2.0,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:island_chain",
+          "parameters": {
+            "continentalness": [
+              0.18725,
+              2.0
+            ],
+            "depth": [
+              -2.0,
+              2.0
+            ],
+            "erosion": [
+              -2.0,
+              -0.2394
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:volcanic_shallows",
+          "parameters": {
+            "continentalness": [
+              0.18725,
+              2.0
+            ],
+            "depth": [
+              -2.0,
+              2.0
+            ],
+            "erosion": [
+              -0.2394,
+              -0.1483
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:shallow_ocean",
+          "parameters": {
+            "continentalness": [
+              0.18725,
+              2.0
+            ],
+            "depth": [
+              -2.0,
+              2.0
+            ],
+            "erosion": [
+              -0.1483,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -2.0,
+              -0.184
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:mangrove_jungle",
+          "parameters": {
+            "continentalness": [
+              0.18725,
+              2.0
+            ],
+            "depth": [
+              -2.0,
+              2.0
+            ],
+            "erosion": [
+              -0.1483,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              -0.184,
+              0.172
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        },
+        {
+          "biome": "hillysillymod:coral_reef",
+          "parameters": {
+            "continentalness": [
+              0.18725,
+              2.0
+            ],
+            "depth": [
+              -2.0,
+              2.0
+            ],
+            "erosion": [
+              -0.1483,
+              2.0
+            ],
+            "humidity": [
+              -2.0,
+              2.0
+            ],
+            "offset": 0.0,
+            "temperature": [
+              0.172,
+              2.0
+            ],
+            "weirdness": [
+              -2.0,
+              2.0
+            ]
+          }
+        }
+      ],
+      "type": "minecraft:multi_noise"
+    },
+    "settings": "hillysillymod:deep_sea",
+    "type": "minecraft:noise"
+  },
+  "type": "hillysillymod:deep_sea"
+}

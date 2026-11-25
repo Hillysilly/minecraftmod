@@ -1,0 +1,32 @@
+{
+  "blast_resistance": 6.0,
+  "colors": {
+    "base": "#5d7f91",
+    "highlight": "#a9c6d6",
+    "shadow": "#2b3f4e"
+  },
+  "contrast": 1.0,
+  "display_name": "Sea Stone",
+  "drops": "hillysillymod:sea_cobblestone",
+  "hardness": 1.5,
+  "harvest_level": "none",
+  "map_color": "color_light_blue",
+  "name": "sea_stone",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": [
+    {
+      "category": "blocks",
+      "cookingtime": 200,
+      "experience": 0.1,
+      "ingredient": "hillysillymod:sea_cobblestone",
+      "result": {
+        "id": "hillysillymod:sea_stone"
+      },
+      "type": "minecraft:smelting"
+    }
+  ],
+  "sound": "stone",
+  "template": "stone",
+  "tool": "pickaxe"
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:mul",
+  "argument1": {
+    "type": "minecraft:y_clamped_gradient",
+    "from_y": 236,
+    "from_value": 0.0,
+    "to_y": 246,
+    "to_value": 1.0
+  },
+  "argument2": {
+    "type": "minecraft:y_clamped_gradient",
+    "from_y": 252,
+    "from_value": 1.0,
+    "to_y": 262,
+    "to_value": 0.0
+  }
+}

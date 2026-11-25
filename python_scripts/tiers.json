@@ -1,0 +1,4 @@
+{
+  "_comment": "Mining tiers above netherite, weakest first. Adding a name here creates the block tags that define it; no Java changes needed.",
+  "tiers": ["enderite"]
+}

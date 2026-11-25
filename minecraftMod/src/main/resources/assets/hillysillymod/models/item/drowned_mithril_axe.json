@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "hillysillymod:item/drowned_mithril_axe"
+  }
+}

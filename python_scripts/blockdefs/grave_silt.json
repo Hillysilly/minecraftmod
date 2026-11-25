@@ -1,0 +1,17 @@
+{
+  "name": "grave_silt",
+  "display_name": "Grave Silt",
+  "_why": "The olive-grey the graveyard's water is tinted, made solid. Coarse dirt rather than dirt because nothing there is soft.",
+  "template": "coarse_dirt",
+  "colors": {
+    "highlight": "#8a8f5e",
+    "base": "#4e5234",
+    "shadow": "#222415"
+  },
+  "tool": "shovel",
+  "requires_tool": false,
+  "hardness": 0.6,
+  "blast_resistance": 0.6,
+  "sound": "rooted_dirt",
+  "map_color": "dirt"
+}

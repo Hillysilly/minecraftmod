@@ -1,0 +1,54 @@
+{
+  "name": "cindrium",
+  "display_name": "Cindrium",
+  "colors": {
+    "highlight": "#e8ffb0",
+    "base": "#9bd44a",
+    "shadow": "#4a7a1c"
+  },
+  "textures": {
+    "ore_template": "nether_quartz",
+    "ore_rock": "netherrack",
+    "storage_template": "emerald",
+    "item_template": "quartz",
+    "tool_template": "golden",
+    "armor_template": "golden"
+  },
+  "ore": {
+    "harvest_level": "iron",
+    "hardness": 3.0,
+    "blast_resistance": 3.0,
+    "deepslate_variant": false,
+    "experience": { "min": 2, "max": 5 },
+    "drops": { "min": 1, "max": 2 },
+    "raw_item": false
+  },
+  "storage_block": {
+    "hardness": 5.0,
+    "blast_resistance": 6.0,
+    "harvest_level": "iron"
+  },
+  "worldgen": {
+    "naturally_spawns": true,
+    "dimension": "nether",
+    "vein_size": 10,
+    "veins_per_chunk": 12,
+    "min_y": 12,
+    "max_y": 116
+  },
+  "tool": {
+    "durability": 900,
+    "mining_speed": 9.0,
+    "attack_damage_bonus": 2.5,
+    "enchantment_value": 22,
+    "mining_level": "diamond"
+  },
+  "armor": {
+    "durability_multiplier": 20,
+    "defense": { "helmet": 2, "chestplate": 6, "leggings": 5, "boots": 2 },
+    "toughness": 1.0,
+    "knockback_resistance": 0.0,
+    "enchantment_value": 22,
+    "equip_sound": "gold"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "driftstone",
+  "display_name": "Driftstone",
+  "_why": "The plainest block here on purpose. The normal ocean is the dimension's middle and has no character of its own yet; a cool grey-blue stone is what it would be made of.",
+  "template": "stone",
+  "colors": {
+    "highlight": "#a8bccb",
+    "base": "#5c7382",
+    "shadow": "#25343d"
+  },
+  "tool": "pickaxe",
+  "requires_tool": true,
+  "hardness": 1.5,
+  "blast_resistance": 6.0,
+  "sound": "stone",
+  "map_color": "color_light_blue"
+}

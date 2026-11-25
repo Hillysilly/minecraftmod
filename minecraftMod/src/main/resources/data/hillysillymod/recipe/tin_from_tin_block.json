@@ -1,0 +1,11 @@
+{
+  "category": "misc",
+  "ingredients": [
+    "hillysillymod:tin_block"
+  ],
+  "result": {
+    "count": 9,
+    "id": "hillysillymod:tin"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

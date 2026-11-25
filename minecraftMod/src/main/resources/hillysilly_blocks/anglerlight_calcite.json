@@ -1,0 +1,21 @@
+{
+  "blast_resistance": 0.75,
+  "colors": {
+    "base": "#9fc4a6",
+    "highlight": "#e6ffe8",
+    "shadow": "#41564a"
+  },
+  "contrast": 1.0,
+  "display_name": "Anglerlight Calcite",
+  "drops": null,
+  "hardness": 0.75,
+  "harvest_level": "none",
+  "map_color": "color_light_gray",
+  "name": "anglerlight_calcite",
+  "recipe": null,
+  "requires_tool": true,
+  "smelting": null,
+  "sound": "calcite",
+  "template": "calcite",
+  "tool": "pickaxe"
+}

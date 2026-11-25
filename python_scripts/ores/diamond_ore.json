@@ -1,0 +1,14 @@
+{
+  "name": "diamond_ore",
+  "colors": {
+    "highlight": "#9BF6EC",
+    "base": "#4AE0D2",
+    "shadow": "#2E9C96"
+  },
+  "background": "stone",
+  "clusters": 3,
+  "cluster_size": 5,
+  "sparkle": true,
+  "grain": 8,
+  "seed": 1901
+}

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "hillysillymod:deep_sea",
+    "hillysillymod:graveyard",
+    "hillysillymod:hydrothermal_vents",
+    "hillysillymod:poison_vents"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "type": "hillysillymod:ring_spread",
+    "salt": 94251327,
+    "separation": 12,
+    "spacing": 34,
+    "min_ring": 2
+  },
+  "structures": [
+    {
+      "structure": "minecraft:trial_chambers",
+      "weight": 1
+    }
+  ]
+}

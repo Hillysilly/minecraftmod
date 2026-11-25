@@ -1,0 +1,8 @@
+{
+  "addition": "minecraft:iron_block",
+  "base": "hillysillymod:weak_tungsten_titanium_alloy",
+  "result": {
+    "id": "hillysillymod:tungsten_titanium_alloy"
+  },
+  "type": "minecraft:smithing_transform"
+}

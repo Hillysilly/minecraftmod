@@ -1,0 +1,17 @@
+{
+  "category": "building",
+  "key": {
+    "#": "minecraft:dirt",
+    "P": "minecraft:prismarine_shard"
+  },
+  "pattern": [
+    "###",
+    "#P#",
+    "###"
+  ],
+  "result": {
+    "count": 8,
+    "id": "hillysillymod:sea_dirt"
+  },
+  "type": "minecraft:crafting_shaped"
+}

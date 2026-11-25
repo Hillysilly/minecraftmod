@@ -1,0 +1,37 @@
+{
+  "blast_resistance": 0.5,
+  "colors": {
+    "base": "#3f6168",
+    "highlight": "#7aa39a",
+    "shadow": "#1b2e36"
+  },
+  "contrast": 1.0,
+  "display_name": "Sea Dirt",
+  "drops": null,
+  "hardness": 0.5,
+  "harvest_level": "none",
+  "map_color": "terracotta_cyan",
+  "name": "sea_dirt",
+  "recipe": {
+    "category": "building",
+    "key": {
+      "#": "minecraft:dirt",
+      "P": "minecraft:prismarine_shard"
+    },
+    "pattern": [
+      "###",
+      "#P#",
+      "###"
+    ],
+    "result": {
+      "count": 8,
+      "id": "hillysillymod:sea_dirt"
+    },
+    "type": "minecraft:crafting_shaped"
+  },
+  "requires_tool": false,
+  "smelting": null,
+  "sound": "gravel",
+  "template": "dirt",
+  "tool": "shovel"
+}

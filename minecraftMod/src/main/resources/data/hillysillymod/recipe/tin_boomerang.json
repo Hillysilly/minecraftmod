@@ -1,0 +1,15 @@
+{
+  "category": "equipment",
+  "key": {
+    "X": "#hillysillymod:tin_tool_materials"
+  },
+  "pattern": [
+    " X",
+    " X",
+    "XX"
+  ],
+  "result": {
+    "id": "hillysillymod:tin_boomerang"
+  },
+  "type": "minecraft:crafting_shaped"
+}

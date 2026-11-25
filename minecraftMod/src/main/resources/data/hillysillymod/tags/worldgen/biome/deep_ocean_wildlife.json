@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "hillysillymod:deep_sea",
+    "hillysillymod:graveyard",
+    "hillysillymod:hydrothermal_vents",
+    "hillysillymod:normal_ocean",
+    "hillysillymod:open_water"
+  ]
+}

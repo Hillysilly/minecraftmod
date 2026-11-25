@@ -1,0 +1,12 @@
+{
+  "biomes": "hillysillymod:graveyard",
+  "spawners": [
+    {
+      "maxCount": 2,
+      "minCount": 1,
+      "type": "hillysillymod:skeleton_shark",
+      "weight": 14
+    }
+  ],
+  "type": "forge:add_spawns"
+}

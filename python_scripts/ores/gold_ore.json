@@ -1,0 +1,14 @@
+{
+  "name": "gold_ore",
+  "colors": {
+    "highlight": "#FCEE4B",
+    "base": "#F2C438",
+    "shadow": "#B07E10"
+  },
+  "background": "stone",
+  "clusters": 3,
+  "cluster_size": 6,
+  "sparkle": true,
+  "grain": 8,
+  "seed": 1501
+}

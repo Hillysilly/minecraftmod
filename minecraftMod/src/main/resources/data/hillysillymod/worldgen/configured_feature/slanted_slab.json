@@ -1,0 +1,17 @@
+{
+  "type": "hillysillymod:slanted_slab",
+  "config": {
+    "area": {
+      "type": "minecraft:uniform",
+      "min_inclusive": 50,
+      "max_inclusive": 150
+    },
+    "thickness": {
+      "type": "minecraft:uniform",
+      "min_inclusive": 1,
+      "max_inclusive": 3
+    },
+    "min_tilt": 30,
+    "max_tilt": 70
+  }
+}

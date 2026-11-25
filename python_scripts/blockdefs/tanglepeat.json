@@ -1,0 +1,17 @@
+{
+  "name": "tanglepeat",
+  "display_name": "Tanglepeat",
+  "_why": "Rooted dirt already has roots through it, which is the one thing a mangrove floor must have. Darkened and browned so it reads as waterlogged rather than garden soil.",
+  "template": "rooted_dirt",
+  "colors": {
+    "highlight": "#8a6a44",
+    "base": "#4a3522",
+    "shadow": "#1d140c"
+  },
+  "tool": "shovel",
+  "requires_tool": false,
+  "hardness": 0.5,
+  "blast_resistance": 0.5,
+  "sound": "rooted_dirt",
+  "map_color": "dirt"
+}

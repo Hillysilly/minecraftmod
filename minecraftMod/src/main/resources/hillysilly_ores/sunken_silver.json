@@ -1,0 +1,113 @@
+{
+  "abilities": [],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 2,
+      "chestplate": 5,
+      "helmet": 2,
+      "leggings": 4
+    },
+    "durability_multiplier": 13,
+    "enabled": true,
+    "enchantment_value": 8,
+    "equip_sound": "iron",
+    "knockback_resistance": 0.0,
+    "toughness": 0.0
+  },
+  "colors": {
+    "base": "#7e9e9b",
+    "highlight": "#dcede8",
+    "shadow": "#25393f"
+  },
+  "display_name": "Sunken Silver",
+  "name": "sunken_silver",
+  "ore": {
+    "blast_resistance": 3.0,
+    "deepslate_hardness": 4.5,
+    "deepslate_variant": true,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 2,
+      "min": 0
+    },
+    "hardness": 3.0,
+    "harvest_level": "stone",
+    "raw_item": true
+  },
+  "smithing": {
+    "armor": false,
+    "base_armor": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": false,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:stone",
+      "count": 2,
+      "craft": [],
+      "duplicate": true,
+      "enabled": false,
+      "material": "#c:gems/diamond",
+      "texture": "netherite_upgrade"
+    },
+    "tools": false
+  },
+  "storage_block": {
+    "blast_resistance": 6.0,
+    "enabled": true,
+    "hardness": 5.0,
+    "harvest_level": "stone"
+  },
+  "textures": {
+    "armor_template": "diamond",
+    "item_template": "netherite_ingot",
+    "ore_rock": "stone",
+    "ore_template": "gold",
+    "raw_template": "raw_iron",
+    "storage_template": "netherite",
+    "tool_template": "golden"
+  },
+  "tool": {
+    "attack_damage_bonus": 1.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 225,
+    "enabled": true,
+    "enchantment_value": 12,
+    "mining_level": "iron",
+    "mining_speed": 5.5,
+    "scythe": true,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#hillysillymod:is_deep_sea",
+    "deep_sea": false,
+    "dimension": "overworld",
+    "discard_chance_on_air_exposure": 0.35,
+    "max_y": 320,
+    "min_y": -64,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 8,
+    "veins_per_chunk": 8
+  }
+}

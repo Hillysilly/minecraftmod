@@ -1,0 +1,113 @@
+{
+  "abilities": [],
+  "alloy": {
+    "count": 1,
+    "enabled": false,
+    "ingredients": []
+  },
+  "armor": {
+    "crafted": true,
+    "defense": {
+      "boots": 3,
+      "chestplate": 8,
+      "helmet": 3,
+      "leggings": 6
+    },
+    "durability_multiplier": 40,
+    "enabled": true,
+    "enchantment_value": 15,
+    "equip_sound": "netherite",
+    "knockback_resistance": 0.15,
+    "toughness": 3.5
+  },
+  "colors": {
+    "base": "#4a3f6b",
+    "highlight": "#8a7fb5",
+    "shadow": "#221c35"
+  },
+  "display_name": "Voidsteel",
+  "name": "voidsteel",
+  "ore": {
+    "blast_resistance": 9.0,
+    "deepslate_hardness": 6.0,
+    "deepslate_variant": true,
+    "drops": {
+      "max": 1,
+      "min": 1
+    },
+    "enabled": true,
+    "experience": {
+      "max": 10,
+      "min": 6
+    },
+    "hardness": 5.0,
+    "harvest_level": "diamond",
+    "raw_item": true
+  },
+  "smithing": {
+    "armor": false,
+    "base_armor": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true
+    },
+    "base_tool": {
+      "display_name": "Diamond",
+      "material": "diamond",
+      "vanilla": true,
+      "weapon_kinds": []
+    },
+    "enabled": false,
+    "replaces_crafting": true,
+    "template": {
+      "block": "minecraft:stone",
+      "count": 2,
+      "craft": [],
+      "duplicate": true,
+      "enabled": false,
+      "material": "#c:gems/diamond",
+      "texture": "netherite_upgrade"
+    },
+    "tools": false
+  },
+  "storage_block": {
+    "blast_resistance": 1200.0,
+    "enabled": true,
+    "hardness": 9.0,
+    "harvest_level": "diamond"
+  },
+  "textures": {
+    "armor_template": "netherite",
+    "item_template": "netherite_ingot",
+    "ore_rock": "stone",
+    "ore_template": "gold",
+    "raw_template": "raw_gold",
+    "storage_template": "netherite",
+    "tool_template": "netherite"
+  },
+  "tool": {
+    "attack_damage_bonus": 4.5,
+    "boomerang": true,
+    "dagger": true,
+    "durability": 2400,
+    "enabled": true,
+    "enchantment_value": 15,
+    "mining_level": "netherite",
+    "mining_speed": 10.0,
+    "scythe": true,
+    "trident": false
+  },
+  "worldgen": {
+    "biomes": "#minecraft:is_overworld",
+    "deep_sea": true,
+    "dimension": "overworld",
+    "discard_chance_on_air_exposure": 0.75,
+    "max_y": -32,
+    "min_y": -64,
+    "naturally_spawns": true,
+    "rings": null,
+    "step": "underground_ores",
+    "vein_size": 3,
+    "veins_per_chunk": 1
+  }
+}

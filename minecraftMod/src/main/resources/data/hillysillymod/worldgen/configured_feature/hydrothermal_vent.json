@@ -1,0 +1,33 @@
+{
+  "type": "hillysillymod:fissure",
+  "config": {
+    "length": 8,
+    "depth": 6,
+    "floor": {
+      "Name": "hillysillymod:scorching_magma"
+    },
+    "lining": {
+      "type": "minecraft:weighted_state_provider",
+      "entries": [
+        {
+          "data": {
+            "Name": "hillysillymod:scoria"
+          },
+          "weight": 1
+        },
+        {
+          "data": {
+            "Name": "hillysillymod:volcanic_stone"
+          },
+          "weight": 1
+        },
+        {
+          "data": {
+            "Name": "hillysillymod:cinder_crust"
+          },
+          "weight": 1
+        }
+      ]
+    }
+  }
+}

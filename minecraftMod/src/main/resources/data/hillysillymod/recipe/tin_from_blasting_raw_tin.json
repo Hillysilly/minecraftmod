@@ -1,0 +1,9 @@
+{
+  "experience": 1.0,
+  "group": "tin",
+  "ingredient": "hillysillymod:raw_tin",
+  "result": {
+    "id": "hillysillymod:tin"
+  },
+  "type": "minecraft:blasting"
+}

@@ -1,0 +1,9 @@
+{
+  "addition": "#hillysillymod:emberglass_tool_materials",
+  "base": "hillysillymod:cindrium_helmet",
+  "result": {
+    "id": "hillysillymod:emberglass_helmet"
+  },
+  "template": "hillysillymod:emberglass_upgrade_smithing_template",
+  "type": "minecraft:smithing_transform"
+}

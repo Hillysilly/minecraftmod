@@ -1,0 +1,18 @@
+{
+  "category": "equipment",
+  "key": {
+    "#": "minecraft:iron_ingot",
+    "C": "minecraft:iron_chain",
+    "I": "minecraft:iron_block"
+  },
+  "pattern": [
+    " C ",
+    "#I#",
+    "# #"
+  ],
+  "result": {
+    "count": 1,
+    "id": "hillysillymod:anchor"
+  },
+  "type": "minecraft:crafting_shaped"
+}
