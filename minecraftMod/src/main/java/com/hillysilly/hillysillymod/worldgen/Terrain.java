@@ -137,7 +137,8 @@ final class Terrain {
      * <li>Replacing water with <em>air</em> is what froze the dimension the
      *     first time round - below the waterline an air pocket sets the
      *     surrounding water flowing at generation time and the generating
-     *     thread stops. See {@code bugs.md}.
+     *     thread stops. See {@code
+     *     agentinstructions/deep-sea/investigations/flooding-freeze.md}.
      * </ul>
      *
      * <p>Flag 2 rather than 3 on purpose: no neighbour update, so laying rock

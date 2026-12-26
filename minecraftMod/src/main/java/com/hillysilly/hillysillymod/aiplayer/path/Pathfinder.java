@@ -1,0 +1,311 @@
+package com.hillysilly.hillysillymod.aiplayer.path;
+
+import com.hillysilly.hillysillymod.aiplayer.path.Step.Move;
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain.Cell;
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain.Kind;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.core.BlockPos;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.PriorityQueue;
+
+/**
+ * A* over the moves a player can make, each costed in ticks: the idea behind
+ * Baritone, written fresh and much smaller. Because walking round, mining
+ * through and bridging over are all just ticks, it picks between them by
+ * itself.
+ *
+ * <p>A search is spread over ticks: {@link #run} does so many positions and
+ * says whether it is finished. When the goal is too far to reach in one search
+ * (or past the loaded chunks), the answer is the path to the most promising
+ * place it found, marked incomplete, and the next search starts from there.
+ *
+ * <p>As in Baritone, a search does not track the blocks its own path would
+ * change. The moves are made so that rarely matters, and whoever walks the
+ * path searches again when it does.
+ */
+public final class Pathfinder {
+    /** Positions looked at before settling for the best so far. */
+    private static final int MAX_NODES = 30_000;
+    private static final int SAFE_FALL = 3;
+    /** Furthest it drops into water. */
+    private static final int WATER_FALL = 20;
+    /** Ticks closer to the goal a partial path has to get to be worth walking. */
+    private static final double WORTH_IT = 8.0;
+
+    private static final double WALK = Goal.TICKS_PER_BLOCK;
+    private static final double DIAGONAL = WALK * 1.4142;
+    private static final double JUMP = 4.0;
+    private static final double SWIM = 9.0;
+    /** Sneaking to the edge and placing. */
+    private static final double BRIDGE = 16.0;
+    private static final double PILLAR = 14.0;
+    /** Added to each block mined: turning to it, and the world is better left alone. */
+    private static final double BREAK = 4.0;
+
+    private static final double NO = Double.POSITIVE_INFINITY;
+    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    private static final int[][] CORNERS = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+
+    /** The way there, and whether it goes all of it. */
+    public record Path(List<Step> steps, boolean complete) {
+    }
+
+    private static final class Node {
+        final int x;
+        final int y;
+        final int z;
+        double cost = NO;
+        double toGo;
+        @Nullable Node from;
+        @Nullable Move move;
+        int placed;
+        boolean done;
+
+        Node(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        BlockPos pos() {
+            return new BlockPos(this.x, this.y, this.z);
+        }
+    }
+
+    private record Open(Node node, double total) {
+    }
+
+    private final Terrain terrain;
+    private final Goal goal;
+    private final PathOptions options;
+    /** Blocks it has to build with. */
+    private final int blocks;
+    private final Long2ObjectOpenHashMap<Node> nodes = new Long2ObjectOpenHashMap<>();
+    private final PriorityQueue<Open> open =
+        new PriorityQueue<>((a, b) -> Double.compare(a.total, b.total));
+    private final Node start;
+    private Node best;
+    private int looked;
+    private @Nullable Path path;
+    private boolean finished;
+
+    public Pathfinder(Terrain terrain, BlockPos start, Goal goal, PathOptions options, int blocks) {
+        this.terrain = terrain;
+        this.goal = goal;
+        this.options = options;
+        this.blocks = blocks;
+        this.start = this.node(start.getX(), start.getY(), start.getZ());
+        this.start.cost = 0.0;
+        this.best = this.start;
+        this.open.add(new Open(this.start, this.start.toGo));
+    }
+
+    /** Looks at up to this many more positions. True once finished, when {@link #path} has the answer. */
+    public boolean run(int budget) {
+        while (!this.finished && budget-- > 0) {
+            Open next = this.open.poll();
+            if (next == null || this.looked >= MAX_NODES) {
+                this.settle();
+                break;
+            }
+            Node node = next.node;
+            if (node.done) {
+                continue;
+            }
+            node.done = true;
+            this.looked++;
+            if (this.goal.reached(node.x, node.y, node.z)) {
+                this.path = this.trace(node, true);
+                this.finished = true;
+                break;
+            }
+            if (node.toGo < this.best.toGo) {
+                this.best = node;
+            }
+            this.expand(node);
+        }
+        return this.finished;
+    }
+
+    /** The path found; null if there is no way to get usefully closer. */
+    public @Nullable Path path() {
+        return this.path;
+    }
+
+    private void settle() {
+        this.finished = true;
+        if (this.start.toGo - this.best.toGo >= WORTH_IT) {
+            this.path = this.trace(this.best, false);
+        }
+    }
+
+    private Path trace(Node end, boolean complete) {
+        List<Step> steps = new ArrayList<>();
+        for (Node node = end; node.from != null; node = node.from) {
+            steps.add(new Step(node.move, node.from.pos(), node.pos()));
+        }
+        Collections.reverse(steps);
+        return new Path(steps, complete);
+    }
+
+    private Node node(int x, int y, int z) {
+        long key = BlockPos.asLong(x, y, z);
+        Node node = this.nodes.get(key);
+        if (node == null) {
+            node = new Node(x, y, z);
+            node.toGo = this.goal.heuristic(x, y, z);
+            this.nodes.put(key, node);
+        }
+        return node;
+    }
+
+    // ---- moves -------------------------------------------------------------
+
+    private void reach(Node from, int x, int y, int z, Move move, double cost) {
+        if (!(cost < NO)) {
+            return;
+        }
+        Node to = this.node(x, y, z);
+        double total = from.cost + cost;
+        int placed = from.placed + (move == Move.BRIDGE || move == Move.PILLAR ? 1 : 0);
+        if (to.done || total >= to.cost || placed > this.blocks) {
+            return;
+        }
+        to.cost = total;
+        to.from = from;
+        to.move = move;
+        to.placed = placed;
+        this.open.add(new Open(to, total + to.toGo));
+    }
+
+    private void expand(Node n) {
+        int x = n.x;
+        int y = n.y;
+        int z = n.z;
+        Cell here = this.terrain.at(x, y, z);
+        Cell under = this.terrain.at(x, y - 1, z);
+        boolean wet = here.kind() == Kind.WATER;
+        // Standing on something it put there itself counts: the world doesn't show it yet.
+        boolean built = n.move == Move.BRIDGE || n.move == Move.PILLAR;
+        boolean firm = !wet && here.kind() != Kind.LOW && (under.floor() || built);
+        double slow = wet ? SWIM - WALK : 0.0;
+
+        for (int[] side : SIDES) {
+            int nx = x + side[0];
+            int nz = z + side[1];
+            Cell feet = this.terrain.at(nx, y, nz);
+            if (feet.kind() == Kind.UNKNOWN) {
+                continue;
+            }
+            Cell floor = this.terrain.at(nx, y - 1, nz);
+            double clear = this.clear(nx, y, nz, true) + this.clear(nx, y + 1, nz, false);
+            if (clear < NO) {
+                if (feet.kind() == Kind.WATER) {
+                    this.reach(n, nx, y, nz, Move.SWIM, SWIM + clear);
+                } else if (feet.kind() == Kind.LOW || floor.floor()) {
+                    this.reach(n, nx, y, nz, Move.WALK, WALK + slow + clear);
+                } else {
+                    this.fall(n, nx, nz, WALK + slow + clear);
+                    if (this.options.mayPlace() && firm
+                        && (floor.kind() == Kind.OPEN || floor.kind() == Kind.WATER)) {
+                        this.reach(n, nx, y, nz, Move.BRIDGE, BRIDGE + clear);
+                    }
+                }
+            }
+            if (feet.floor()) {
+                this.reach(n, nx, y + 1, nz, Move.ASCEND, WALK + JUMP + slow + this.clear(x, y + 2, z, false)
+                    + this.clear(nx, y + 2, nz, false) + this.clear(nx, y + 1, nz, true));
+            }
+        }
+
+        for (int[] corner : CORNERS) {
+            int nx = x + corner[0];
+            int nz = z + corner[1];
+            Kind feet = this.terrain.at(nx, y, nz).kind();
+            boolean stands = feet == Kind.LOW || feet == Kind.OPEN && this.terrain.at(nx, y - 1, nz).floor();
+            if (!wet && stands && this.open(nx, y + 1, nz) && this.passable(nx, y, z) && this.passable(x, y, nz)) {
+                this.reach(n, nx, y, nz, Move.DIAGONAL, DIAGONAL);
+            }
+        }
+
+        if (wet) {
+            if (this.terrain.at(x, y + 1, z).kind() == Kind.WATER) {
+                this.reach(n, x, y + 1, z, Move.SWIM, SWIM + this.clear(x, y + 2, z, false));
+            }
+            return;
+        }
+        if (this.options.mayPlace() && firm) {
+            this.reach(n, x, y + 1, z, Move.PILLAR, PILLAR + this.clear(x, y + 2, z, false));
+        }
+        if (under.floor() && this.terrain.at(x, y - 2, z).floor()) {
+            this.reach(n, x, y - 1, z, Move.DIG_DOWN, JUMP + this.mine(x, y - 1, z, under));
+        }
+    }
+
+    /** Off the edge at (nx, nz): down to whatever is there, if it is near enough or water. */
+    private void fall(Node n, int nx, int nz, double cost) {
+        for (int down = 1; down <= WATER_FALL; down++) {
+            int y = n.y - down;
+            Cell cell = this.terrain.at(nx, y, nz);
+            if (cell.kind() == Kind.WATER) {
+                this.reach(n, nx, y, nz, Move.FALL, cost + down * 2.0);
+                return;
+            }
+            if (cell.kind() == Kind.LOW) {
+                if (down <= SAFE_FALL) {
+                    this.reach(n, nx, y, nz, Move.FALL, cost + 2.0 + down * 2.0);
+                }
+                return;
+            }
+            if (cell.floor()) {
+                // It lands on top of this one, so its feet end up in the block above.
+                if (down - 1 <= SAFE_FALL) {
+                    this.reach(n, nx, y + 1, nz, Move.FALL, cost + 2.0 + (down - 1) * 2.0);
+                }
+                return;
+            }
+            if (cell.kind() != Kind.OPEN) {
+                return;
+            }
+        }
+    }
+
+    // ---- blocks --------------------------------------------------------------
+
+    /** Ticks to have room here for feet (or a head): nothing if there already is. */
+    private double clear(int x, int y, int z, boolean feet) {
+        Cell cell = this.terrain.at(x, y, z);
+        return switch (cell.kind()) {
+            case OPEN, WATER -> 0.0;
+            case LOW -> feet ? 0.0 : this.mine(x, y, z, cell);
+            case SOLID -> this.mine(x, y, z, cell);
+            case DANGER, UNKNOWN -> NO;
+        };
+    }
+
+    private double mine(int x, int y, int z, Cell cell) {
+        if (!this.options.mayBreak() || !(cell.breakCost() < NO) || this.terrain.holdsBackLiquid(x, y, z)) {
+            return NO;
+        }
+        double cost = cell.breakCost() + BREAK;
+        // Everything loose above comes down after it.
+        for (int up = 1; up <= 8 && this.terrain.at(x, y + up, z).falls(); up++) {
+            cost += this.terrain.at(x, y + up, z).breakCost() + BREAK;
+        }
+        return cost;
+    }
+
+    private boolean open(int x, int y, int z) {
+        return this.terrain.at(x, y, z).kind() == Kind.OPEN;
+    }
+
+    /** A corner a diagonal brushes past: clear for the whole body, and no lava to clip. */
+    private boolean passable(int x, int y, int z) {
+        return this.open(x, y, z) && this.open(x, y + 1, z)
+            && this.terrain.at(x, y - 1, z).kind() != Kind.DANGER;
+    }
+}

@@ -245,8 +245,13 @@ public class FakePlayer extends ServerPlayer {
 
     /** Fights this target (or, with null, the nearest player, again and again) until told to stop. */
     public void fight(@Nullable LivingEntity target, FightBrain.Difficulty difficulty) {
+        this.fight(target, FightTactics.of(difficulty));
+    }
+
+    /** The same, with a say in how it fights. */
+    public void fight(@Nullable LivingEntity target, FightTactics tactics) {
         this.actions.stopAll();
-        this.brain = new FightBrain(this, target, difficulty);
+        this.brain = new FightBrain(this, target, tactics);
     }
 
     public void stopFighting() {

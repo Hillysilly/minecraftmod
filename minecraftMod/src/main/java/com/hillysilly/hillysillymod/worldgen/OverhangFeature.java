@@ -20,7 +20,7 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
  * is and which way it faces, and a density function only ever knows one column
  * at a time - the only way to make an overhang out of noise is to push the
  * shape into the global terrain, which the depth-zone rule in {@code
- * deepSea.md} forbids. So this is Java, and it is additive: it reads the
+ * agentinstructions/deep-sea/terrain/depth-zones.md} forbids. So this is Java, and it is additive: it reads the
  * terrain, it never moves a floor off its level.
  *
  * <h2>How it finds a cliff</h2>

@@ -12,6 +12,7 @@ smithing template that upgrades a weaker tier's gear into its own.
 
 ```
 Projects/
+├── agentinstructions/          design and working notes, one directory per feature
 ├── python_scripts/             the generator
 │   ├── oredefs/                ◀── you edit these
 │   ├── weapondefs/             ◀── and these, for one-off weapons
@@ -23,6 +24,9 @@ Projects/
 │   └── ORE_MOD.md              full JSON schema reference
 └── minecraftMod/               the mod (Forge 65.1.0, Minecraft 26.2)
 ```
+
+How each feature is designed, what is tested and what is planned is in
+[`agentinstructions/`](agentinstructions/README.md).
 
 ## Quick start
 

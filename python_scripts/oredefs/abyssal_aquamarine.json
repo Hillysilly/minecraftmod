@@ -38,7 +38,7 @@
     "vein_size": 7,
     "veins_per_chunk": 4,
     "min_y": -64,
-    "_max_y": "The finalized band in deepSea.md. Read it against the crushing depth in seabands.json - this is the depth the tier below can survive, which is what makes the ladder a route down.",
+    "_max_y": "The finalized band in agentinstructions/deep-sea/depth/crushing-depth.md. Read it against the crushing depth in seabands.json - this is the depth the tier below can survive, which is what makes the ladder a route down.",
     "max_y": 75,
     "discard_chance_on_air_exposure": 0.5,
     "_biomes": "Every biome of the dimension. The band is a depth, not a zone: what keeps you off an ore is the crushing depth, not which seafloor you are standing over.",

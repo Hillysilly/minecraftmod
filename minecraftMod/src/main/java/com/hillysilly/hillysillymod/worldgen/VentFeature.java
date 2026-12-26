@@ -34,7 +34,7 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
  *
  * <h2>One core, not a patch of them</h2>
  *
- * <p>{@code chat.md} describes the patch as being made of cores, but every
+ * <p>The request describes the patch as being made of cores, but every
  * core is a {@link com.hillysilly.hillysillymod.deep.PoisonCoreBlockEntity} -
  * a ticking block entity that runs a timer and hands out Poison IV in a
  * radius. Twenty of them in a five-block circle would be twenty timers
@@ -48,7 +48,8 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
  * <p>The patch <em>replaces</em> the top block of each column - it has to, a
  * vent set into the ground is made of the ground. The ring only ever fills
  * water or air. Nothing here creates air below the waterline, which is the
- * rule from {@code bugs.md}: an air pocket down there sets the sea flowing at
+ * rule from {@code
+ * agentinstructions/deep-sea/investigations/flooding-freeze.md}: an air pocket down there sets the sea flowing at
  * generation time and stops the generating thread.
  */
 public class VentFeature extends Feature<VentConfiguration> {

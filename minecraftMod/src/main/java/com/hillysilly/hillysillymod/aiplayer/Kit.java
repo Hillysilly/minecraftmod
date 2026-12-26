@@ -1,0 +1,211 @@
+package com.hillysilly.hillysillymod.aiplayer;
+
+import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Set;
+import java.util.function.Predicate;
+
+/**
+ * What an AI player does with its inventory: the right tool for a block, its
+ * weapon, food and shield where the fight brain looks for them, armour on.
+ *
+ * <p>Items only ever swap places, which any player could do with the
+ * inventory open. The one liberty is that it takes no time.
+ */
+public final class Kit {
+    /** Blocks nobody will miss, for bridges and pillars. */
+    private static final Set<Item> THROWAWAY = Set.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT,
+        Items.STONE, Items.DEEPSLATE, Items.NETHERRACK, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF,
+        Items.BLACKSTONE, Items.BASALT, Items.END_STONE, Items.SANDSTONE);
+
+    private Kit() {
+    }
+
+    // ---- tools -----------------------------------------------------------
+
+    /** Ticks to mine this block standing still with the best thing carried. */
+    static double ticks(ItemStack tool, BlockState state, float hardness) {
+        if (hardness <= 0.0F) {
+            return 1.0;
+        }
+        boolean drops = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
+        return Math.ceil(hardness * (drops ? 30.0 : 100.0) / tool.getDestroySpeed(state));
+    }
+
+    public static double breakTicks(AiPlayer bot, BlockState state, float hardness) {
+        return ticks(bot.getInventory().getItem(toolSlot(bot, state, hardness)), state, hardness);
+    }
+
+    /** Whether anything carried would make this block drop something. */
+    public static boolean canHarvest(AiPlayer bot, BlockState state) {
+        return !state.requiresCorrectToolForDrops()
+            || find(bot, stack -> stack.isCorrectToolForDrops(state)) >= 0;
+    }
+
+    /** Puts the best tool for this block in hand. */
+    static void holdToolFor(AiPlayer bot, BlockState state, float hardness) {
+        hold(bot, toolSlot(bot, state, hardness));
+    }
+
+    private static int toolSlot(AiPlayer bot, BlockState state, float hardness) {
+        Inventory inventory = bot.getInventory();
+        // What is in hand wins a tie, so nothing is swapped, or worn out, for nothing.
+        int best = inventory.getSelectedSlot();
+        double least = ticks(inventory.getItem(best), state, hardness);
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            double ticks = ticks(inventory.getItem(slot), state, hardness);
+            if (ticks < least) {
+                least = ticks;
+                best = slot;
+            }
+        }
+        return best;
+    }
+
+    // ---- building blocks -------------------------------------------------
+
+    public static int throwaways(AiPlayer bot) {
+        return count(bot, stack -> THROWAWAY.contains(stack.getItem()));
+    }
+
+    public static boolean holdThrowaway(AiPlayer bot) {
+        return THROWAWAY.contains(bot.getMainHandItem().getItem())
+            || hold(bot, find(bot, stack -> THROWAWAY.contains(stack.getItem())));
+    }
+
+    // ---- finding and holding ---------------------------------------------
+
+    /** The first slot, hotbar first, holding something like this; -1 if none does. */
+    public static int find(AiPlayer bot, Predicate<ItemStack> test) {
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (!stack.isEmpty() && test.test(stack)) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    public static int count(AiPlayer bot, Predicate<ItemStack> test) {
+        int count = 0;
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (!stack.isEmpty() && test.test(stack)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /** Matches an item id, with or without {@code minecraft:}. */
+    public static Predicate<ItemStack> named(String id) {
+        String full = id.contains(":") ? id : "minecraft:" + id;
+        return stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(full);
+    }
+
+    /** Puts what is in this slot in the main hand, by way of the hotbar. False for -1. */
+    public static boolean hold(AiPlayer bot, int slot) {
+        if (slot < 0) {
+            return false;
+        }
+        Inventory inventory = bot.getInventory();
+        if (!Inventory.isHotbarSlot(slot)) {
+            int to = inventory.getSuitableHotbarSlot();
+            swap(inventory, slot, to);
+            slot = to;
+        }
+        if (slot != inventory.getSelectedSlot()) {
+            bot.actions.hotbar(slot);
+        }
+        return true;
+    }
+
+    private static void swap(Inventory inventory, int a, int b) {
+        ItemStack held = inventory.getItem(a);
+        inventory.setItem(a, inventory.getItem(b));
+        inventory.setItem(b, held);
+    }
+
+    public static int foodSlot(AiPlayer bot) {
+        // Golden apples are for fights, and the rest of these do more harm than good.
+        return find(bot, stack -> stack.has(DataComponents.FOOD) && stack.has(DataComponents.CONSUMABLE)
+            && !stack.is(Items.GOLDEN_APPLE) && !stack.is(Items.ENCHANTED_GOLDEN_APPLE)
+            && !stack.is(Items.ROTTEN_FLESH) && !stack.is(Items.SPIDER_EYE) && !stack.is(Items.POISONOUS_POTATO)
+            && !stack.is(Items.PUFFERFISH) && !stack.is(Items.CHORUS_FRUIT) && !stack.is(Items.SUSPICIOUS_STEW));
+    }
+
+    // ---- getting ready to fight --------------------------------------------
+
+    /**
+     * The fight brain only looks in the hotbar and off hand, so everything it
+     * can use goes there: the best weapon, an axe for shields, golden apples,
+     * food, blocks to build with, a shield.
+     */
+    public static void readyForFight(AiPlayer bot) {
+        wearBest(bot);
+        Inventory inventory = bot.getInventory();
+        int weapon = -1;
+        double best = FightBrain.damagePerSecond(ItemStack.EMPTY);
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            double score = FightBrain.damagePerSecond(inventory.getItem(slot));
+            if (score > best) {
+                best = score;
+                weapon = slot;
+            }
+        }
+        toHotbar(inventory, weapon, 0);
+        toHotbar(inventory, find(bot, stack -> stack.is(net.minecraft.tags.ItemTags.AXES)), 1);
+        toHotbar(inventory, find(bot, stack -> stack.is(Items.ENCHANTED_GOLDEN_APPLE)
+            || stack.is(Items.GOLDEN_APPLE)), 2);
+        toHotbar(inventory, foodSlot(bot), 3);
+        toHotbar(inventory, find(bot, stack -> THROWAWAY.contains(stack.getItem())), 4);
+        if (!bot.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS)) {
+            int shield = find(bot, stack -> stack.has(DataComponents.BLOCKS_ATTACKS));
+            if (shield >= 0) {
+                swap(inventory, shield, Inventory.SLOT_OFFHAND);
+            }
+        }
+    }
+
+    /** Into its own hotbar slot, unless it is in the hotbar somewhere already. */
+    private static void toHotbar(Inventory inventory, int slot, int to) {
+        if (slot >= Inventory.SELECTION_SIZE) {
+            swap(inventory, slot, to);
+        }
+    }
+
+    /** Puts on any armour better than what is worn. */
+    public static void wearBest(AiPlayer bot) {
+        Inventory inventory = bot.getInventory();
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+            if (equippable == null || equippable.slot().getType() != EquipmentSlot.Type.HUMANOID_ARMOR) {
+                continue;
+            }
+            ItemStack worn = bot.getItemBySlot(equippable.slot());
+            if (armour(stack, equippable.slot()) > armour(worn, equippable.slot())) {
+                inventory.setItem(slot, worn.copy());
+                bot.setItemSlot(equippable.slot(), stack);
+            }
+        }
+    }
+
+    private static double armour(ItemStack stack, EquipmentSlot slot) {
+        ItemAttributeModifiers modifiers = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS,
+            ItemAttributeModifiers.EMPTY);
+        return modifiers.compute(Attributes.ARMOR, 0.0, slot)
+            + 0.5 * modifiers.compute(Attributes.ARMOR_TOUGHNESS, 0.0, slot);
+    }
+}

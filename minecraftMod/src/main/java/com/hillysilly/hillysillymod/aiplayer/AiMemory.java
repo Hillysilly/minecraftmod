@@ -1,0 +1,200 @@
+package com.hillysilly.hillysillymod.aiplayer;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonParseException;
+import com.mojang.logging.LogUtils;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * What an AI player keeps in mind: what it was asked for, its goals, its plan,
+ * notes and scripts. It lives here and not in Claude's conversation, so a
+ * session can be thrown away and started fresh, a death or a restart costs
+ * nothing, and both models see the same thing.
+ *
+ * <p>Saved as {@code <world>/aiplayer/<name>.json} on every change.
+ */
+public final class AiMemory {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static final int MAX_NOTES = 40;
+    private static final int MAX_SCRIPTS = 40;
+
+    public static final class Goal {
+        String text = "";
+        String status = "open";
+    }
+
+    public static final class Script {
+        String description = "";
+        JsonArray steps = new JsonArray();
+    }
+
+    /** What is in the file. */
+    private static final class Saved {
+        String mission = "";
+        List<Goal> goals = new ArrayList<>();
+        String plan = "";
+        Map<String, String> notes = new TreeMap<>();
+        Map<String, Script> scripts = new TreeMap<>();
+    }
+
+    private final Path file;
+    private Saved saved = new Saved();
+    /** Goes up with every change, so a model is only told again when there is something new. */
+    private int revision = 1;
+
+    AiMemory(Path file) {
+        this.file = file;
+        if (Files.exists(file)) {
+            try {
+                Saved read = GSON.fromJson(Files.readString(file), Saved.class);
+                if (read != null) {
+                    this.saved = read;
+                }
+            } catch (IOException | JsonParseException e) {
+                LOGGER.warn("Could not read {}; starting with nothing in mind", file, e);
+            }
+        }
+    }
+
+    private void changed() {
+        this.revision++;
+        try {
+            Files.createDirectories(this.file.getParent());
+            Files.writeString(this.file, GSON.toJson(this.saved));
+        } catch (IOException e) {
+            LOGGER.warn("Could not save {}", this.file, e);
+        }
+    }
+
+    int revision() {
+        return this.revision;
+    }
+
+    /** What its owner asked for, in their words. */
+    public String mission() {
+        return this.saved.mission;
+    }
+
+    void setMission(String mission) {
+        this.saved.mission = mission;
+        this.saved.goals.clear();
+        this.saved.plan = "";
+        this.changed();
+    }
+
+    boolean planned() {
+        return !this.saved.plan.isBlank();
+    }
+
+    void setGoals(List<String> goals) {
+        List<Goal> fresh = new ArrayList<>();
+        for (String text : goals) {
+            Goal goal = new Goal();
+            goal.text = text;
+            fresh.add(goal);
+        }
+        this.saved.goals = fresh;
+        this.changed();
+    }
+
+    @Nullable String goalStatus(int number) {
+        return number < 1 || number > this.saved.goals.size() ? null : this.saved.goals.get(number - 1).status;
+    }
+
+    /** Whether there were goals, and all of them have been met. */
+    boolean finished() {
+        return !this.saved.goals.isEmpty() && this.saved.goals.stream().allMatch(goal -> goal.status.startsWith("done"));
+    }
+
+    /** Null, or what is wrong. Goals are numbered from 1. */
+
+    @Nullable String setGoalStatus(int number, String status) {
+        if (number < 1 || number > this.saved.goals.size()) {
+            return "there is no goal " + number;
+        }
+        this.saved.goals.get(number - 1).status = status;
+        this.changed();
+        return null;
+    }
+
+    void setPlan(String plan) {
+        this.saved.plan = plan;
+        this.changed();
+    }
+
+    /** An empty note forgets it. Null, or what is wrong. */
+    @Nullable String note(String key, String text) {
+        if (text.isBlank()) {
+            this.saved.notes.remove(key);
+        } else if (this.saved.notes.size() >= MAX_NOTES && !this.saved.notes.containsKey(key)) {
+            return "there are already " + MAX_NOTES + " notes; clear one first";
+        } else {
+            this.saved.notes.put(key, text);
+        }
+        this.changed();
+        return null;
+    }
+
+    public @Nullable JsonArray script(String name) {
+        Script script = this.saved.scripts.get(name);
+        return script == null ? null : script.steps;
+    }
+
+    public List<String> scriptNames() {
+        return List.copyOf(this.saved.scripts.keySet());
+    }
+
+    /** No steps deletes it. Null, or what is wrong. */
+    @Nullable String saveScript(String name, String description, JsonArray steps) {
+        if (steps.isEmpty()) {
+            this.saved.scripts.remove(name);
+        } else if (this.saved.scripts.size() >= MAX_SCRIPTS && !this.saved.scripts.containsKey(name)) {
+            return "there are already " + MAX_SCRIPTS + " scripts; delete one first";
+        } else {
+            Script script = new Script();
+            script.description = description;
+            script.steps = steps;
+            this.saved.scripts.put(name, script);
+        }
+        this.changed();
+        return null;
+    }
+
+    /** All of it as text, the way both models get it. */
+    String describe() {
+        StringBuilder out = new StringBuilder();
+        out.append("What your owner asked for: ")
+            .append(this.saved.mission.isBlank() ? "nothing yet" : this.saved.mission).append('\n');
+        out.append("Goals:");
+        if (this.saved.goals.isEmpty()) {
+            out.append(" none set");
+        }
+        for (int i = 0; i < this.saved.goals.size(); i++) {
+            Goal goal = this.saved.goals.get(i);
+            out.append("\n  ").append(i + 1).append(". [").append(goal.status).append("] ").append(goal.text);
+        }
+        out.append("\nPlan: ").append(this.saved.plan.isBlank() ? "none yet" : this.saved.plan);
+        if (!this.saved.notes.isEmpty()) {
+            out.append("\nNotes:");
+            this.saved.notes.forEach((key, text) -> out.append("\n  ").append(key).append(": ").append(text));
+        }
+        if (!this.saved.scripts.isEmpty()) {
+            out.append("\nScripts:");
+            this.saved.scripts.forEach((name, script) ->
+                out.append("\n  ").append(name).append(": ").append(script.description));
+        }
+        return out.toString();
+    }
+}

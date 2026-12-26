@@ -33,7 +33,8 @@
     "which is what stops the ladder being four hard walls.",
     "",
     "These numbers are the progression. Changing one changes which ore you",
-    "need to reach the next ore, so check the ore bands in deepSea.md too."
+    "need to reach the next ore, so check the ore bands too, in",
+    "agentinstructions/deep-sea/depth/crushing-depth.md."
   ],
 
   "crush": {

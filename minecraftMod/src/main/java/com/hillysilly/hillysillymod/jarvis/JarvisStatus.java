@@ -29,10 +29,10 @@ import java.util.Map;
  * is a fair question; the backpack is totalled by item, since nobody asks
  * which stack is where. Vanilla ids lose their {@code minecraft:}.
  */
-final class JarvisStatus {
+public final class JarvisStatus {
     private JarvisStatus() {}
 
-    static String of(ServerPlayer player) {
+    public static String of(ServerPlayer player) {
         StringBuilder out = new StringBuilder();
         out.append(String.format(Locale.ROOT, "%s: health %.0f/%.0f", player.getGameProfile().name(),
             player.getHealth(), player.getMaxHealth()));

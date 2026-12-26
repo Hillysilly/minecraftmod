@@ -1,0 +1,368 @@
+package com.hillysilly.hillysillymod.aiplayer;
+
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
+import com.hillysilly.hillysillymod.aiplayer.task.AttackTask;
+
+import com.hillysilly.hillysillymod.aiplayer.task.EatTask;
+import com.hillysilly.hillysillymod.aiplayer.task.RetreatTask;
+import com.hillysilly.hillysillymod.aiplayer.task.Task;
+import com.hillysilly.hillysillymod.fakeplayer.ActionPack;
+import com.hillysilly.hillysillymod.fakeplayer.FakePlayer;
+import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
+import com.hillysilly.hillysillymod.fakeplayer.FightTactics;
+import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.PropertyMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.UUID;
+
+/**
+ * The body of an AI player: a {@link FakePlayer} that carries out
+ * {@link Task}s, one after another, every tick. What it should do comes from
+ * its {@link AiAgent} (and so from Claude) every few seconds at best; this
+ * class is everything that can't wait that long.
+ *
+ * <p>So it also has reflexes, which interrupt a task and hand it back
+ * afterwards: hitting back at what attacks it, running when badly hurt, and
+ * eating when hungry.
+ *
+ * <p>Nothing to do with the ring-3 {@code Assassin}, which is the same kind of
+ * body run by nothing but the fight brain.
+ */
+public final class AiPlayer extends FakePlayer {
+    /** How close a monster that is after it gets before it turns to fight. */
+    private static final double DEFEND_RANGE = 6.0;
+    /** Eats at this much food or less when nothing is after it. */
+    private static final int HUNGRY = 14;
+
+    final AiAgent agent;
+
+    /** How it fights; the agent may change it at any time, mid-fight included. */
+    private FightTactics tactics = FightTactics.of(FightBrain.Difficulty.HARD);
+    /** Health at or below which it breaks off a fight and runs. 0: never. */
+    private float retreatBelow = 6.0F;
+    /** Whether it hits back without being told to. */
+    private boolean defend = true;
+
+    private @Nullable Task task;
+    private final Deque<Task> queue = new ArrayDeque<>();
+    private @Nullable Task reflex;
+
+    private @Nullable LivingEntity attacker;
+    private int attackedAt = -1000;
+
+    private @Nullable BlockPos digging;
+    private int digTicks;
+
+    private AiPlayer(MinecraftServer server, ServerLevel level, GameProfile profile, ClientInformation information,
+                     AiAgent agent) {
+        super(server, level, profile, information);
+        this.agent = agent;
+    }
+
+    /**
+     * An id of its own, so an AI player called like somebody real never
+     * touches that player's inventory, and nor does a {@code /player} bot.
+     */
+    static UUID idFor(String name) {
+        return UUIDUtil.createOfflinePlayerUUID("AiPlayer:" + name);
+    }
+
+    static AiPlayer spawn(MinecraftServer server, AiAgent agent, ServerLevel level, Vec3 pos, float yRot) {
+        GameProfile profile = new GameProfile(idFor(agent.name()), agent.name(), PropertyMap.EMPTY);
+        ClientInformation information = clientInformation(true);
+        return join(server, new AiPlayer(server, level, profile, information, agent), information, pos, yRot, 0.0F,
+            GameType.SURVIVAL, true);
+    }
+
+    // ---- tasks -------------------------------------------------------------
+
+    /** Drops whatever it was doing, and the queue, for this. */
+    public void perform(Task next) {
+        this.stopTasks();
+        this.task = next;
+    }
+
+    /** Does this once it has finished everything before it. */
+    public void enqueue(Task next) {
+        if (this.task == null) {
+            this.task = next;
+        } else {
+            this.queue.add(next);
+        }
+    }
+
+    public void stopTasks() {
+        this.queue.clear();
+        if (this.reflex != null) {
+            this.reflex.stop();
+            this.reflex = null;
+        }
+        if (this.task != null) {
+            this.task.stop();
+            this.task = null;
+        }
+        this.stopFighting();
+    }
+
+    public boolean idle() {
+        return this.task == null && this.reflex == null;
+    }
+
+    /** What it is doing, for Claude and for {@code /aiplayer status}. */
+    public String doing() {
+        String doing = this.task == null ? "idle" : this.task.describe();
+        if (!this.queue.isEmpty()) {
+            doing += " (then " + String.join(", then ", this.queue.stream().map(Task::describe).toList()) + ")";
+        }
+        return this.reflex == null ? doing : "reflex: " + this.reflex.describe() + "; interrupted: " + doing;
+    }
+
+    @Override
+    public void tick() {
+        if (this.isAlive() && !this.isRemoved()) {
+            this.reflexes();
+            this.runTasks();
+        }
+        super.tick();
+    }
+
+    private void runTasks() {
+        if (this.reflex != null) {
+            if (this.reflex.tick() != Task.Status.RUNNING) {
+                this.agent.event("Reflex over: " + this.reflex.describe() + ": " + this.reflex.result());
+                this.reflex.stop();
+                this.reflex = null;
+                if (this.task != null) {
+                    this.task.resume();
+                }
+            }
+            return;
+        }
+        if (this.task == null) {
+            return;
+        }
+        Task.Status status = this.task.tick();
+        if (status == Task.Status.RUNNING) {
+            return;
+        }
+        Task over = this.task;
+        over.stop();
+        this.task = this.queue.poll();
+        this.agent.taskOver(over, status == Task.Status.DONE);
+    }
+
+    // ---- reflexes ------------------------------------------------------------
+
+    private void reflexes() {
+        if (this.tickCount % 5 != 0) {
+            return;
+        }
+        LivingEntity threat = this.threat();
+        boolean running = this.reflex instanceof RetreatTask || this.task instanceof RetreatTask;
+        if (threat != null && this.getHealth() <= this.retreatBelow && !running) {
+            this.react(new RetreatTask(this, 24.0));
+        } else if (threat != null && this.defend && !running && !this.fighting()
+            && this.agent.mayFight(threat)) {
+            this.react(AttackTask.against(this, threat));
+        } else if (threat == null && this.reflex == null && this.getFoodData().getFoodLevel() <= HUNGRY
+            && this.brain() == null && this.onGround() && Kit.foodSlot(this) >= 0
+            && !(this.task instanceof EatTask)) {
+            this.react(new EatTask(this));
+        }
+    }
+
+    private boolean fighting() {
+        return this.reflex instanceof AttackTask || this.brain() != null;
+    }
+
+    private void react(Task reflex) {
+        if (this.reflex != null) {
+            this.reflex.stop();
+        } else if (this.task != null) {
+            this.task.pause();
+        }
+        this.stopFighting();
+        this.reflex = reflex;
+        this.agent.event("Reflex: " + reflex.describe());
+    }
+
+    /** What most needs dealing with: whoever last hit it, or the nearest monster coming for it. */
+    public @Nullable LivingEntity threat() {
+        if (this.attacker != null && this.attacker.isAlive() && this.tickCount - this.attackedAt < 100
+            && this.attacker.level() == this.level() && this.distanceTo(this.attacker) < 16.0F) {
+            return this.attacker;
+        }
+        return this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(DEFEND_RANGE),
+                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this && this.hasLineOfSight(mob))
+            .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        float before = this.getHealth();
+        boolean hurt = super.hurtServer(level, source, damage);
+        if (hurt) {
+            Entity by = source.getEntity();
+            if (by instanceof LivingEntity living && living != this) {
+                this.attacker = living;
+                this.attackedAt = this.tickCount;
+            }
+            this.agent.hurt(by, source, before - Math.max(0.0F, this.getHealth()));
+        }
+        return hurt;
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        BlockPos where = this.blockPosition();
+        String how = this.getCombatTracker().getDeathMessage().getString(); // forgotten once it has died
+        this.stopTasks();
+        super.die(source);
+        this.agent.died(how, where);
+    }
+
+    /** Whether it was this player who hit it lately, which makes them fair game. */
+    boolean attackedBy(Player player) {
+        return this.attacker == player && this.tickCount - this.attackedAt < 600;
+    }
+
+    // ---- fighting --------------------------------------------------------------
+
+    public FightTactics tactics() {
+        return this.tactics;
+    }
+
+    public void setTactics(FightTactics tactics) {
+        this.tactics = tactics;
+        if (this.brain() != null) {
+            this.brain().setTactics(tactics);
+        }
+    }
+
+    /** Takes over how another body of the same agent was told to fight. */
+    void fightLike(AiPlayer other) {
+        this.tactics = other.tactics;
+        this.retreatBelow = other.retreatBelow;
+        this.defend = other.defend;
+    }
+
+    public float retreatBelow() {
+
+        return this.retreatBelow;
+    }
+
+    public void setRetreatBelow(float health) {
+        this.retreatBelow = health;
+    }
+
+    public boolean defends() {
+        return this.defend;
+    }
+
+    public void setDefend(boolean defend) {
+        this.defend = defend;
+    }
+
+    public AiAgent agent() {
+        return this.agent;
+    }
+
+    // ---- digging ------------------------------------------------------------------
+
+    /**
+     * One tick of mining this block, which has to be within reach, with the
+     * best tool it has. Anything in front of the block goes first. Call it
+     * until the block is gone. False when it is taking far longer than it
+     * should, or when what is in front shouldn't be mined.
+     */
+    public boolean dig(BlockPos pos) {
+        BlockState state = this.level().getBlockState(pos);
+        float hardness = state.getDestroySpeed(this.level(), pos);
+        if (!pos.equals(this.digging)) {
+            this.digging = pos.immutable();
+            this.digTicks = 0;
+        }
+        if (hardness < 0.0F || ++this.digTicks > 60 + 6 * Kit.breakTicks(this, state, hardness)) {
+            this.digging = null;
+            this.actions.stop(ActionPack.Type.ATTACK);
+            return false;
+        }
+        Vec3 aim = this.aimAt(pos);
+        BlockPos front = this.lookingAt(aim);
+        if (!front.equals(pos)) {
+            BlockState between = this.level().getBlockState(front);
+            float strength = between.getDestroySpeed(this.level(), front);
+            if (strength < 0.0F || between.hasBlockEntity() || Terrain.touchesLava(this.level(), front)) {
+                this.digging = null;
+                this.actions.stop(ActionPack.Type.ATTACK);
+                return false;
+            }
+            Kit.holdToolFor(this, between, strength);
+        } else {
+            Kit.holdToolFor(this, state, hardness);
+        }
+        this.actions.setForward(0.0F);
+        this.actions.setStrafing(0.0F);
+        this.actions.setSprinting(false);
+        this.actions.lookAt(aim);
+        if (!this.actions.isRunning(ActionPack.Type.ATTACK)) {
+            this.actions.start(ActionPack.Type.ATTACK, ActionPack.Action.continuous());
+        }
+        return true;
+    }
+
+    /** A point on this block it can see, or the middle of it if there is none. */
+    private Vec3 aimAt(BlockPos pos) {
+        Vec3 middle = this.level().getBlockState(pos).getShape(this.level(), pos).isEmpty()
+            ? Vec3.atCenterOf(pos)
+            : this.level().getBlockState(pos).getShape(this.level(), pos).bounds().getCenter()
+                .add(pos.getX(), pos.getY(), pos.getZ());
+        if (this.lookingAt(middle).equals(pos)) {
+            return middle;
+        }
+        for (double[] side : new double[][] {{0.45, 0, 0}, {-0.45, 0, 0}, {0, 0.45, 0}, {0, -0.45, 0}, {0, 0, 0.45},
+                {0, 0, -0.45}}) {
+            Vec3 point = Vec3.atCenterOf(pos).add(side[0], side[1], side[2]);
+            if (this.lookingAt(point).equals(pos)) {
+                return point;
+            }
+        }
+        return middle;
+    }
+
+    /** The first block on the way to this point, or the one the point is in. */
+    private BlockPos lookingAt(Vec3 point) {
+        return this.level().clip(new ClipContext(this.getEyePosition(), point,
+            ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, this)).getBlockPos();
+    }
+
+    /** Whether this block's middle is near enough to mine from here. */
+    public boolean inReach(BlockPos pos) {
+        return this.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= this.blockInteractionRange() - 0.2;
+    }
+
+    /** A real person, rather than any kind of bot. */
+    static boolean isPerson(Entity entity) {
+        return entity instanceof ServerPlayer && !(entity instanceof FakePlayer);
+    }
+}

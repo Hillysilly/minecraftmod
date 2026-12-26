@@ -136,7 +136,8 @@ public class FightBrain {
 
     private final FakePlayer bot;
     private final ActionPack pack;
-    private final Difficulty difficulty;
+    private Difficulty difficulty;
+    private FightTactics tactics;
     private final boolean hunting;
     private final RandomSource random;
     private @Nullable LivingEntity target;
@@ -172,14 +173,21 @@ public class FightBrain {
     private int placeCooldown;
     private int buildCooldown;
 
-    FightBrain(FakePlayer bot, @Nullable LivingEntity target, Difficulty difficulty) {
+    FightBrain(FakePlayer bot, @Nullable LivingEntity target, FightTactics tactics) {
         this.bot = bot;
         this.pack = bot.actions;
-        this.difficulty = difficulty;
+        this.tactics = tactics;
+        this.difficulty = tactics.skill();
         this.hunting = target == null;
         this.target = target;
         this.random = bot.getRandom();
         this.nextCharge = this.rollCharge();
+    }
+
+    /** Changes how it fights from the next tick on; the fight itself carries on. */
+    public void setTactics(FightTactics tactics) {
+        this.tactics = tactics;
+        this.difficulty = tactics.skill();
     }
 
     public @Nullable LivingEntity target() {
@@ -306,9 +314,9 @@ public class FightBrain {
     private void move(double distance, double below) {
         Difficulty d = this.difficulty;
         float forward;
-        if (distance > d.spacing + 0.3) {
+        if (distance > this.tactics.spacing() + 0.3) {
             forward = 1.0F;
-        } else if (distance < d.spacing - 1.0 && d != Difficulty.EASY) {
+        } else if (distance < this.tactics.spacing() - 1.0 && d != Difficulty.EASY) {
             forward = -1.0F; // crowded: give itself room to swing
         } else {
             forward = d == Difficulty.EASY ? 1.0F : 0.0F;
@@ -321,8 +329,25 @@ public class FightBrain {
             forward = 1.0F; // carry the jump in
         }
 
+        switch (this.tactics.stance()) {
+            case PRESS -> {
+            }
+            case KITE -> {
+                // Out of reach until the next hit is nearly ready.
+                if (!this.critPlanned && this.bot.getAttackStrengthScale(0.5F) < 0.8F
+                    && distance < this.bot.entityInteractionRange() + 1.5) {
+                    forward = -1.0F;
+                }
+            }
+            case HOLD -> {
+                if (forward > 0.0F && distance > this.bot.entityInteractionRange() + 0.5) {
+                    forward = 0.0F;
+                }
+            }
+        }
+
         float strafing = 0.0F;
-        if (d.strafes && distance < 6.0) {
+        if (this.tactics.strafe() && distance < 6.0) {
             boolean blocked = this.bot.horizontalCollision && forward <= 0.0F;
             if (--this.strafeTimer <= 0 || blocked) {
                 if (blocked || this.random.nextFloat() < 0.6F) {
@@ -396,7 +421,7 @@ public class FightBrain {
      * takes over the tick (no swinging, strafing or shielding meanwhile).
      */
     private boolean build(Vec3 perceived, double distance) {
-        if (this.difficulty.placeEvery <= 0) {
+        if (this.difficulty.placeEvery <= 0 || !this.tactics.build()) {
             return false;
         }
         if (this.placeCooldown > 0) {
@@ -424,7 +449,7 @@ public class FightBrain {
         if (up >= 1.5 && distance <= 3.5) {
             return this.startBuild(Build.PILLAR, false, "the target is above");
         }
-        if (distance > this.difficulty.spacing && this.bot.horizontalCollision
+        if (distance > this.tactics.spacing() && this.bot.horizontalCollision
             && this.solid(feet.relative(toward)) && this.solid(feet.relative(toward).above())) {
             return this.startBuild(Build.PILLAR, true, "a wall too tall to hop");
         }
@@ -631,10 +656,10 @@ public class FightBrain {
         // starts about six ticks after a jump; landing about twelve).
         float delay = this.bot.getCurrentItemAttackStrengthDelay();
         float ticksToFull = delay * (1.0F - this.bot.getAttackStrengthScale(0.0F));
-        if (onGround && this.difficulty.crit > 0.0F && distance < reach + 0.4 && distance > 1.2
+        if (onGround && this.tactics.crit() > 0.0F && distance < reach + 0.4 && distance > 1.2
             && ticksToFull <= 7.0F && !this.bot.isInWater() && this.eatCooldown < 40
             && !this.pack.isRunning(ActionPack.Type.JUMP)
-            && this.random.nextFloat() < this.difficulty.crit / 4.0F) {
+            && this.random.nextFloat() < this.tactics.crit() / 4.0F) {
             this.critPlanned = true;
             this.pack.setSprinting(false);
             this.pack.start(ActionPack.Type.JUMP, ActionPack.Action.once());
@@ -672,7 +697,7 @@ public class FightBrain {
     // ---- defence ---------------------------------------------------------
 
     private void shield(LivingEntity target, double distance) {
-        if (!this.difficulty.shields || !this.bot.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS)) {
+        if (!this.tactics.shield() || !this.bot.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS)) {
             return;
         }
         // About to be hit: close, looking our way, charged (if a player), and
@@ -717,7 +742,7 @@ public class FightBrain {
                 return false;
             }
             float back = distance < 6.0 ? -1.0F : 0.0F;
-            float side = this.difficulty.strafes ? this.strafe : 0.0F;
+            float side = this.tactics.strafe() ? this.strafe : 0.0F;
             this.pack.setForward(back);
             this.pack.setStrafing(side);
             this.pack.setSprinting(false);
@@ -728,7 +753,7 @@ public class FightBrain {
             return false;
         }
         int slot = -1;
-        if (this.bot.getHealth() <= this.difficulty.eatBelow) {
+        if (this.bot.getHealth() <= this.tactics.eatBelow()) {
             slot = this.hotbarSlot(stack -> stack.is(Items.ENCHANTED_GOLDEN_APPLE));
             if (slot < 0) {
                 slot = this.hotbarSlot(stack -> stack.is(Items.GOLDEN_APPLE));
@@ -779,7 +804,7 @@ public class FightBrain {
     }
 
     /** Damage times attacks a second, as the item's attribute modifiers give them. */
-    private static double damagePerSecond(ItemStack stack) {
+    public static double damagePerSecond(ItemStack stack) {
         if (stack.has(DataComponents.FOOD) || stack.has(DataComponents.BLOCKS_ATTACKS)
             || stack.getItem() instanceof BlockItem) {
             return 0.0; // never "fight" with an apple, a shield or a block

@@ -900,7 +900,7 @@ DEEP_SEA_CLIMATE = (
     # same lesson the deep ocean taught, where round numbers against a bell
     # centred on zero gave one biome 4.9% and another 23.7%.
     #
-    # Targets, from chat.md: islands, coral, mangrove and plain shelf about
+    # Targets, as requested: islands, coral, mangrove and plain shelf about
     # 22% each, volcanic about 10%.
     #
     # ISLAND_EROSION and VOLCANIC_EROSION are also the ends of the splines in

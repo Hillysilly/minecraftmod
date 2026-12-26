@@ -82,6 +82,32 @@ public class Config {
                      "/kill, so this is off by default.")
             .define("extendedArmorIgnoresBypass", false);
 
+    private static final ForgeConfigSpec.ConfigValue<String> AI_STRATEGIST_MODEL = BUILDER
+            .comment("AI players (/aiplayer): the Claude model that sets goals and plans.",
+                     "An alias like sonnet or opus, or a full model id.")
+            .define("aiStrategistModel", "sonnet");
+
+    private static final ForgeConfigSpec.ConfigValue<String> AI_OPERATOR_MODEL = BUILDER
+            .comment("AI players: the Claude model that gets the world updates and gives the orders.")
+            .define("aiOperatorModel", "haiku");
+
+    private static final ForgeConfigSpec.IntValue AI_UPDATE_SECONDS = BUILDER
+            .comment("AI players: seconds between world updates to the operator.")
+            .defineInRange("aiUpdateSeconds", 5, 1, 600);
+
+    private static final ForgeConfigSpec.IntValue AI_STRATEGIST_SECONDS = BUILDER
+            .comment("AI players: seconds between the strategist's check-ups when nothing has happened.")
+            .defineInRange("aiStrategistSeconds", 120, 10, 3600);
+
+    private static final ForgeConfigSpec.BooleanValue AI_NEEDS_PLAYER = BUILDER
+            .comment("AI players: only think while a real player is online, so an empty server",
+                     "doesn't use up your Claude limits.")
+            .define("aiNeedsPlayer", true);
+
+    private static final ForgeConfigSpec.ConfigValue<String> AI_CLAUDE_PATH = BUILDER
+            .comment("AI players: where Claude Code (claude or claude.exe) is. Empty looks for it.")
+            .define("aiClaudePath", "");
+
     static final ForgeConfigSpec SPEC = BUILDER.build();
 
     public static boolean extendedArmor;
@@ -96,6 +122,12 @@ public class Config {
     public static int magicNumber;
     public static String magicNumberIntroduction;
     public static Set<Item> items;
+    public static String aiStrategistModel;
+    public static String aiOperatorModel;
+    public static int aiUpdateSeconds;
+    public static int aiStrategistSeconds;
+    public static boolean aiNeedsPlayer;
+    public static String aiClaudePath;
 
     private static boolean validateItemName(final Object obj) {
         return obj instanceof final String itemName && ForgeRegistries.ITEMS.containsKey(Identifier.tryParse(itemName));
@@ -114,6 +146,12 @@ public class Config {
         logDirtBlock = LOG_DIRT_BLOCK.get();
         magicNumber = MAGIC_NUMBER.get();
         magicNumberIntroduction = MAGIC_NUMBER_INTRODUCTION.get();
+        aiStrategistModel = AI_STRATEGIST_MODEL.get();
+        aiOperatorModel = AI_OPERATOR_MODEL.get();
+        aiUpdateSeconds = AI_UPDATE_SECONDS.get();
+        aiStrategistSeconds = AI_STRATEGIST_SECONDS.get();
+        aiNeedsPlayer = AI_NEEDS_PLAYER.get();
+        aiClaudePath = AI_CLAUDE_PATH.get();
 
         // convert the list of strings into a set of items
         items = ITEM_STRINGS.get().stream()

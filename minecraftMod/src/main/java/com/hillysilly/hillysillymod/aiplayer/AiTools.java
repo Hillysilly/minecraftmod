@@ -1,0 +1,508 @@
+package com.hillysilly.hillysillymod.aiplayer;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.hillysilly.hillysillymod.aiplayer.claude.McpServer;
+import com.hillysilly.hillysillymod.aiplayer.claude.McpServer.Result;
+import com.hillysilly.hillysillymod.aiplayer.task.BadStep;
+import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
+import com.hillysilly.hillysillymod.aiplayer.task.Pattern;
+import com.hillysilly.hillysillymod.aiplayer.task.Steps;
+import com.hillysilly.hillysillymod.aiplayer.task.Task;
+import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
+import com.hillysilly.hillysillymod.fakeplayer.FightTactics;
+import com.hillysilly.hillysillymod.jarvis.BlockGrid;
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/**
+ * The tools each of an AI player's two models gets. Both can look. Only the
+ * operator can act, and only the strategist can change goals, plan and
+ * scripts, so the two never pull the same body two ways.
+ *
+ * <p>Every action tool is one of the orders in {@link Steps}, under the same
+ * name with the same arguments, so what works as a tool works as a line of a
+ * script.
+ */
+final class AiTools implements McpServer.ToolBox {
+    enum Role {
+        STRATEGIST, OPERATOR
+    }
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** Longest any tool may wait for the server thread. */
+    private static final int PATIENCE = 20;
+    private static final int VIEW = 24;
+
+    private final AiAgent agent;
+    private final Role role;
+
+    AiTools(AiAgent agent, Role role) {
+        this.agent = agent;
+        this.role = role;
+    }
+
+    // ---- what there is -----------------------------------------------------
+
+    @Override
+    public JsonArray list() {
+        JsonArray tools = new JsonArray();
+        tools.add(tool("look", "A fresh world update: state, inventory, creatures, blocks, structures."));
+        tools.add(tool("find_blocks", "Where the nearest blocks of some kinds are. Only finds blocks with a side "
+                + "showing.",
+            strings("blocks!", "ids like iron_ore (includes deepslate_iron_ore), or tags like #logs"),
+            number("radius", "default 32, at most 48")));
+        tools.add(tool("view_blocks", "A map of every block in a box, one character each, layer by layer. At most "
+                + VIEW + " blocks along a side; ask for the smallest box that will do.",
+            place("x1!"), place("y1!"), place("z1!"), place("x2!"), place("y2!"), place("z2!")));
+        tools.add(tool("say", "Say something in chat, to everyone.", text("text!", "one short line")));
+        if (this.role == Role.STRATEGIST) {
+            this.planning(tools);
+        } else {
+            this.acting(tools);
+        }
+        return tools;
+    }
+
+    private void planning(JsonArray tools) {
+        tools.add(tool("set_goals", "Replace the list of goals, in order of importance.",
+            strings("goals!", "each one checkable: \"have 3 iron ingots\", not \"get stronger\"")));
+        tools.add(tool("set_goal_status", "Mark a goal.", number("goal!", "its number"),
+            text("status!", "open, active, done, or blocked: why")));
+        tools.add(tool("set_plan", "Replace the plan the operator works from. It sees this, the goals, the notes and "
+            + "the script names, and nothing else you write.", text("plan!", "short, concrete next steps")));
+        tools.add(tool("save_note", "Remember a fact worth keeping: where home, a mine or a village is. Empty text "
+            + "forgets it.", text("key!", "a short name"), text("text!", "the fact")));
+        JsonObject steps = property("array", "steps!",
+            "Each step is an operator tool call as an object: {\"do\": \"mine_pattern\", \"pattern\": \"tunnel\", "
+                + "\"length\": 8}. Also {\"do\": \"repeat\", \"times\": 5, \"steps\": [...]}. \"~3\" is 3 from where "
+                + "it stands when that step starts. \"$name\" is an argument given to run_script. "
+                + "\"or_continue\": true lets a step fail without ending the script. An empty list deletes it.");
+        steps.add("items", type("object"));
+        tools.add(tool("save_script", "Save a script the operator can run by name. For anything done over and over: "
+            + "a mining pattern, a farm round, a patrol.", text("name!", "short_name"),
+            text("description!", "what it does and which arguments it takes"), steps));
+        tools.add(tool("script_help", "Every step a script can use, with its arguments."));
+    }
+
+    private void acting(JsonArray tools) {
+        orders().forEach(tools::add);
+        tools.add(tool("stop", "Drop the current task and everything queued."));
+        tools.add(tool("set_tactics", "How you fight, from now on and in the fight you are in. Only give what "
+                + "should change.",
+            text("skill", "easy, normal or hard: reactions and aim"),
+            text("stance", "press (stay on them), kite (back off between hits: strong melee enemies), or hold (don't "
+                + "chase: guarding a spot)"),
+            number("spacing", "distance to keep, 1.5 to 4; default 2.9"),
+            number("crit", "chance of going for jump crits, 0 to 1"),
+            number("eat_below", "health at which you eat a golden apple"),
+            number("retreat_below", "health at which you break off and run; 0 never"),
+            flag("strafe", "circle the target"), flag("shield", "use a shield if you have one"),
+            flag("build", "pillar and bridge to reach the target"),
+            flag("defend", "hit back by reflex when attacked")));
+        tools.add(tool("set_goal_status", "Mark a goal once it is really done, or blocked.",
+            number("goal!", "its number"), text("status!", "active, done, or blocked: why")));
+        tools.add(tool("ask_strategist", "Ask for a new plan: the plan is finished, isn't working, or something big "
+            + "changed. Carry on with something sensible meanwhile.", text("why!", "what happened")));
+    }
+
+    /** The orders, as tools. {@code queue} is added to each of them. */
+    private static List<JsonObject> orders() {
+        List<JsonObject> orders = new ArrayList<>();
+        orders.add(order("goto", "Go somewhere. Finds its own way: jumps, swims, and unless dig is false also mines, "
+                + "bridges and pillars with cheap blocks. Long trips are fine.",
+            place("x"), place("y (leave out for ground level)", "y"), place("z"),
+            text("target", "instead of x/z: a player's name, or #id of a creature"),
+            number("range", "how many blocks off still counts as there; default 1"),
+
+            flag("dig", "may change blocks on the way; default true")));
+        orders.add(order("follow", "Stay near somebody until told otherwise.",
+            text("target!", "a player's name, or #id"), number("distance", "default 3")));
+        orders.add(order("mine_blocks", "Find and mine so many of some kinds of block, whole veins and trees at a "
+                + "time, and pick up the drops.",
+            strings("blocks!", "ids like iron_ore, or tags like #logs"), number("count", "how many; default 1"),
+            number("radius", "how far to look; default 24, at most 48")));
+        orders.add(order("mine_pattern", "Mine a shape, then pick up the drops. At most " + Pattern.MAX_BLOCKS
+                + " blocks. Shapes: box (x1..z2); tunnel (length, width, height); stairs (to_y, up or down); strip "
+                + "(branch mine: length, branch, spacing); custom (offsets). All but box start where you stand, or at "
+                + "x y z, and go in direction.",
+            text("pattern!", "box, tunnel, stairs, strip or custom"),
+            text("direction", "north, south, east or west; default the way you face"),
+            place("x"), place("y"), place("z"),
+            number("length", "tunnel, strip"), number("width", "tunnel; default 1"),
+            number("height", "tunnel; default 2"), place("to_y"), number("branch", "strip: side tunnel length; 6"),
+            number("spacing", "strip: blocks between side tunnels; 3"),
+            place("x1"), place("y1"), place("z1"), place("x2"), place("y2"), place("z2"), offsets()));
+        orders.add(order("collect_items", "Pick up everything lying around.", number("radius", "default 16")));
+        orders.add(order("attack", "Fight through a list of targets, most important kind first. Gets to them, fights "
+                + "with your tactics, uses your best weapon and armour by itself.",
+            strings("targets!", "#id, a kind like zombie, a player's name, or hostile for any monster"),
+            number("count", "how many to kill; default all"), number("radius", "how far to look; default 32")));
+        orders.add(order("retreat", "Run from everything that is after you.", number("distance", "default 24")));
+        orders.add(order("place_block", "Put one block down, against something already there.",
+            text("block!", "an item you carry, like torch"), place("x!"), place("y!"), place("z!")));
+        orders.add(order("equip", "Hold an item, or put on your best armour.",
+            text("item!", "an item id, or \"armor\"")));
+        orders.add(order("eat", "Eat until full. You also do this by reflex when hungry and safe."));
+        JsonObject steps = property("array", "steps", "instead of a saved one: the steps themselves");
+        steps.add("items", type("object"));
+        orders.add(order("run_script", "Run a saved script, or a list of steps right here.",
+            text("name", "a saved script"), property("object", "args", "its arguments"), steps));
+        return orders;
+    }
+
+    // ---- doing it ------------------------------------------------------------
+
+    @Override
+    public Result call(String tool, JsonObject arguments) {
+        try {
+            return CompletableFuture.supplyAsync(() -> this.run(tool, arguments), this.agent.server())
+                .get(PATIENCE, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            return Result.problem("The game did not get round to it (is it paused?).");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Result.problem("Interrupted.");
+        } catch (ExecutionException e) {
+            LOGGER.warn("AI player tool {} {} failed", tool, arguments, e.getCause());
+            return Result.problem("That broke something: " + e.getCause());
+        }
+    }
+
+    /** On the server thread. */
+    private Result run(String tool, JsonObject arguments) {
+        AiPlayer bot = this.agent.body();
+        if (bot == null) {
+            return Result.problem("You are dead. You will be back in a few seconds.");
+        }
+        LOGGER.info("{} ({}): {} {}", this.agent.name(), this.role.name().toLowerCase(Locale.ROOT), tool, arguments);
+        try {
+            Result looked = this.look(bot, tool, arguments);
+            if (looked != null) {
+                return looked;
+            }
+            return this.role == Role.STRATEGIST ? this.plan(tool, arguments) : this.act(bot, tool, arguments);
+        } catch (BadStep | IllegalStateException | UnsupportedOperationException | NumberFormatException e) {
+            return Result.problem("That makes no sense: " + e.getMessage());
+        }
+    }
+
+    /** The tools both have; null if it isn't one. */
+    private Result look(AiPlayer bot, String tool, JsonObject arguments) {
+        return switch (tool) {
+            case "look" -> Result.ok(WorldUpdate.of(bot));
+            case "find_blocks" -> find(bot, arguments);
+            case "view_blocks" -> view(bot, arguments);
+            case "say" -> {
+                this.agent.say(string(arguments, "text"));
+                yield Result.ok("Said.");
+            }
+            default -> null;
+        };
+    }
+
+    private Result plan(String tool, JsonObject arguments) {
+        AiMemory memory = this.agent.memory();
+        return switch (tool) {
+            case "set_goals" -> {
+                memory.setGoals(texts(arguments, "goals"));
+                yield Result.ok("Goals set.");
+            }
+            case "set_goal_status" -> this.goalStatus(arguments);
+            case "set_plan" -> {
+                memory.setPlan(string(arguments, "plan"));
+                yield Result.ok("The operator will see it with its next update.");
+            }
+            case "save_note" -> orProblem(memory.note(string(arguments, "key"),
+                arguments.has("text") ? arguments.get("text").getAsString() : ""), "Noted.");
+            case "save_script" -> this.saveScript(arguments);
+            case "script_help" -> {
+                JsonArray orders = new JsonArray();
+                orders().forEach(orders::add);
+                // Only for scripts: as a tool, the operator takes it for "let the task finish", which it ends.
+                orders.add(tool("wait", "Do nothing for a while.", number("seconds!", "at most 600")));
+                yield Result.ok(orders.toString());
+            }
+            default -> Result.problem("There is no tool called " + tool + ".");
+        };
+    }
+
+    private Result saveScript(JsonObject arguments) {
+        JsonElement steps = arguments.get("steps");
+        if (steps == null || !steps.isJsonArray()) {
+            return Result.problem("\"steps\" has to be a list.");
+        }
+        String unknown = unknownStep(steps.getAsJsonArray());
+        if (unknown != null) {
+            return Result.problem("Not saved: " + unknown);
+        }
+        return orProblem(this.agent.memory().saveScript(string(arguments, "name"),
+            arguments.has("description") ? arguments.get("description").getAsString() : "", steps.getAsJsonArray()),
+            "Saved.");
+    }
+
+    /** Checks the names of the steps now, while whoever wrote them can still fix it. */
+    private static String unknownStep(JsonArray steps) {
+        for (JsonElement element : steps) {
+            if (!element.isJsonObject() || !element.getAsJsonObject().has("do")) {
+                return element + " is not a step; one looks like {\"do\": \"goto\", \"x\": 10, \"z\": 5}";
+            }
+            JsonObject step = element.getAsJsonObject();
+            String what = step.get("do").getAsString();
+            if (what.equals("repeat")) {
+                if (!step.has("steps") || !step.get("steps").isJsonArray()) {
+                    return "repeat needs \"steps\"";
+                }
+                String inside = unknownStep(step.getAsJsonArray("steps"));
+                if (inside != null) {
+                    return inside;
+                }
+            } else if (!Steps.ALL.contains(what)) {
+                return "there is no step called \"" + what + "\"";
+            }
+        }
+        return null;
+    }
+
+    private Result act(AiPlayer bot, String tool, JsonObject arguments) {
+        if (Steps.ALL.contains(tool)) {
+            JsonObject step = arguments.deepCopy();
+            step.addProperty("do", tool);
+            Task task = Steps.parse(bot, step);
+            boolean queue = arguments.has("queue") && arguments.get("queue").getAsBoolean();
+            if (queue) {
+                bot.enqueue(task);
+            } else {
+                bot.perform(task);
+            }
+            return Result.ok((queue ? "Queued: " : "Started: ") + task.describe()
+                + ". You will hear when it is over.");
+        }
+        return switch (tool) {
+            case "stop" -> {
+                bot.stopTasks();
+                yield Result.ok("Stopped.");
+            }
+            case "set_tactics" -> tactics(bot, arguments);
+            case "set_goal_status" -> this.goalStatus(arguments);
+            case "ask_strategist" -> {
+                this.agent.askStrategist("The operator asks: " + string(arguments, "why"));
+                yield Result.ok("Asked. A new plan will come with a later update.");
+            }
+            default -> Result.problem("There is no tool called " + tool + ".");
+        };
+    }
+
+    private Result goalStatus(JsonObject arguments) {
+        String status = string(arguments, "status");
+        int goal = arguments.has("goal") ? arguments.get("goal").getAsInt() : 0;
+        if (status.equals(this.agent.memory().goalStatus(goal))) {
+            return Result.ok("It is marked so already.");
+        }
+        String problem = this.agent.memory().setGoalStatus(goal, status);
+        if (problem == null && this.role == Role.OPERATOR && !status.startsWith("active")) {
+            this.agent.askStrategist("The operator marked goal " + goal + " \"" + status + "\".");
+        }
+        return orProblem(problem, "Marked.");
+    }
+
+    static Result tactics(AiPlayer bot, JsonObject a) {
+        FightTactics now = bot.tactics();
+        FightBrain.Difficulty skill = a.has("skill")
+            ? choice(FightBrain.Difficulty.class, a.get("skill").getAsString()) : now.skill();
+        FightTactics.Stance stance = a.has("stance")
+            ? choice(FightTactics.Stance.class, a.get("stance").getAsString()) : now.stance();
+        FightTactics next = new FightTactics(skill, stance,
+            a.has("spacing") ? Mth.clamp(a.get("spacing").getAsDouble(), 1.5, 4.0) : now.spacing(),
+            a.has("crit") ? Mth.clamp(a.get("crit").getAsFloat(), 0.0F, 1.0F) : now.crit(),
+            a.has("eat_below") ? a.get("eat_below").getAsFloat() : now.eatBelow(),
+            a.has("strafe") ? a.get("strafe").getAsBoolean() : now.strafe(),
+            a.has("shield") ? a.get("shield").getAsBoolean() : now.shield(),
+            a.has("build") ? a.get("build").getAsBoolean() : now.build());
+        bot.setTactics(next);
+        if (a.has("retreat_below")) {
+            bot.setRetreatBelow(a.get("retreat_below").getAsFloat());
+        }
+        if (a.has("defend")) {
+            bot.setDefend(a.get("defend").getAsBoolean());
+        }
+        return Result.ok(describeTactics(bot));
+    }
+
+    static String describeTactics(AiPlayer bot) {
+        FightTactics now = bot.tactics();
+        return String.format(Locale.ROOT, "%s, %s, spacing %.1f, crit %.2f, eat below %.0f, retreat below %.0f, "
+                + "strafe %s, shield %s, build %s, defend %s", now.skill().id(),
+            now.stance().name().toLowerCase(Locale.ROOT), now.spacing(), now.crit(), now.eatBelow(),
+            bot.retreatBelow(), now.strafe(), now.shield(), now.build(), bot.defends());
+    }
+
+    private static Result find(AiPlayer bot, JsonObject arguments) {
+        int radius = arguments.has("radius") ? Mth.clamp(arguments.get("radius").getAsInt(), 1, 48) : 32;
+        BlockFilter filter = new BlockFilter(texts(arguments, "blocks"));
+        List<BlockPos> found = filter.find(bot.level(), bot.blockPosition(), radius, Math.min(radius, 32));
+        if (found.isEmpty()) {
+            return Result.ok("No " + filter + " showing within " + radius + " blocks.");
+        }
+        List<String> lines = new ArrayList<>();
+        for (BlockPos pos : found.subList(0, Math.min(12, found.size()))) {
+            lines.add(BuiltInRegistries.BLOCK.getKey(bot.level().getBlockState(pos).getBlock()).getPath() + " at "
+                + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " ("
+                + WorldUpdate.where(bot, Vec3.atBottomCenterOf(pos)) + ")");
+        }
+        return Result.ok(found.size() + " found, nearest first: " + String.join("; ", lines));
+    }
+
+    private static Result view(AiPlayer bot, JsonObject a) {
+        BlockPos one = new BlockPos(whole(a, "x1"), whole(a, "y1"), whole(a, "z1"));
+        BlockPos two = new BlockPos(whole(a, "x2"), whole(a, "y2"), whole(a, "z2"));
+        BlockPos low = BlockPos.min(one, two);
+        BlockPos high = BlockPos.max(one, two);
+        BlockPos size = high.subtract(low);
+        ServerLevel level = bot.level();
+        if (Math.max(size.getX(), Math.max(size.getY(), size.getZ())) >= VIEW) {
+            return Result.problem("At most " + VIEW + " blocks along each side.");
+        }
+        if (!low.closerThan(bot.blockPosition(), 64.0) || !level.isLoaded(low) || !level.isLoaded(high)) {
+            return Result.problem("That is too far away to see.");
+        }
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        String map = BlockGrid.format(low.getX(), low.getY(), low.getZ(), high.getX(), high.getY(), high.getZ(),
+            (x, y, z) -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(cursor.set(x, y, z)).getBlock())
+                .toString());
+        return map == null ? Result.problem("Too many kinds of block; ask for a smaller box.") : Result.ok(map);
+    }
+
+    // ---- arguments -------------------------------------------------------------
+
+    private static Result orProblem(String problem, String otherwise) {
+        return problem == null ? Result.ok(otherwise) : Result.problem("Not done: " + problem + ".");
+    }
+
+    private static String string(JsonObject arguments, String key) {
+        if (!arguments.has(key) || arguments.get(key).getAsString().isBlank()) {
+            throw new BadStep("\"" + key + "\" is missing");
+        }
+        return arguments.get(key).getAsString().strip();
+    }
+
+    private static int whole(JsonObject arguments, String key) {
+        return Mth.floor(Double.parseDouble(string(arguments, key)));
+    }
+
+    private static List<String> texts(JsonObject arguments, String key) {
+        if (!arguments.has(key) || !arguments.get(key).isJsonArray()) {
+            throw new BadStep("\"" + key + "\" has to be a list");
+        }
+        List<String> texts = new ArrayList<>();
+        arguments.getAsJsonArray(key).forEach(element -> texts.add(element.getAsString()));
+        return texts;
+    }
+
+    private static <E extends Enum<E>> E choice(Class<E> type, String name) {
+        try {
+            return Enum.valueOf(type, name.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BadStep("\"" + name + "\" is not one of " + List.of(type.getEnumConstants()));
+        }
+    }
+
+    // ---- describing tools --------------------------------------------------------
+
+    /** One tool. A property whose name ends in "!" is required. */
+    private static JsonObject tool(String name, String description, JsonObject... properties) {
+        JsonObject all = new JsonObject();
+        JsonArray required = new JsonArray();
+        for (JsonObject property : properties) {
+            String key = property.remove("name").getAsString();
+            if (key.endsWith("!")) {
+                key = key.substring(0, key.length() - 1);
+                required.add(key);
+            }
+            all.add(key, property);
+        }
+        JsonObject schema = type("object");
+        schema.add("properties", all);
+        schema.add("required", required);
+        JsonObject tool = new JsonObject();
+        tool.addProperty("name", name);
+        tool.addProperty("description", description);
+        tool.add("inputSchema", schema);
+        return tool;
+    }
+
+    private static JsonObject order(String name, String description, JsonObject... properties) {
+        JsonObject[] all = new JsonObject[properties.length + 1];
+        System.arraycopy(properties, 0, all, 0, properties.length);
+        all[properties.length] = flag("queue", "do it after the current task instead of now");
+        return tool(name, description, all);
+    }
+
+    private static JsonObject type(String type) {
+        JsonObject json = new JsonObject();
+        json.addProperty("type", type);
+        return json;
+    }
+
+    private static JsonObject property(String type, String name, String description) {
+        JsonObject json = type(type);
+        json.addProperty("name", name);
+        json.addProperty("description", description);
+        return json;
+    }
+
+    private static JsonObject text(String name, String description) {
+        return property("string", name, description);
+    }
+
+    private static JsonObject number(String name, String description) {
+        return property("number", name, description);
+    }
+
+    private static JsonObject flag(String name, String description) {
+        return property("boolean", name, description);
+    }
+
+    private static JsonObject strings(String name, String description) {
+        JsonObject json = property("array", name, description);
+        json.add("items", type("string"));
+        return json;
+    }
+
+    /** A coordinate. */
+    private static JsonObject place(String name) {
+        return place("a number, or \"~3\" for 3 from where you are", name);
+    }
+
+    private static JsonObject place(String description, String name) {
+        JsonObject json = property("", name, description);
+        JsonArray types = new JsonArray();
+        types.add("number");
+        types.add("string");
+        json.add("type", types);
+        return json;
+    }
+
+    private static JsonObject offsets() {
+        JsonObject json = property("array", "offsets", "custom: [x, y, z] of each block from the start, in the order "
+            + "to mine them");
+        JsonObject offset = type("array");
+        offset.add("items", type("integer"));
+        json.add("items", offset);
+        return json;
+    }
+}

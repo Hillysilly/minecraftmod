@@ -1,0 +1,179 @@
+package com.hillysilly.hillysillymod.aiplayer.path;
+
+import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Kit;
+import com.hillysilly.hillysillymod.deep.ScorchingMagmaBlock;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.MagmaBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+/**
+ * The world as a path sees it: each block boiled down to whether a body fits
+ * in it, whether it can be stood on, and how long it takes to mine. Made
+ * fresh for each search and remembered for the length of it.
+ *
+ * <p>Only loaded chunks are read. What lies beyond is {@link Kind#UNKNOWN},
+ * and a path goes to the edge of it and is searched again from there.
+ */
+public final class Terrain {
+    public enum Kind {
+        /** Nothing in the way. */
+        OPEN,
+        /** Low enough to step onto without jumping: a slab, carpet, snow. */
+        LOW,
+        WATER,
+        /** In the way. */
+        SOLID,
+        /** Hurts, or traps: lava, fire, cactus, cobweb. Never entered. */
+        DANGER,
+        /** Not loaded, or outside the world. */
+        UNKNOWN
+    }
+
+    /**
+     * @param floor     whether standing on top of it works
+     * @param breakCost ticks to mine it with the best tool carried; infinite if it can't or shouldn't be
+     * @param falls     sand and the like, which refills the hole
+     */
+    public record Cell(Kind kind, boolean floor, double breakCost, boolean falls) {
+    }
+
+    private static final Cell UNKNOWN = new Cell(Kind.UNKNOWN, false, Double.POSITIVE_INFINITY, false);
+    private static final Cell DANGER = new Cell(Kind.DANGER, false, Double.POSITIVE_INFINITY, false);
+    private static final Cell WATER = new Cell(Kind.WATER, false, Double.POSITIVE_INFINITY, false);
+    private static final Cell OPEN = new Cell(Kind.OPEN, false, 0.0, false);
+
+    private final AiPlayer bot;
+    private final ServerLevel level;
+    private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>();
+    private final Map<BlockState, Double> breakCosts = new IdentityHashMap<>();
+    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private @Nullable LevelChunk chunk;
+
+    public Terrain(AiPlayer bot) {
+        this.bot = bot;
+        this.level = bot.level();
+    }
+
+    public Cell at(int x, int y, int z) {
+        long key = BlockPos.asLong(x, y, z);
+        Cell cell = this.cells.get(key);
+        if (cell == null) {
+            cell = this.read(x, y, z);
+            this.cells.put(key, cell);
+        }
+        return cell;
+    }
+
+    private Cell read(int x, int y, int z) {
+        if (y < this.level.getMinY()) {
+            return DANGER;
+        }
+        if (y > this.level.getMaxY()) {
+            return OPEN;
+        }
+        int cx = SectionPos.blockToSectionCoord(x);
+        int cz = SectionPos.blockToSectionCoord(z);
+        if (this.chunk == null || this.chunk.getPos().x() != cx || this.chunk.getPos().z() != cz) {
+            this.chunk = this.level.getChunkSource().getChunkNow(cx, cz);
+            if (this.chunk == null) {
+                return UNKNOWN;
+            }
+        }
+        this.cursor.set(x, y, z);
+        return this.classify(this.chunk.getBlockState(this.cursor), this.cursor);
+    }
+
+    private Cell classify(BlockState state, BlockPos pos) {
+        if (state.isAir()) {
+            return OPEN;
+        }
+        if (state.getFluidState().is(FluidTags.LAVA) || harmful(state)) {
+            return DANGER;
+        }
+        VoxelShape shape = state.getCollisionShape(this.level, pos);
+        if (shape.isEmpty()) {
+            return state.getFluidState().isEmpty() ? OPEN : WATER;
+        }
+        double breakCost = this.breakCost(state, pos);
+        boolean falls = state.getBlock() instanceof FallingBlock;
+        AABB box = shape.bounds();
+        boolean wide = box.minX <= 0.2 && box.maxX >= 0.8 && box.minZ <= 0.2 && box.maxZ >= 0.8;
+        if (box.maxY <= 0.6 && box.minY <= 0.01 && wide) {
+            return new Cell(Kind.LOW, false, breakCost, falls);
+        }
+        // Fences are a block and a half: in the way, and nothing to stand on.
+        boolean floor = wide && box.maxY <= 1.0 && box.maxY > 0.8 && !burns(state);
+        return new Cell(Kind.SOLID, floor, breakCost, falls);
+    }
+
+    private static boolean harmful(BlockState state) {
+        return state.is(BlockTags.FIRE) || state.is(Blocks.CACTUS) || state.is(Blocks.SWEET_BERRY_BUSH)
+            || state.is(Blocks.WITHER_ROSE) || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.COBWEB)
+            || state.is(Blocks.NETHER_PORTAL) || state.is(Blocks.END_PORTAL)
+            || state.is(BlockTags.CAMPFIRES) && state.getValue(CampfireBlock.LIT);
+    }
+
+    private static boolean burns(BlockState state) {
+        Block block = state.getBlock();
+        return block instanceof MagmaBlock || block instanceof ScorchingMagmaBlock;
+    }
+
+    private double breakCost(BlockState state, BlockPos pos) {
+        // Chests and the rest hold things, and doors and beds are somebody's.
+        float hardness = state.getDestroySpeed(this.level, pos);
+        if (hardness < 0.0F || state.hasBlockEntity() || state.is(BlockTags.DOORS) || state.is(BlockTags.BEDS)) {
+            return Double.POSITIVE_INFINITY;
+        }
+        return this.breakCosts.computeIfAbsent(state, key -> Kit.breakTicks(this.bot, key, hardness));
+    }
+
+    /** Whether there is lava against any side of this block, so that mining it lets some out or opens a way in. */
+    public static boolean touchesLava(ServerLevel level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            if (level.getFluidState(pos.relative(side)).is(FluidTags.LAVA)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether there is lava close enough to this block, level with it or just below, to step or slip into. */
+    public static boolean lavaBeside(ServerLevel level, BlockPos pos) {
+        for (BlockPos near : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 0, 1))) {
+            if (level.getFluidState(near).is(FluidTags.LAVA)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether mining this block would let a liquid in. */
+    public boolean holdsBackLiquid(int x, int y, int z) {
+        return this.liquid(x, y + 1, z) || this.liquid(x + 1, y, z) || this.liquid(x - 1, y, z)
+            || this.liquid(x, y, z + 1) || this.liquid(x, y, z - 1);
+    }
+
+    private boolean liquid(int x, int y, int z) {
+        Kind kind = this.at(x, y, z).kind();
+        return kind == Kind.WATER
+            || kind == Kind.DANGER && this.level.getFluidState(new BlockPos(x, y, z)).is(FluidTags.LAVA);
+    }
+}

@@ -1,0 +1,56 @@
+package com.hillysilly.hillysillymod.aiplayer.task;
+
+import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+
+/**
+ * One thing an AI player has been told to do, played out tick by tick on its
+ * keys and mouse. Tasks are what Claude's orders become: "go there", "mine
+ * that", "kill those".
+ */
+public abstract class Task {
+    public enum Status {
+        RUNNING, DONE, FAILED
+    }
+
+    protected final AiPlayer bot;
+    private String result = "";
+
+    protected Task(AiPlayer bot) {
+        this.bot = bot;
+    }
+
+    /** One tick, before the player's own. Not called again once it answers DONE or FAILED. */
+    public abstract Status tick();
+
+    /** What it is doing, with progress, in a few words. */
+    public abstract String describe();
+
+    /** How it went, once it is over. */
+    public final String result() {
+        return this.result;
+    }
+
+    /** Lets go of everything. Called however it ends. */
+    public void stop() {
+        this.bot.stopFighting();
+    }
+
+    /** A reflex takes over for a while. */
+    public void pause() {
+        this.stop();
+    }
+
+    /** The reflex is over, and the player may be somewhere else now. */
+    public void resume() {
+    }
+
+    protected final Status done(String result) {
+        this.result = result;
+        return Status.DONE;
+    }
+
+    protected final Status failed(String why) {
+        this.result = why;
+        return Status.FAILED;
+    }
+}

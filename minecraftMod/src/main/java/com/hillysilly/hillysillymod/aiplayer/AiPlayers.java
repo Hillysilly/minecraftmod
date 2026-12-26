@@ -1,0 +1,242 @@
+package com.hillysilly.hillysillymod.aiplayer;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.hillysilly.hillysillymod.aiplayer.claude.McpServer;
+import com.hillysilly.hillysillymod.aiplayer.task.BadStep;
+import com.hillysilly.hillysillymod.aiplayer.task.Steps;
+import com.hillysilly.hillysillymod.aiplayer.task.Task;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.logging.LogUtils;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.ServerChatEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+
+/**
+ * The AI players in the world, and the {@code /aiplayer} command that makes
+ * and directs them. Operators only.
+ *
+ * <pre>
+ * /aiplayer                       who there is
+ * /aiplayer spawn NAME            a new one here (or an old one back, with its things and memories)
+ * /aiplayer goal NAME TEXT        what it should do; this is what starts Claude
+ * /aiplayer tell NAME TEXT        a word with it
+ * /aiplayer status NAME           goals, plan, what it is doing, how much Claude it has used
+ * /aiplayer think NAME true|false Claude on or off
+ * /aiplayer pvp NAME true|false   whether it may attack real players (off at first)
+ * /aiplayer do NAME JSON          give it one order by hand, without Claude: {"do":"goto","x":10,"z":5}
+ * /aiplayer stop NAME             drop what it is doing
+ * /aiplayer remove NAME           log it out
+ * </pre>
+ */
+public final class AiPlayers {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** By name in lower case. Server thread only. */
+    private static final Map<String, AiAgent> AGENTS = new TreeMap<>();
+    /** Running while there is any AI player. */
+    private static @Nullable McpServer mcp;
+
+    private AiPlayers() {
+    }
+
+    public static void register() {
+        RegisterCommandsEvent.BUS.addListener(event -> registerCommand(event.getDispatcher()));
+        TickEvent.ServerTickEvent.Post.BUS.addListener(event -> tick());
+        ServerStoppingEvent.BUS.addListener(event -> {
+            AGENTS.values().forEach(AiAgent::shutDown);
+            AGENTS.clear();
+            stopServing();
+        });
+        ServerChatEvent.BUS.addListener((Predicate<ServerChatEvent>) event -> {
+            for (AiAgent agent : AGENTS.values()) {
+                if (Pattern.compile("\\b" + Pattern.quote(agent.name()) + "\\b", Pattern.CASE_INSENSITIVE)
+                        .matcher(event.getRawText()).find()) {
+                    agent.heard(event.getUsername(), event.getRawText());
+                }
+            }
+            return false; // it still goes to everyone
+        });
+    }
+
+    private static void tick() {
+        if (AGENTS.isEmpty()) {
+            return;
+        }
+        AGENTS.values().removeIf(agent -> !agent.tick());
+        if (AGENTS.isEmpty()) {
+            stopServing();
+        }
+    }
+
+    private static void stopServing() {
+        if (mcp != null) {
+            mcp.stop();
+            mcp = null;
+        }
+    }
+
+    // ---- the command -----------------------------------------------------------
+
+    private static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("aiplayer")
+            .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+            .executes(AiPlayers::list)
+            .then(Commands.literal("spawn").then(Commands.argument("name", StringArgumentType.word())
+                .executes(AiPlayers::spawn)))
+            .then(Commands.literal("goal").then(name().then(text("goal").executes(ctx -> {
+                AiAgent agent = agent(ctx);
+                agent.setMission(StringArgumentType.getString(ctx, "goal"));
+                return ok(ctx, agent.name() + " is thinking about it");
+            }))))
+            .then(Commands.literal("tell").then(name().then(text("message").executes(ctx -> {
+                AiAgent agent = agent(ctx);
+                agent.tell(ctx.getSource().getTextName(), StringArgumentType.getString(ctx, "message"));
+                return ok(ctx, agent.thinking() ? "Told " + agent.name()
+                    : agent.name() + " will hear it once it is thinking (/aiplayer goal or think)");
+            }))))
+            .then(Commands.literal("status").then(name().executes(ctx -> ok(ctx, agent(ctx).status()))))
+            .then(Commands.literal("think").then(name().then(Commands.argument("on", BoolArgumentType.bool())
+                .executes(ctx -> {
+                    AiAgent agent = agent(ctx);
+                    agent.think(BoolArgumentType.getBool(ctx, "on"));
+                    return ok(ctx, agent.name() + (agent.thinking() ? " is thinking" : " has stopped thinking"));
+                }))))
+            .then(Commands.literal("pvp").then(name().then(Commands.argument("on", BoolArgumentType.bool())
+                .executes(ctx -> {
+                    AiAgent agent = agent(ctx);
+                    boolean on = BoolArgumentType.getBool(ctx, "on");
+                    agent.setPvp(on);
+                    return ok(ctx, agent.name() + (on ? " may attack players"
+                        : " may only attack players who attack it"));
+                }))))
+            .then(Commands.literal("do").then(name().then(text("order").executes(AiPlayers::order))))
+            .then(Commands.literal("stop").then(name().executes(ctx -> {
+                body(ctx).stopTasks();
+                return ok(ctx, "Stopped");
+            })))
+            .then(Commands.literal("remove").then(name().executes(ctx -> {
+                AiAgent agent = agent(ctx);
+                AGENTS.remove(key(agent.name()));
+                agent.remove();
+                return ok(ctx, agent.name() + " is leaving; /aiplayer spawn " + agent.name() + " brings it back");
+            }))));
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, String> name() {
+        return Commands.argument("name", StringArgumentType.word()).suggests((ctx, builder) ->
+            SharedSuggestionProvider.suggest(AGENTS.values().stream().map(AiAgent::name), builder));
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, String> text(String what) {
+        return Commands.argument(what, StringArgumentType.greedyString());
+    }
+
+    private static int list(CommandContext<CommandSourceStack> ctx) {
+        List<String> names = AGENTS.values().stream()
+            .map(agent -> agent.name() + (agent.thinking() ? "" : " (not thinking)")).toList();
+        return ok(ctx, names.isEmpty() ? "No AI players; /aiplayer spawn NAME makes one"
+            : "AI players: " + String.join(", ", names));
+    }
+
+    private static int spawn(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        MinecraftServer server = source.getServer();
+        String name = StringArgumentType.getString(ctx, "name");
+        if (!name.matches("[A-Za-z0-9_]{1,16}")) {
+            return fail(ctx, "A player name is 1 to 16 letters, digits or underscores.");
+        }
+        if (AGENTS.containsKey(key(name)) || server.getPlayerList().getPlayerByName(name) != null) {
+            return fail(ctx, name + " is already here.");
+        }
+        if (mcp == null) {
+            McpServer fresh = new McpServer();
+            if (!fresh.start()) {
+                return fail(ctx, "No free port for the AI players' tools.");
+            }
+            mcp = fresh;
+        }
+        AiAgent agent = new AiAgent(server, mcp, name, source.getLevel(), source.getPosition(),
+            source.getRotation().y);
+        AGENTS.put(key(name), agent);
+        LOGGER.info("Spawned AI player {}", name);
+        return ok(ctx, agent.memory().mission().isBlank()
+            ? name + " is here. Tell it what to do with /aiplayer goal " + name + " ..."
+            : name + " is back, and remembers: " + agent.memory().mission() + ". /aiplayer think " + name
+                + " true to carry on.");
+    }
+
+    private static int order(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        AiPlayer body = body(ctx);
+        try {
+            JsonObject order = JsonParser.parseString(StringArgumentType.getString(ctx, "order")).getAsJsonObject();
+            if (order.has("do") && order.get("do").getAsString().equals("set_tactics")) {
+                return ok(ctx, AiTools.tactics(body, order).text());
+            }
+            Task task = Steps.parse(body, order);
+            body.perform(task);
+            return ok(ctx, "Started " + task.describe());
+        } catch (BadStep | JsonParseException | IllegalStateException | UnsupportedOperationException
+                 | NumberFormatException e) {
+            return fail(ctx, "That makes no sense: " + e.getMessage());
+        }
+    }
+
+    // ---- small helpers -----------------------------------------------------------
+
+    private static String key(String name) {
+        return name.toLowerCase(Locale.ROOT);
+    }
+
+    private static AiAgent agent(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        String name = StringArgumentType.getString(ctx, "name");
+        AiAgent agent = AGENTS.get(key(name));
+        if (agent == null) {
+            throw problem("There is no AI player called " + name);
+        }
+        return agent;
+    }
+
+    private static AiPlayer body(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        AiPlayer body = agent(ctx).body();
+        if (body == null) {
+            throw problem("It is dead; it will be back in a moment");
+        }
+        return body;
+    }
+
+    private static CommandSyntaxException problem(String message) {
+        return new SimpleCommandExceptionType(Component.literal(message)).create();
+    }
+
+    private static int ok(CommandContext<CommandSourceStack> ctx, String message) {
+        ctx.getSource().sendSuccess(() -> Component.literal(message), false);
+        return 1;
+    }
+
+    private static int fail(CommandContext<CommandSourceStack> ctx, String message) {
+        ctx.getSource().sendFailure(Component.literal(message));
+        return 0;
+    }
+}

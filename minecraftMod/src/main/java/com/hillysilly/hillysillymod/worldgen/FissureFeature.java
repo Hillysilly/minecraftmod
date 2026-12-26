@@ -36,7 +36,8 @@ import java.util.Set;
  * never the other way. The rule exists because of what froze the dimension
  * once - features that left <em>air</em> under the sea, which the ocean then
  * flooded one neighbour update at a time, generating chunks on the server
- * thread as it went ({@code bugs.md}). The danger was never the removal; it was
+ * thread as it went ({@code
+ * agentinstructions/deep-sea/investigations/flooding-freeze.md}). The danger was never the removal; it was
  * the air. A slot cut into the seabed and filled with water source blocks is
  * as settled as the sea above it: a source block never flows, so nothing
  * updates, nothing spreads and nothing asks for a neighbouring chunk. So this

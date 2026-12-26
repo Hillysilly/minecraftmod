@@ -173,6 +173,10 @@ public final class HillysillyMod {
         // client, driven by commands, that fight and build by the real rules.
         com.hillysilly.hillysillymod.fakeplayer.FakePlayers.register();
 
+        // /aiplayer: players run by Claude Code, a big model for the plan and
+        // a quick one for the next few seconds, on top of the same bodies.
+        com.hillysilly.hillysillymod.aiplayer.AiPlayers.register();
+
         SpawnPlacementRegisterEvent.BUS.addListener(EntityContent::spawnPlacements);
 
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);

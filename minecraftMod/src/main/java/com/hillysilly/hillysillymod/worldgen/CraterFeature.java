@@ -17,7 +17,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfigur
 /**
  * The pit at the top of a volcano, with lava in it.
  *
- * <p>{@code chat.md}: "Volcano pit with lava surface 1 block, then magma
+ * <p>What was asked for: "Volcano pit with lava surface 1 block, then magma
  * blocks under it", and lava only "in places that don't touch water".
  *
  * <h2>Why the crater is a feature and the cone is not</h2>
@@ -65,7 +65,7 @@ public class CraterFeature extends Feature<CraterFeature.Config> {
      *
      * <p>Without it there is no magma at all: the bowl's deepest column and
      * the lava plane would be the same block, so every column of the pool
-     * would be its own surface and chat.md's "lava surface 1 block, then magma
+     * would be its own surface and the "lava surface 1 block, then magma
      * blocks under it" would come out as lava and nothing else. Measured that
      * way first - 278 lava, 0 magma.
      */
@@ -164,7 +164,7 @@ public class CraterFeature extends Feature<CraterFeature.Config> {
                     continue;
                 }
                 // Magma from the rock up to the surface, and one block of
-                // lava on top of it. chat.md's shape exactly.
+                // lava on top of it. The requested shape exactly.
                 for (int y = bottom + 1; y < lavaY; y++) {
                     cursor.set(x, y, z);
                     level.setBlock(cursor, config.filler(), 2);

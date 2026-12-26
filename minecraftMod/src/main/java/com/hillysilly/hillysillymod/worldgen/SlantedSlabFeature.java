@@ -23,7 +23,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfigur
  * ellipse tipped up on its edge does not: half of it is buried and the other
  * half stands out of the ground on its own.
  *
- * <p>The shape is {@code chat.md}'s, to the number: an ellipse of 50 to 150
+ * <p>The shape is the one asked for, to the number: an ellipse of 50 to 150
  * blocks of area, rotated to somewhere between thirty and seventy degrees off
  * horizontal, one to three blocks thick.
  *
