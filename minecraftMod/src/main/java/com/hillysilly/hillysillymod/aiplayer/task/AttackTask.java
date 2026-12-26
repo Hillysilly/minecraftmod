@@ -7,6 +7,8 @@ import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -39,6 +41,11 @@ public final class AttackTask extends Task {
     private int quiet;
     private float lastHealth;
     private int killed;
+    private boolean reflex;
+    private @Nullable CollectTask collecting;
+    private @Nullable DragonFight dragon;
+    private @Nullable FlyerFight flyer;
+    private String ending = "";
 
     public AttackTask(AiPlayer bot, List<Targets> targets, double radius, int count) {
         super(bot);
@@ -51,29 +58,55 @@ public final class AttackTask extends Task {
     public static AttackTask against(AiPlayer bot, LivingEntity target) {
         AttackTask task = new AttackTask(bot, List.of(Targets.only(target)), 32.0, 1);
         task.target = target;
+        task.reflex = true;
         return task;
     }
 
     @Override
     public Status tick() {
+        if (this.collecting != null) {
+            return this.collecting.tick() == Status.RUNNING ? Status.RUNNING
+                : this.done(this.ending + "; " + this.collecting.result());
+        }
         if (this.target != null && !this.target.isAlive()) {
             this.killed++;
             this.drop();
         } else if (this.target != null && (this.target.isRemoved() || this.target.level() != this.bot.level()
-            || this.bot.distanceTo(this.target) > this.radius * 1.5 + 8.0)) {
+            || !(this.target instanceof EnderDragon)
+                && this.bot.distanceTo(this.target) > this.radius * 1.5 + 8.0)) {
+
             this.given.add(this.target.getId());
             this.drop();
         }
         if (this.count > 0 && this.killed >= this.count) {
-            return this.done("killed " + this.killed);
+            return this.spoils("killed " + this.killed);
         }
         if (this.target == null) {
             this.target = this.next();
             if (this.target == null) {
                 String none = "no " + this.names() + " left within " + (int) this.radius + " blocks";
-                return this.killed > 0 ? this.done("killed " + this.killed + "; " + none)
+                return this.killed > 0 ? this.spoils("killed " + this.killed + "; " + none)
                     : this.failed(this.given.isEmpty() ? none : "could not get to any " + this.names());
             }
+        }
+        if (this.target instanceof EnderDragon boss) {
+            if (this.dragon == null) {
+                Kit.readyForFight(this.bot);
+                this.dragon = new DragonFight(this.bot, boss);
+            }
+            this.dragon.tick();
+            return Status.RUNNING;
+        }
+        if (FlyerFight.suits(this.target)) {
+            if (this.flyer == null) {
+                Kit.readyForFight(this.bot);
+                this.flyer = new FlyerFight(this.bot, this.target);
+            }
+            if (!this.flyer.tick()) {
+                this.given.add(this.target.getId());
+                this.drop();
+            }
+            return Status.RUNNING;
         }
         if (this.path == null) {
             Kit.readyForFight(this.bot);
@@ -82,6 +115,16 @@ public final class AttackTask extends Task {
             this.lastHealth = this.target.getHealth();
         }
         return this.fighting ? this.fight() : this.approach();
+    }
+
+    /** Over, but for what they dropped. Not after a mere reflex: there is something else to get back to. */
+    private Status spoils(String how) {
+        if (this.reflex) {
+            return this.done(how);
+        }
+        this.ending = how;
+        this.collecting = new CollectTask(this.bot, 12.0, PathOptions.WALK_ONLY);
+        return Status.RUNNING;
     }
 
     private Status approach() {
@@ -131,13 +174,38 @@ public final class AttackTask extends Task {
         this.target = null;
         this.path = null;
         this.fighting = false;
+        this.endDragon();
+    }
+
+    private void endDragon() {
+        if (this.dragon != null) {
+            this.dragon.stop();
+            this.dragon = null;
+        }
+        if (this.flyer != null) {
+            this.flyer.stop();
+            this.flyer = null;
+        }
+    }
+
+    @Override
+    public void stop() {
+        this.endDragon();
+        super.stop();
     }
 
     /** The nearest of the first kind on the list that has any: the list is in order of importance. */
     private @Nullable LivingEntity next() {
         for (Targets wanted : this.targets) {
             LivingEntity best = null;
-            for (LivingEntity entity : this.bot.level().getEntitiesOfClass(LivingEntity.class,
+            // There is only the one, and it circles far out for most of the fight.
+            for (EnderDragon boss : this.bot.level().getDragons()) {
+                if (boss.isAlive() && wanted.matches(this.bot, boss)) {
+                    return boss;
+                }
+            }
+            for (LivingEntity entity :
+ this.bot.level().getEntitiesOfClass(LivingEntity.class,
                     this.bot.getBoundingBox().inflate(this.radius), entity -> wanted.matches(this.bot, entity)
                         && !this.given.contains(entity.getId()) && this.bot.agent().mayFight(entity))) {
                 if (best == null || this.bot.distanceToSqr(entity) < this.bot.distanceToSqr(best)) {
@@ -161,6 +229,9 @@ public final class AttackTask extends Task {
     public void resume() {
         this.fighting = false;
         this.path = null;
+        if (this.collecting != null) {
+            this.collecting.resume();
+        }
     }
 
     @Override

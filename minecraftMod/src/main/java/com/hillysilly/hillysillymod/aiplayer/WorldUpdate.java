@@ -2,6 +2,8 @@ package com.hillysilly.hillysillymod.aiplayer;
 
 import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
 import com.hillysilly.hillysillymod.jarvis.JarvisStatus;
+import com.hillysilly.hillysillymod.ring.Rings;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
@@ -13,8 +15,11 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -56,8 +61,15 @@ final class WorldUpdate {
         StringBuilder out = new StringBuilder();
         out.append("You: ").append(JarvisStatus.of(bot)).append('\n');
         out.append("Place: ").append(place(bot)).append('\n');
-        out.append("Doing: ").append(bot.doing()).append('\n');
+        String activity = bot.activity();
+        out.append("Doing: ").append(bot.doing()).append(activity.isEmpty() ? "" : "; right now: " + activity)
+            .append('\n');
+
         out.append("Creatures: ").append(creatures(bot)).append('\n');
+        String dragon = dragon(bot);
+        if (!dragon.isEmpty()) {
+            out.append("The End: ").append(dragon).append('\n');
+        }
         String items = items(bot);
         if (!items.isEmpty()) {
             out.append("On the ground: ").append(items).append('\n');
@@ -78,9 +90,11 @@ final class WorldUpdate {
         BlockPos pos = bot.blockPosition();
         long time = Math.floorMod(level.getDefaultClockTime(), 24000L);
         String biome = level.getBiome(pos).getRegisteredName();
-        return String.format(Locale.ROOT, "x=%d y=%d z=%d, %s, %s, facing %s, %s (time %d)%s, on %s%s",
+        int ring = Rings.of(pos.getX(), pos.getZ());
+        return String.format(Locale.ROOT, "x=%d y=%d z=%d, %s, %s, ring %d (monsters have %.0fx health), facing %s, "
+                + "%s (time %d)%s, on %s%s",
             pos.getX(), pos.getY(), pos.getZ(), shorten(level.dimension().identifier().toString()), shorten(biome),
-            bot.getDirection().getName(),
+            ring, Rings.healthMultiplier(ring), bot.getDirection().getName(),
             time < 12500 ? "day" : time < 13500 ? "dusk" : time < 23000 ? "night" : "dawn", time,
             level.isThundering() ? ", thunderstorm" : level.isRaining() ? ", raining" : "",
             shorten(BuiltInRegistries.BLOCK.getKey(level.getBlockState(bot.getOnPos()).getBlock()).toString()),
@@ -107,6 +121,25 @@ final class WorldUpdate {
             lines.add("and " + (near.size() - MAX_CREATURES) + " more");
         }
         return String.join("; ", lines);
+    }
+
+    /** The dragon and its crystals, which are seen from anywhere on the island. */
+    private static String dragon(AiPlayer bot) {
+        if (bot.level().dimension() != Level.END) {
+            return "";
+        }
+        List<String> parts = new ArrayList<>();
+        for (EnderDragon dragon : bot.level().getDragons()) {
+            parts.add(String.format(Locale.ROOT, "ender_dragon #%d %s, %.0f/%.0f health, %s", dragon.getId(),
+                where(bot, dragon.position()), dragon.getHealth(), dragon.getMaxHealth(),
+                dragon.getPhaseManager().getCurrentPhase().isSitting() ? "PERCHED on the portal" : "flying"));
+        }
+        List<EndCrystal> crystals = bot.level().getEntitiesOfClass(EndCrystal.class,
+            bot.getBoundingBox().inflate(128.0));
+        crystals.sort(Comparator.comparingDouble(bot::distanceToSqr));
+        parts.add(crystals.size() + " end crystals left" + (crystals.isEmpty() ? "" : ", nearest at "
+            + crystals.getFirst().blockPosition().toShortString()));
+        return String.join("; ", parts);
     }
 
     private static String items(AiPlayer bot) {
@@ -163,7 +196,9 @@ final class WorldUpdate {
         String id = shorten(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
         boolean notable = id.endsWith("_ore") || state.hasBlockEntity() || state.is(BlockTags.LOGS)
             || state.is(BlockTags.BEDS) || state.is(Blocks.CRAFTING_TABLE) || state.is(Blocks.LAVA)
-            || state.is(Blocks.OBSIDIAN) || state.is(Blocks.ANCIENT_DEBRIS);
+            || state.is(Blocks.OBSIDIAN) || state.is(Blocks.ANCIENT_DEBRIS) || state.is(Blocks.NETHER_PORTAL)
+            || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_PORTAL_FRAME) || state.is(Blocks.GILDED_BLACKSTONE)
+            || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON) || state.is(Blocks.HAY_BLOCK);
         return notable ? id : "";
     }
 

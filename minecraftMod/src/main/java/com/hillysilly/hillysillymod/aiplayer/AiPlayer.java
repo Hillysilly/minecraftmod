@@ -1,9 +1,17 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import com.hillysilly.hillysillymod.aiplayer.path.Pathfinder;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
+
 import com.hillysilly.hillysillymod.aiplayer.task.AttackTask;
 
+import com.hillysilly.hillysillymod.aiplayer.task.BreatheTask;
 import com.hillysilly.hillysillymod.aiplayer.task.EatTask;
+import com.hillysilly.hillysillymod.aiplayer.task.EscapeTask;
+import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
+import com.hillysilly.hillysillymod.aiplayer.task.LeaveCloudTask;
+
+
 import com.hillysilly.hillysillymod.aiplayer.task.RetreatTask;
 import com.hillysilly.hillysillymod.aiplayer.task.Task;
 import com.hillysilly.hillysillymod.fakeplayer.ActionPack;
@@ -22,6 +30,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -53,6 +63,8 @@ public final class AiPlayer extends FakePlayer {
     private static final double DEFEND_RANGE = 6.0;
     /** Eats at this much food or less when nothing is after it. */
     private static final int HUNGRY = 14;
+    /** Below this health it eats all it can: only a full stomach heals. */
+    private static final float HURT = 14.0F;
 
     final AiAgent agent;
 
@@ -72,6 +84,10 @@ public final class AiPlayer extends FakePlayer {
 
     private @Nullable BlockPos digging;
     private int digTicks;
+    private int dugAt = -1000;
+    /** Where and when it last got anywhere. */
+    private @Nullable Vec3 busyPos;
+    private int busyAt;
 
     private AiPlayer(MinecraftServer server, ServerLevel level, GameProfile profile, ClientInformation information,
                      AiAgent agent) {
@@ -98,11 +114,24 @@ public final class AiPlayer extends FakePlayer {
 
     /** Drops whatever it was doing, and the queue, for this. */
     public void perform(Task next) {
-        this.stopTasks();
+        this.dropOrders();
         this.task = next;
+        this.busyAt = this.tickCount;
+    }
+
+
+    /** Drops what it was told to do. That is no reason to stop swimming for air, though, so such a reflex goes on. */
+    void dropOrders() {
+        if (this.reflex instanceof BreatheTask || this.reflex instanceof EscapeTask) {
+            this.queue.clear();
+            this.task = null; // paused when the reflex began, so it has let go of everything already
+        } else {
+            this.stopTasks();
+        }
     }
 
     /** Does this once it has finished everything before it. */
+
     public void enqueue(Task next) {
         if (this.task == null) {
             this.task = next;
@@ -128,6 +157,34 @@ public final class AiPlayer extends FakePlayer {
         return this.task == null && this.reflex == null;
     }
 
+    /** Whether this is what it is doing, or has been interrupted at by a reflex. */
+    boolean isDoing(@Nullable Task task) {
+        return task != null && task == this.task;
+    }
+
+    /**
+     * What the body is up to this moment. A count that stands still says
+     * nothing about whether it is stuck, and guessing wrong means starting over.
+     */
+    String activity() {
+        if (this.task == null && this.reflex == null) {
+            return "";
+        }
+        int still = (this.tickCount - this.busyAt) / 20;
+        if (this.digging != null && this.tickCount - this.dugAt < 10) {
+            return "digging " + ItemFilter.id(this.level().getBlockState(this.digging).getBlock().asItem()) + " at "
+                + this.digging.toShortString() + ", going fine";
+        }
+        return still < 8 ? "on the move, going fine" : "has not moved or dug for " + still + " s";
+    }
+
+    private void watchProgress() {
+        if (this.busyPos == null || this.position().distanceToSqr(this.busyPos) > 1.0) {
+            this.busyPos = this.position();
+            this.busyAt = this.tickCount;
+        }
+    }
+
     /** What it is doing, for Claude and for {@code /aiplayer status}. */
     public String doing() {
         String doing = this.task == null ? "idle" : this.task.describe();
@@ -142,6 +199,7 @@ public final class AiPlayer extends FakePlayer {
         if (this.isAlive() && !this.isRemoved()) {
             this.reflexes();
             this.runTasks();
+            this.watchProgress();
         }
         super.tick();
     }
@@ -177,6 +235,22 @@ public final class AiPlayer extends FakePlayer {
         if (this.tickCount % 5 != 0) {
             return;
         }
+        if (EscapeTask.needed(this) && !(this.reflex instanceof EscapeTask)) {
+            this.react(new EscapeTask(this));
+            return;
+        }
+        if (this.reflex instanceof EscapeTask || this.reflex instanceof BreatheTask) {
+            return;
+        }
+        if (BreatheTask.needed(this, this.idle())) {
+            this.react(new BreatheTask(this));
+            return;
+        }
+        if (!(this.reflex instanceof LeaveCloudTask) && !(this.reflex instanceof AttackTask)
+            && !(this.task instanceof AttackTask) && LeaveCloudTask.needed(this)) {
+            this.react(new LeaveCloudTask(this));
+            return;
+        }
         LivingEntity threat = this.threat();
         boolean running = this.reflex instanceof RetreatTask || this.task instanceof RetreatTask;
         if (threat != null && this.getHealth() <= this.retreatBelow && !running) {
@@ -184,8 +258,10 @@ public final class AiPlayer extends FakePlayer {
         } else if (threat != null && this.defend && !running && !this.fighting()
             && this.agent.mayFight(threat)) {
             this.react(AttackTask.against(this, threat));
-        } else if (threat == null && this.reflex == null && this.getFoodData().getFoodLevel() <= HUNGRY
-            && this.brain() == null && this.onGround() && Kit.foodSlot(this) >= 0
+        } else if (threat == null && this.reflex == null && !this.isSleeping()
+            && this.getFoodData().getFoodLevel() <= (this.getHealth() < HURT ? 19 : HUNGRY)
+            && this.brain() == null && this.onGround() && Kit.foodSlot(this) >= 0 && !Kit.betterCooked(this)
+
             && !(this.task instanceof EatTask)) {
             this.react(new EatTask(this));
         }
@@ -209,11 +285,12 @@ public final class AiPlayer extends FakePlayer {
     /** What most needs dealing with: whoever last hit it, or the nearest monster coming for it. */
     public @Nullable LivingEntity threat() {
         if (this.attacker != null && this.attacker.isAlive() && this.tickCount - this.attackedAt < 100
-            && this.attacker.level() == this.level() && this.distanceTo(this.attacker) < 16.0F) {
+            && this.attacker.level() == this.level() && this.distanceTo(this.attacker) < 16.0F
+            && !(this.attacker instanceof EnderDragon)) { // no use hitting back at that by reflex
             return this.attacker;
         }
         return this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(DEFEND_RANGE),
-                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this && this.hasLineOfSight(mob))
+                mob -> mob instanceof Enemy && !(mob instanceof EnderDragon) && mob.isAlive() && mob.getTarget() == this && this.hasLineOfSight(mob))
             .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
     }
 
@@ -239,6 +316,13 @@ public final class AiPlayer extends FakePlayer {
         this.stopTasks();
         super.die(source);
         this.agent.died(how, where);
+    }
+
+    /** Where it sleeps is where it comes back to life, as for anyone. */
+    @Override
+    public void startSleeping(BlockPos bed) {
+        super.startSleeping(bed);
+        this.agent.setHome(this.level(), this.position());
     }
 
     /** Whether it was this player who hit it lately, which makes them fair game. */
@@ -302,11 +386,14 @@ public final class AiPlayer extends FakePlayer {
             this.digging = pos.immutable();
             this.digTicks = 0;
         }
-        if (hardness < 0.0F || ++this.digTicks > 60 + 6 * Kit.breakTicks(this, state, hardness)) {
+        if (hardness < 0.0F || ++this.digTicks > 60 + 6 * Kit.breakTicks(this, state, hardness)
+            * (this.isInWater() ? Pathfinder.AFLOAT : 1.0)) {
             this.digging = null;
             this.actions.stop(ActionPack.Type.ATTACK);
             return false;
         }
+        this.dugAt = this.tickCount;
+        this.busyAt = this.tickCount;
         Vec3 aim = this.aimAt(pos);
         BlockPos front = this.lookingAt(aim);
         if (!front.equals(pos)) {

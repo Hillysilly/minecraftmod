@@ -171,7 +171,19 @@ public final class Terrain {
             || this.liquid(x, y, z + 1) || this.liquid(x, y, z - 1);
     }
 
+    /** The same for lava alone, which is all that matters to someone already in the water. */
+    public boolean holdsBackLava(int x, int y, int z) {
+        return this.lava(x, y + 1, z) || this.lava(x + 1, y, z) || this.lava(x - 1, y, z)
+            || this.lava(x, y, z + 1) || this.lava(x, y, z - 1);
+    }
+
+    private boolean lava(int x, int y, int z) {
+        return this.at(x, y, z).kind() == Kind.DANGER
+            && this.level.getFluidState(new BlockPos(x, y, z)).is(FluidTags.LAVA);
+    }
+
     private boolean liquid(int x, int y, int z) {
+
         Kind kind = this.at(x, y, z).kind();
         return kind == Kind.WATER
             || kind == Kind.DANGER && this.level.getFluidState(new BlockPos(x, y, z)).is(FluidTags.LAVA);

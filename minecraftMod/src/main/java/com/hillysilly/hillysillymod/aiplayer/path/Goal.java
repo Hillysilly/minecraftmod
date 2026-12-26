@@ -1,7 +1,13 @@
 package com.hillysilly.hillysillymod.aiplayer.path;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
 
 import java.util.List;
 
@@ -63,6 +69,32 @@ public interface Goal {
                 double dy = y + 1.62 - (block.getY() + 0.5);
                 double dz = z - block.getZ();
                 return dx * dx + dy * dy + dz * dz <= reach * reach;
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return Math.max(0.0, guess(x, y, z, block) - reach * TICKS_PER_BLOCK);
+            }
+        };
+    }
+
+    /**
+     * Where a point can be seen from, no further than {@code reach} from the
+     * eyes: what a click on it needs. {@code block} is what the point belongs
+     * to, and doesn't count as being in the way, or as somewhere to stand.
+     */
+    static Goal sees(ServerLevel level, BlockPos block, Vec3 point, double reach) {
+        return new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                Vec3 eyes = new Vec3(x + 0.5, y + 1.62, z + 0.5);
+                if (eyes.distanceToSqr(point) > reach * reach
+                    || x == block.getX() && z == block.getZ() && (y == block.getY() || y + 1 == block.getY())) {
+                    return false;
+                }
+                BlockHitResult hit = level.clip(new ClipContext(eyes, point, ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.NONE, CollisionContext.empty()));
+                return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(block);
             }
 
             @Override

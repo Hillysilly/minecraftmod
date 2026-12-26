@@ -205,10 +205,13 @@ public final class PathFollower {
                 }
                 pack.setForward(0.0F);
                 pack.setSprinting(false);
-                if (wet) {
+                if (wet && !onGround) {
                     this.swimUp();
+                } else {
+                    pack.stop(ActionPack.Type.JUMP); // five times as fast with something underfoot
                 }
                 this.moveTicks--; // mining has its own limit
+
                 if (!this.bot.dig(pos)) {
                     this.again("it can't break the block at " + pos.toShortString());
                 }
@@ -230,8 +233,13 @@ public final class PathFollower {
             }
             case SWIM -> {
                 this.walkTo(step.to(), false);
-                this.swimUp();
+                if (step.to().getY() < step.from().getY()) {
+                    pack.stop(ActionPack.Type.JUMP); // it sinks by itself
+                } else {
+                    this.swimUp();
+                }
             }
+
             case BRIDGE -> this.bridge(step);
             case PILLAR -> this.pillar(step);
             case DIG_DOWN -> pack.setForward(0.0F);

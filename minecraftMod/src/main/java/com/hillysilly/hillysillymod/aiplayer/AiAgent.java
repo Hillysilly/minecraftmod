@@ -15,7 +15,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -129,7 +131,9 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.memory = new AiMemory(server.getWorldPath(LevelResource.ROOT).resolve("aiplayer")
             .resolve(name.toLowerCase(Locale.ROOT) + ".json"));
         this.body = AiPlayer.spawn(server, this, level, pos, yRot);
+        this.recallHome();
     }
+
 
     public String name() {
         return this.name;
@@ -208,6 +212,45 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     // ---- what happens to its body --------------------------------------------
 
+    /** Where it comes back after dying. */
+    void setHome(ServerLevel level, Vec3 pos) {
+        this.homeLevel = level;
+        this.home = pos;
+        this.memory.setHome(new AiMemory.Home(level.dimension().identifier().toString(), pos.x, pos.y, pos.z));
+    }
+
+    /** The home it had before the server was last stopped; without one, where it is now. */
+    private void recallHome() {
+        AiMemory.Home saved = this.memory.home();
+        if (saved == null) {
+            this.setHome(this.homeLevel, this.home);
+            return;
+        }
+        for (ServerLevel level : this.server.getAllLevels()) {
+            if (level.dimension().identifier().toString().equals(saved.dimension())) {
+                this.homeLevel = level;
+                this.home = new Vec3(saved.x(), saved.y(), saved.z());
+            }
+        }
+    }
+
+    /** Coming back inside rock or under water would only mean dying again, over and over. */
+    private void checkHome() {
+        BlockPos feet = BlockPos.containing(this.home);
+        this.homeLevel.getChunk(feet);
+        for (BlockPos pos : List.of(feet, feet.above())) {
+            if (!this.homeLevel.getFluidState(pos).isEmpty()
+                || this.homeLevel.getBlockState(pos).isSuffocating(this.homeLevel, pos)) {
+                ServerLevel level = this.server.overworld();
+                BlockPos spawn = this.server.getRespawnData().pos();
+                level.getChunk(spawn);
+                this.setHome(level, Vec3.atBottomCenterOf(
+                    level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn)));
+                return;
+            }
+        }
+    }
+
     void event(String event) {
         LOGGER.debug("{}: {}", this.name, event);
         this.operator.event(event);
@@ -232,6 +275,7 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.body = null;
         this.respawnAt = this.server.getTickCount() + RESPAWN_TICKS;
         this.damage.clear();
+        this.checkHome();
         String event = "YOU DIED at " + where.toShortString() + ": " + how
             + ". What you carried is lying there for five minutes. You are back at "
             + BlockPos.containing(this.home).toShortString() + ".";

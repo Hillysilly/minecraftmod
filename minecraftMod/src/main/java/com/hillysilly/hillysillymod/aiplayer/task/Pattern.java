@@ -27,7 +27,14 @@ public record Pattern(String name, List<BlockPos> blocks, boolean ordered) {
         return new Pattern(name, List.copyOf(blocks), ordered);
     }
 
+    /** Whether this is a way through rock, with walls worth looking at. */
+    boolean tunnels() {
+        return this.ordered && !this.name.equals("pattern")
+;
+    }
+
     /** Everything between two corners. */
+
     static Pattern box(BlockPos a, BlockPos b) {
         long size = (Math.abs(a.getX() - b.getX()) + 1L) * (Math.abs(a.getY() - b.getY()) + 1L)
             * (Math.abs(a.getZ() - b.getZ()) + 1L);

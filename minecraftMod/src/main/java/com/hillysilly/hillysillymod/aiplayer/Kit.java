@@ -11,7 +11,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.equipment.Equippable;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.monster.piglin.PiglinAi;
+import net.minecraft.world.level.Level;
+import net.minecraft.core.HolderSet;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
+
+
 
 import java.util.Set;
 import java.util.function.Predicate;
@@ -28,6 +35,11 @@ public final class Kit {
     private static final Set<Item> THROWAWAY = Set.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT,
         Items.STONE, Items.DEEPSLATE, Items.NETHERRACK, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF,
         Items.BLACKSTONE, Items.BASALT, Items.END_STONE, Items.SANDSTONE);
+
+    private static final HolderSet<Item> RAW = HolderSet.direct(Item::builtInRegistryHolder, Items.BEEF, Items.PORKCHOP,
+        Items.MUTTON, Items.RABBIT, Items.COD, Items.SALMON, Items.POTATO);
+    /** Building blocks it keeps; past this, rock is left lying. */
+    private static final int ENOUGH_ROCK = 192;
 
     private Kit() {
     }
@@ -62,15 +74,20 @@ public final class Kit {
         Inventory inventory = bot.getInventory();
         // What is in hand wins a tie, so nothing is swapped, or worn out, for nothing.
         int best = inventory.getSelectedSlot();
-        double least = ticks(inventory.getItem(best), state, hardness);
+        double least = price(inventory.getItem(best), state, hardness);
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
-            double ticks = ticks(inventory.getItem(slot), state, hardness);
+            double ticks = price(inventory.getItem(slot), state, hardness);
             if (ticks < least) {
                 least = ticks;
                 best = slot;
             }
         }
         return best;
+    }
+
+    /** Ticks, but dearer for tools worth keeping: stone is for wearing out a stone pickaxe on. */
+    private static double price(ItemStack tool, BlockState state, float hardness) {
+        return ticks(tool, state, hardness) * (tool.getMaxDamage() > 200 ? 2.1 : 1.0);
     }
 
     // ---- building blocks -------------------------------------------------
@@ -82,6 +99,22 @@ public final class Kit {
     public static boolean holdThrowaway(AiPlayer bot) {
         return THROWAWAY.contains(bot.getMainHandItem().getItem())
             || hold(bot, find(bot, stack -> THROWAWAY.contains(stack.getItem())));
+    }
+
+    /** Whether it has more than enough of this common rock already. */
+    public static boolean isSurplus(AiPlayer bot, ItemStack stack) {
+        return THROWAWAY.contains(stack.getItem()) && throwaways(bot) >= ENOUGH_ROCK;
+    }
+
+    /** Throws out rock it has too much of. False if that made no room. */
+    public static boolean tidy(AiPlayer bot) {
+        for (int slot = Inventory.INVENTORY_SIZE - 1; slot >= 0 && throwaways(bot) > ENOUGH_ROCK; slot--) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (THROWAWAY.contains(stack.getItem())) {
+                bot.drop(bot.getInventory().removeItem(slot, stack.getCount()), false, true);
+            }
+        }
+        return bot.getInventory().getFreeSlot() >= 0;
     }
 
     // ---- finding and holding ---------------------------------------------
@@ -138,11 +171,30 @@ public final class Kit {
     }
 
     public static int foodSlot(AiPlayer bot) {
+        int best = -1;
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            if (nutrition(bot.getInventory().getItem(slot))
+                > (best < 0 ? 0 : nutrition(bot.getInventory().getItem(best)))) {
+                best = slot;
+            }
+        }
+        return best;
+    }
+
+    /** Whether the best it has to eat would be a waste to eat raw while it isn't starving. */
+    public static boolean betterCooked(AiPlayer bot) {
+        int slot = foodSlot(bot);
+        return slot >= 0 && bot.getInventory().getItem(slot).is(RAW) && bot.getFoodData().getFoodLevel() > 6;
+    }
+
+    /** How filling this is; 0 for what it won't eat of its own accord. */
+    private static int nutrition(ItemStack stack) {
         // Golden apples are for fights, and the rest of these do more harm than good.
-        return find(bot, stack -> stack.has(DataComponents.FOOD) && stack.has(DataComponents.CONSUMABLE)
-            && !stack.is(Items.GOLDEN_APPLE) && !stack.is(Items.ENCHANTED_GOLDEN_APPLE)
-            && !stack.is(Items.ROTTEN_FLESH) && !stack.is(Items.SPIDER_EYE) && !stack.is(Items.POISONOUS_POTATO)
-            && !stack.is(Items.PUFFERFISH) && !stack.is(Items.CHORUS_FRUIT) && !stack.is(Items.SUSPICIOUS_STEW));
+        return !stack.has(DataComponents.FOOD) || !stack.has(DataComponents.CONSUMABLE)
+            || stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)
+            || stack.is(Items.ROTTEN_FLESH) || stack.is(Items.SPIDER_EYE) || stack.is(Items.POISONOUS_POTATO)
+            || stack.is(Items.PUFFERFISH) || stack.is(Items.CHORUS_FRUIT) || stack.is(Items.SUSPICIOUS_STEW)
+            || stack.is(Items.CHICKEN) ? 0 : stack.get(DataComponents.FOOD).nutrition();
     }
 
     // ---- getting ready to fight --------------------------------------------
@@ -188,6 +240,7 @@ public final class Kit {
     /** Puts on any armour better than what is worn. */
     public static void wearBest(AiPlayer bot) {
         Inventory inventory = bot.getInventory();
+        boolean nether = bot.level().dimension() == Level.NETHER;
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
             ItemStack stack = inventory.getItem(slot);
             Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
@@ -195,6 +248,15 @@ public final class Kit {
                 continue;
             }
             ItemStack worn = bot.getItemBySlot(equippable.slot());
+            // Piglins leave whoever wears gold alone, so one piece stays on in the Nether.
+            if (nether && worn.is(ItemTags.PIGLIN_SAFE_ARMOR)) {
+                continue;
+            }
+            if (nether && stack.is(ItemTags.PIGLIN_SAFE_ARMOR) && !PiglinAi.isWearingSafeArmor(bot)) {
+                inventory.setItem(slot, worn.copy());
+                bot.setItemSlot(equippable.slot(), stack);
+                continue;
+            }
             if (armour(stack, equippable.slot()) > armour(worn, equippable.slot())) {
                 inventory.setItem(slot, worn.copy());
                 bot.setItemSlot(equippable.slot(), stack);

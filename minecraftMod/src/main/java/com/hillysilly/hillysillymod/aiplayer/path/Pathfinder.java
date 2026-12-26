@@ -40,6 +40,13 @@ public final class Pathfinder {
     private static final double DIAGONAL = WALK * 1.4142;
     private static final double JUMP = 4.0;
     private static final double SWIM = 9.0;
+    /** How many times longer mining takes in water with nothing underfoot: five for each of the two. */
+    public static final double AFLOAT = 25.0;
+    private static final double UNDER_WATER = 5.0;
+    /** Moves in a row with its head under water: a few seconds of a fifteen second breath. */
+    private static final int DIVE = 10;
+    /** The same when it starts out down there, and has to get out somehow. */
+    private static final int DIVE_OUT = 80;
     /** Sneaking to the edge and placing. */
     private static final double BRIDGE = 16.0;
     private static final double PILLAR = 14.0;
@@ -63,6 +70,8 @@ public final class Pathfinder {
         @Nullable Node from;
         @Nullable Move move;
         int placed;
+        /** Moves since its head was last out of the water. */
+        int under;
         boolean done;
 
         Node(int x, int y, int z) {
@@ -92,6 +101,10 @@ public final class Pathfinder {
     private int looked;
     private @Nullable Path path;
     private boolean finished;
+    /** Whether the position being expanded is in water, and how much longer that makes mining. */
+    private boolean wet;
+    private double slower = 1.0;
+    private final int dive;
 
     public Pathfinder(Terrain terrain, BlockPos start, Goal goal, PathOptions options, int blocks) {
         this.terrain = terrain;
@@ -100,6 +113,7 @@ public final class Pathfinder {
         this.blocks = blocks;
         this.start = this.node(start.getX(), start.getY(), start.getZ());
         this.start.cost = 0.0;
+        this.dive = terrain.at(start.getX(), start.getY() + 1, start.getZ()).kind() == Kind.WATER ? DIVE_OUT : DIVE;
         this.best = this.start;
         this.open.add(new Open(this.start, this.start.toGo));
     }
@@ -172,13 +186,15 @@ public final class Pathfinder {
         Node to = this.node(x, y, z);
         double total = from.cost + cost;
         int placed = from.placed + (move == Move.BRIDGE || move == Move.PILLAR ? 1 : 0);
-        if (to.done || total >= to.cost || placed > this.blocks) {
+        int under = this.terrain.at(x, y + 1, z).kind() == Kind.WATER ? from.under + 1 : 0;
+        if (to.done || total >= to.cost || placed > this.blocks || under > this.dive) {
             return;
         }
         to.cost = total;
         to.from = from;
         to.move = move;
         to.placed = placed;
+        to.under = under;
         this.open.add(new Open(to, total + to.toGo));
     }
 
@@ -189,6 +205,8 @@ public final class Pathfinder {
         Cell here = this.terrain.at(x, y, z);
         Cell under = this.terrain.at(x, y - 1, z);
         boolean wet = here.kind() == Kind.WATER;
+        this.wet = wet;
+        this.slower = !wet ? 1.0 : under.floor() ? UNDER_WATER : AFLOAT;
         // Standing on something it put there itself counts: the world doesn't show it yet.
         boolean built = n.move == Move.BRIDGE || n.move == Move.PILLAR;
         boolean firm = !wet && here.kind() != Kind.LOW && (under.floor() || built);
@@ -236,6 +254,12 @@ public final class Pathfinder {
             if (this.terrain.at(x, y + 1, z).kind() == Kind.WATER) {
                 this.reach(n, x, y + 1, z, Move.SWIM, SWIM + this.clear(x, y + 2, z, false));
             }
+            if (this.terrain.at(x, y - 1, z).kind() == Kind.WATER) {
+                // Dear, because the way down is also the way to running out of breath.
+                this.reach(n, x, y - 1, z, Move.SWIM, 3.0 * SWIM);
+
+            }
+
             return;
         }
         if (this.options.mayPlace() && firm) {
@@ -288,10 +312,12 @@ public final class Pathfinder {
     }
 
     private double mine(int x, int y, int z, Cell cell) {
-        if (!this.options.mayBreak() || !(cell.breakCost() < NO) || this.terrain.holdsBackLiquid(x, y, z)) {
+        if (!this.options.mayBreak() || !(cell.breakCost() < NO)
+            || (this.wet ? this.terrain.holdsBackLava(x, y, z) : this.terrain.holdsBackLiquid(x, y, z))) {
             return NO;
         }
-        double cost = cell.breakCost() + BREAK;
+        double cost = cell.breakCost() * this.slower + BREAK;
+
         // Everything loose above comes down after it.
         for (int up = 1; up <= 8 && this.terrain.at(x, y + up, z).falls(); up++) {
             cost += this.terrain.at(x, y + up, z).breakCost() + BREAK;

@@ -13,6 +13,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,7 +37,8 @@ import java.util.Set;
 public final class Steps {
     /** Every order there is; each is also a tool of the same name. */
     public static final Set<String> ALL = Set.of("goto", "follow", "mine_pattern", "mine_blocks", "collect_items",
-        "attack", "retreat", "place_block", "equip", "eat", "wait", "say", "run_script");
+        "attack", "retreat", "place_block", "use_item", "craft", "smelt", "open_container", "enter_portal", "explore",
+        "drop_items", "equip", "eat", "wait", "say", "run_script");
 
     private Steps() {
     }
@@ -55,6 +59,15 @@ public final class Steps {
                 number(step, "radius", 32.0, 1.0, 96.0), whole(step, "count", 0, 0, 1000));
             case "retreat" -> new RetreatTask(bot, number(step, "distance", 24.0, 8.0, 64.0));
             case "place_block" -> new PlaceTask(bot, required(step, "block"), position(bot, step, "x", "y", "z"));
+            case "use_item" -> use(bot, step);
+            case "craft" -> new CraftTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 1, 1, 640));
+            case "smelt" -> new SmeltTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 0, 0, 640));
+            case "open_container" -> new ContainerTask(bot, position(bot, step, "x", "y", "z"), items(step, "take"),
+                items(step, "put"));
+            case "enter_portal" -> new PortalTask(bot);
+            case "explore" -> new ExploreTask(bot, strings(step, "find"), direction(bot, step),
+                whole(step, "distance", 256, 16, 4096));
+            case "drop_items" -> drop(bot, new ItemFilter(required(step, "item")), whole(step, "keep", 0, 0, 2304));
             case "equip" -> equip(bot, required(step, "item"));
             case "eat" -> new EatTask(bot);
             case "wait" -> pause(bot, whole(step, "seconds", 1, 0, 600));
@@ -114,6 +127,46 @@ public final class Steps {
             }
             default -> throw new BadStep("\"pattern\" is box, tunnel, stairs, strip or custom, not \"" + shape + "\"");
         };
+    }
+
+    private static Task use(AiPlayer bot, JsonObject step) {
+        String item = text(step, "item", "").strip();
+        String face = text(step, "face", "").strip().toLowerCase(Locale.ROOT);
+        String look = text(step, "look", "").strip().toLowerCase(Locale.ROOT);
+        Direction side = face.isEmpty() ? null : Direction.byName(face);
+        if (!face.isEmpty() && side == null) {
+            throw new BadStep("\"face\" is up, down, north, south, east or west");
+        }
+        Vec3 direction = null;
+        if (!look.isEmpty() && !look.equals("ahead")) {
+            Direction way = Direction.byName(look);
+            if (way == null) {
+                throw new BadStep("\"look\" is up, down, north, south, east, west or ahead");
+            }
+            // Level with the horizon would mostly hit the ground it stands on; a little up doesn't.
+            direction = Vec3.atLowerCornerOf(way.getUnitVec3i()).add(0.0, way.getAxis().isVertical() ? 0.0 : 0.2, 0.0);
+        }
+        return new UseItemTask(bot, item.isEmpty() ? null : new ItemFilter(item),
+            step.has("x") || step.has("y") || step.has("z") ? position(bot, step, "x", "y", "z") : null, side,
+            step.has("target") ? Targets.parse(required(step, "target")) : null, direction,
+            (int) (20.0 * number(step, "hold", 0.0, 0.0, 60.0)), whole(step, "times", 1, 1, 100));
+    }
+
+    private static Task drop(AiPlayer bot, ItemFilter what, int keep) {
+        return once(bot, "dropping " + what, () -> {
+            int over = Kit.count(bot, what) - keep;
+            while (over > 0) {
+                int slot = Kit.find(bot, what);
+                ItemStack dropped = bot.getInventory().removeItem(slot, over);
+                over -= dropped.getCount();
+                bot.drop(dropped, false, true);
+            }
+            return null;
+        });
+    }
+
+    private static List<ItemFilter> items(JsonObject step, String key) {
+        return step.has(key) ? strings(step, key).stream().map(ItemFilter::new).toList() : List.of();
     }
 
     private static Task equip(AiPlayer bot, String item) {

@@ -1,6 +1,8 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Kit;
+
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
@@ -74,6 +76,9 @@ public final class CollectTask extends Task {
     }
 
     private boolean fits(ItemEntity item) {
+        if (Kit.isSurplus(this.bot, item.getItem())) {
+            return false;
+        }
         return this.bot.getInventory().getFreeSlot() >= 0
             || this.bot.getInventory().getSlotWithRemainingSpace(item.getItem()) >= 0;
     }

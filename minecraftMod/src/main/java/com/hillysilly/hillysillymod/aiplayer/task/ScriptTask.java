@@ -5,6 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
+import net.minecraft.core.BlockPos;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -40,6 +43,8 @@ public final class ScriptTask extends Task {
 
     private final String name;
     private final Map<String, JsonElement> arguments;
+    /** Where it stood when the script began, which {@code "^3"} counts from. */
+    private final BlockPos origin;
     private final Deque<Frame> frames = new ArrayDeque<>();
     private @Nullable Task current;
     private boolean mayFail;
@@ -49,6 +54,7 @@ public final class ScriptTask extends Task {
         super(bot);
         this.name = name;
         this.arguments = arguments;
+        this.origin = PathFollower.feet(bot);
         this.frames.push(new Frame(steps, 1));
     }
 
@@ -115,7 +121,8 @@ public final class ScriptTask extends Task {
         if (json.isJsonObject()) {
             JsonObject filled = new JsonObject();
             json.getAsJsonObject().entrySet().forEach(entry -> filled.add(entry.getKey(),
-                entry.getKey().equals("steps") ? entry.getValue() : this.fill(entry.getValue())));
+                entry.getKey().equals("steps") ? entry.getValue()
+                    : this.anchor(entry.getKey(), this.fill(entry.getValue()))));
             return filled;
         }
         if (json.isJsonArray()) {
@@ -133,6 +140,18 @@ public final class ScriptTask extends Task {
             return value;
         }
         return json;
+    }
+
+    /** {@code "^3"} for x, y or z: three from where the script began, however far it has walked since. */
+    private JsonElement anchor(String key, JsonElement value) {
+        if (!(value instanceof JsonPrimitive primitive) || !primitive.isString()
+            || !primitive.getAsString().startsWith("^")) {
+            return value;
+        }
+        String offset = primitive.getAsString().substring(1);
+        int from = key.startsWith("x") ? this.origin.getX() : key.startsWith("z") ? this.origin.getZ()
+            : this.origin.getY();
+        return new JsonPrimitive(from + (offset.isBlank() ? 0.0 : Double.parseDouble(offset)));
     }
 
     @Override

@@ -15,6 +15,8 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.MinecraftServer;
@@ -69,6 +71,7 @@ public class FakePlayer extends ServerPlayer {
     private @Nullable FightBrain brain;
     private @Nullable Vec3 pendingMotion;
     private boolean leaving;
+    private String notice = "";
 
     /** A hidden fake player's advancements: it earns none, so none are announced. */
     private @Nullable PlayerAdvancements silentAdvancements;
@@ -129,6 +132,7 @@ public class FakePlayer extends ServerPlayer {
         player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         if (player.getHealth() <= 0.0F) {
             player.setHealth(player.getMaxHealth());
+            player.setAirSupply(player.getMaxAirSupply());
         }
         if (mode != null) {
             player.setGameMode(mode);
@@ -220,7 +224,16 @@ public class FakePlayer extends ServerPlayer {
             // Applied at the start of the next tick, like a client would:
             // Player.attack resets the server's motion right after sending it.
             this.pendingMotion = motion.movement();
+        } else if (packet instanceof ClientboundSystemChatPacket message && message.overlay()) {
+            this.notice = message.content().getString();
         }
+    }
+
+    /** What the game last wrote above its hotbar ("You can only sleep at night"), once; empty if nothing. */
+    public String takeNotice() {
+        String notice = this.notice;
+        this.notice = "";
+        return notice;
     }
 
     @Override
@@ -298,6 +311,8 @@ public class FakePlayer extends ServerPlayer {
             }
             if (died) {
                 this.setHealth(this.getMaxHealth());
+                this.setAirSupply(this.getMaxAirSupply());
+
                 this.getFoodData().setFoodLevel(20);
                 this.getFoodData().setSaturation(5.0F);
                 this.removeAllEffects();

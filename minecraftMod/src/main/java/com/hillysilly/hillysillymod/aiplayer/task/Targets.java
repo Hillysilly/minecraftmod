@@ -1,7 +1,9 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
@@ -42,6 +44,19 @@ public record Targets(String name, BiPredicate<AiPlayer, LivingEntity> test) {
         return new Targets(wanted, (bot, entity) -> entity instanceof Player player
             ? player.getGameProfile().name().equalsIgnoreCase(wanted)
             : BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString().equals(id));
+    }
+
+    /** The same for anything at all: an end crystal, a boat, a minecart. */
+    boolean matchesAny(AiPlayer bot, Entity entity) {
+        if (entity instanceof LivingEntity living) {
+            return this.matches(bot, living);
+        }
+        if (this.name.startsWith("#")) {
+            return entity.isAlive() && this.name.equals("#" + entity.getId());
+        }
+        String kind = this.name.toLowerCase(Locale.ROOT).replace(' ', '_');
+        return entity.isAlive() && BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString()
+            .equals(kind.contains(":") ? kind : "minecraft:" + kind);
     }
 
     boolean matches(AiPlayer bot, LivingEntity entity) {

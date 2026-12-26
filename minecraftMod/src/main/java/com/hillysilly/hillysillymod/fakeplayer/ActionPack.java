@@ -164,8 +164,67 @@ public class ActionPack {
         return false;
     }
 
+    /**
+     * One right click on a block, at this point of this face, with whatever
+     * is in hand, nothing included: opens, presses or lights it, and
+     * otherwise uses the item, the way a client's click does. True if
+     * anything came of it.
+     */
+    public boolean click(BlockPos pos, Direction face, Vec3 at) {
+        this.lookAt(at);
+        ServerLevel level = this.player.level();
+        ItemStack held = this.player.getMainHandItem();
+        if (!held.isItemEnabled(level.enabledFeatures()) || !this.player.isWithinBlockInteractionRange(pos, 1.0)
+            || pos.getY() > level.getMaxY() || pos.getY() < level.getMinY() || !level.mayInteract(this.player, pos)
+            || level.getServer().isUnderSpawnProtection(level, pos, this.player)) {
+            return false;
+        }
+        InteractionResult result = this.player.gameMode.useItemOn(this.player, level, held, InteractionHand.MAIN_HAND,
+            new BlockHitResult(at, face, pos, false));
+        if (result instanceof InteractionResult.Success success) {
+            this.swing(InteractionHand.MAIN_HAND, success);
+            return true;
+        }
+        return !(result instanceof InteractionResult.Fail) && this.useHeld();
+    }
+
+    /** One right click at nothing: throws, fills, empties or starts drawing whatever is in hand. */
+    public boolean useHeld() {
+        ItemStack held = this.player.getMainHandItem();
+        if (held.isEmpty() || !held.isItemEnabled(this.player.level().enabledFeatures())) {
+            return false;
+        }
+        if (this.player.gameMode.useItem(this.player, this.player.level(), held, InteractionHand.MAIN_HAND)
+                instanceof InteractionResult.Success success) {
+            this.swing(InteractionHand.MAIN_HAND, success);
+            return true;
+        }
+        return false;
+    }
+
+    /** One right click on a creature within reach, with whatever is in hand. */
+    public boolean clickEntity(Entity entity) {
+        this.lookAt(entity.getBoundingBox().getCenter());
+        if (!this.player.isWithinEntityInteractionRange(entity, 0.0)) {
+            return false;
+        }
+        if (this.player.interactOn(entity, InteractionHand.MAIN_HAND, entity.getBoundingBox().getCenter()
+                .subtract(entity.position())) instanceof InteractionResult.Success success) {
+            this.swing(InteractionHand.MAIN_HAND, success);
+            return true;
+        }
+        return false;
+    }
+
+    /** One hit on this, if it is within reach. The server decides whether it lands. */
+    public void hit(Entity entity) {
+        this.player.connection.handleAttack(new ServerboundAttackPacket(entity.getId()));
+        this.swing(InteractionHand.MAIN_HAND);
+    }
+
     public void stopAll() {
-        for (Type type : List.copyOf(this.actions.keySet())) {
+        for (Type type
+ : List.copyOf(this.actions.keySet())) {
             this.inactive(type);
         }
         this.actions.clear();

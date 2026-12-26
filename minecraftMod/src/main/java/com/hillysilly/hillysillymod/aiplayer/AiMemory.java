@@ -47,7 +47,22 @@ public final class AiMemory {
         String plan = "";
         Map<String, String> notes = new TreeMap<>();
         Map<String, Script> scripts = new TreeMap<>();
+        @Nullable Home home;
     }
+
+    /** Where it comes back to life. */
+    record Home(String dimension, double x, double y, double z) {
+    }
+
+    @Nullable Home home() {
+        return this.saved.home;
+    }
+
+    void setHome(Home home) {
+        this.saved.home = home;
+        this.changed();
+    }
+
 
     private final Path file;
     private Saved saved = new Saved();

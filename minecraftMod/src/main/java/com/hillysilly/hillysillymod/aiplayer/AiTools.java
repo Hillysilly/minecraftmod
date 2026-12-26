@@ -19,7 +19,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+
 
 import java.util.ArrayList;
 import java.util.List;
@@ -78,6 +80,23 @@ final class AiTools implements McpServer.ToolBox {
         return tools;
     }
 
+    /** Notes and scripts, which both write: the operator for what it is doing, the strategist for what will come up. */
+    private static void scripting(JsonArray tools) {
+        tools.add(tool("save_note", "Remember a fact worth keeping: where home, a mine, a portal or a village is, which "
+            + "way an eye flew. Empty text forgets it.", text("key!", "a short name"), text("text!", "the fact")));
+        JsonObject steps = property("array", "steps!",
+            "Each step is an order as an object: {\"do\": \"mine_pattern\", \"pattern\": \"tunnel\", \"length\": 8}. "
+                + "Also {\"do\": \"repeat\", \"times\": 5, \"steps\": [...]}. Coordinates: \"^3\" is 3 from where the "
+                + "script began, which is what building something needs; \"~3\" is 3 from where you stand when that "
+                + "step starts. \"$name\" is an argument given to run_script. \"or_continue\": true lets a step fail "
+                + "without ending the script. An empty list deletes the script.");
+        steps.add("items", type("object"));
+        tools.add(tool("save_script", "Save a script, to run by name with run_script. For anything done more than "
+            + "once: a mining pattern, a portal frame, a bucket trick, a farm round.", text("name!", "short_name"),
+            text("description!", "what it does and which arguments it takes"), steps));
+        tools.add(tool("script_help", "Every step a script can use, with its arguments."));
+    }
+
     private void planning(JsonArray tools) {
         tools.add(tool("set_goals", "Replace the list of goals, in order of importance.",
             strings("goals!", "each one checkable: \"have 3 iron ingots\", not \"get stronger\"")));
@@ -85,22 +104,12 @@ final class AiTools implements McpServer.ToolBox {
             text("status!", "open, active, done, or blocked: why")));
         tools.add(tool("set_plan", "Replace the plan the operator works from. It sees this, the goals, the notes and "
             + "the script names, and nothing else you write.", text("plan!", "short, concrete next steps")));
-        tools.add(tool("save_note", "Remember a fact worth keeping: where home, a mine or a village is. Empty text "
-            + "forgets it.", text("key!", "a short name"), text("text!", "the fact")));
-        JsonObject steps = property("array", "steps!",
-            "Each step is an operator tool call as an object: {\"do\": \"mine_pattern\", \"pattern\": \"tunnel\", "
-                + "\"length\": 8}. Also {\"do\": \"repeat\", \"times\": 5, \"steps\": [...]}. \"~3\" is 3 from where "
-                + "it stands when that step starts. \"$name\" is an argument given to run_script. "
-                + "\"or_continue\": true lets a step fail without ending the script. An empty list deletes it.");
-        steps.add("items", type("object"));
-        tools.add(tool("save_script", "Save a script the operator can run by name. For anything done over and over: "
-            + "a mining pattern, a farm round, a patrol.", text("name!", "short_name"),
-            text("description!", "what it does and which arguments it takes"), steps));
-        tools.add(tool("script_help", "Every step a script can use, with its arguments."));
+        scripting(tools);
     }
 
     private void acting(JsonArray tools) {
         orders().forEach(tools::add);
+        scripting(tools);
         tools.add(tool("stop", "Drop the current task and everything queued."));
         tools.add(tool("set_tactics", "How you fight, from now on and in the fight you are in. Only give what "
                 + "should change.",
@@ -155,6 +164,40 @@ final class AiTools implements McpServer.ToolBox {
         orders.add(order("retreat", "Run from everything that is after you.", number("distance", "default 24")));
         orders.add(order("place_block", "Put one block down, against something already there.",
             text("block!", "an item you carry, like torch"), place("x!"), place("y!"), place("z!")));
+        orders.add(order("use_item", "Right-click with any item, the way a player would: how everything without a "
+                + "tool of its own gets done. Buckets on water or lava, flint and steel, seeds, beds, doors, levers, "
+                + "ender eyes, gold ingots on a piglin, a bow at a target. Walks to where it can click by itself. "
+                + "You hear exactly what changed afterwards, such as the block, what you hold now, and which way "
+                + "something thrown flew.",
+            text("item", "an item you carry; leave out to click with whatever you hold"),
+            place("the block to click, or the empty space to use it into (pour, light, place)", "x"),
+            place("y"), place("z"),
+            text("face", "which side of the block: up, down, north, south, east, west; default any"),
+            text("target", "instead of x y z: a creature or thing, as in attack, or end_crystal. Bows, tridents, "
+                + "snowballs and pearls are aimed at it from a distance"),
+            text("look", "instead of either: up, down, north, south, east, west or ahead"),
+            number("hold", "seconds to hold the button; by default as long as the item needs"),
+            number("times", "default 1; with a bow it stops when the target is dead")));
+        orders.add(order("craft", "Craft something, with everything in between (planks, sticks) and a crafting table "
+                + "if it takes one. If something is missing it says what.",
+            text("item!", "an item id, or a kind like planks"), number("count", "how many more to make; default 1")));
+        orders.add(order("smelt", "Smelt or cook in a furnace: one nearby, your own, or a new one from 8 cobblestone. "
+                + "Finds fuel in your inventory (coal, charcoal, planks, logs). Takes 10 seconds an item, and waits.",
+            text("item!", "what goes in or what should come out: raw_iron or iron_ingot"),
+            number("count", "default all you have")));
+        orders.add(order("open_container", "Open a chest, barrel or anything else that holds things, and move items.",
+            place("x!"), place("y!"), place("z!"),
+            strings("take", "item ids to take; if you give neither take nor put, everything"),
+            strings("put", "item ids to leave in it")));
+        orders.add(order("enter_portal", "Go through the nearest lit portal, Nether or End, within 48 blocks."));
+        orders.add(order("explore", "Walk one way until you see something you are looking for. Much better than goto "
+                + "for finding things.",
+            strings("find!", "blocks (coal_ore, #logs, lava), creatures (cow, enderman), structures (village, "
+                + "fortress, stronghold) or biomes (plains); any one of them ends it"),
+            text("direction", "north, south, east or west; default the way you face"),
+            number("distance", "blocks to go before giving up; default 256")));
+        orders.add(order("drop_items", "Throw items away to make room.", text("item!", "an item id"),
+            number("keep", "how many to keep; default 0")));
         orders.add(order("equip", "Hold an item, or put on your best armour.",
             text("item!", "an item id, or \"armor\"")));
         orders.add(order("eat", "Eat until full. You also do this by reflex when hungry and safe."));
@@ -192,6 +235,9 @@ final class AiTools implements McpServer.ToolBox {
         LOGGER.info("{} ({}): {} {}", this.agent.name(), this.role.name().toLowerCase(Locale.ROOT), tool, arguments);
         try {
             Result looked = this.look(bot, tool, arguments);
+            if (looked == null) {
+                looked = this.script(tool, arguments);
+            }
             if (looked != null) {
                 return looked;
             }
@@ -227,7 +273,15 @@ final class AiTools implements McpServer.ToolBox {
                 memory.setPlan(string(arguments, "plan"));
                 yield Result.ok("The operator will see it with its next update.");
             }
-            case "save_note" -> orProblem(memory.note(string(arguments, "key"),
+            default -> Result.problem("There is no tool called " + tool + ".");
+        };
+    }
+
+    /** Notes and scripts, which both may write; null if it isn't that. */
+
+    private @Nullable Result script(String tool, JsonObject arguments) {
+        return switch (tool) {
+            case "save_note" -> orProblem(this.agent.memory().note(string(arguments, "key"),
                 arguments.has("text") ? arguments.get("text").getAsString() : ""), "Noted.");
             case "save_script" -> this.saveScript(arguments);
             case "script_help" -> {
@@ -237,7 +291,7 @@ final class AiTools implements McpServer.ToolBox {
                 orders.add(tool("wait", "Do nothing for a while.", number("seconds!", "at most 600")));
                 yield Result.ok(orders.toString());
             }
-            default -> Result.problem("There is no tool called " + tool + ".");
+            default -> null;
         };
     }
 
@@ -278,24 +332,36 @@ final class AiTools implements McpServer.ToolBox {
         return null;
     }
 
-    private Result act(AiPlayer bot, String tool, JsonObject arguments) {
+    /** The last order given, so that giving it again doesn't start it over. */
+    private @Nullable JsonObject lastOrder;
+    private @Nullable Task lastTask;
+
+    private Result act(AiPlayer bot,
+ String tool, JsonObject arguments) {
         if (Steps.ALL.contains(tool)) {
             JsonObject step = arguments.deepCopy();
             step.addProperty("do", tool);
-            Task task = Steps.parse(bot, step);
             boolean queue = arguments.has("queue") && arguments.get("queue").getAsBoolean();
+            step.remove("queue");
+            if (step.equals(this.lastOrder) && bot.isDoing(this.lastTask)) {
+                return Result.ok("That is what you are doing already, so it was left to carry on: " + bot.doing());
+            }
+            Task task = Steps.parse(bot, step);
             if (queue) {
                 bot.enqueue(task);
             } else {
                 bot.perform(task);
             }
+            this.lastOrder = step;
+            this.lastTask = task;
             return Result.ok((queue ? "Queued: " : "Started: ") + task.describe()
                 + ". You will hear when it is over.");
         }
         return switch (tool) {
             case "stop" -> {
-                bot.stopTasks();
+                bot.dropOrders();
                 yield Result.ok("Stopped.");
+
             }
             case "set_tactics" -> tactics(bot, arguments);
             case "set_goal_status" -> this.goalStatus(arguments);
