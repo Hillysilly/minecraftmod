@@ -5,6 +5,9 @@ import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.levelgen.Heightmap;
+
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
@@ -75,7 +78,7 @@ public final class ExploreTask extends Task {
             this.leg++;
             BlockPos to = this.start.relative(this.direction, Math.min(this.distance, this.walked() + LEG))
                 .relative(this.direction.getClockWise(), this.aside);
-            this.path = new PathFollower(this.bot, Goal.column(to.getX(), to.getZ(), 4.0), PathOptions.ANYTHING);
+            this.path = new PathFollower(this.bot, this.leg(to), PathOptions.ANYTHING);
         }
         switch (this.path.tick()) {
             case MOVING -> {
@@ -150,6 +153,22 @@ public final class ExploreTask extends Task {
     @Override
     public void resume() {
         this.path = null;
+    }
+
+    /** Trees, animals and villages are up in the open, however deep down it starts out; ore and lava are not. */
+    private Goal leg(BlockPos to) {
+        ServerLevel level = this.bot.level();
+        boolean above = level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling()
+            && this.names.stream().noneMatch(name -> name.contains("ore") || name.contains("lava")
+                || name.contains("debris") || name.contains("mineshaft") || name.contains("stronghold")
+                || name.contains("spawner") || name.contains("end_portal") || name.contains("diamond"));
+        if (above && level.isLoaded(to)) {
+            BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to);
+            if (top.getY() > this.bot.getY() + 6.0) {
+                return Goal.near(top, 5.0);
+            }
+        }
+        return Goal.column(to.getX(), to.getZ(), 4.0);
     }
 
     @Override

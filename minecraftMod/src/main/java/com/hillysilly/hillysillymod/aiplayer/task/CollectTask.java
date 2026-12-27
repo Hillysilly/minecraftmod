@@ -76,7 +76,8 @@ public final class CollectTask extends Task {
     }
 
     private boolean fits(ItemEntity item) {
-        if (Kit.isSurplus(this.bot, item.getItem())) {
+        if (Kit.isSurplus(this.bot, item.getItem()) || this.bot.threwOut(item)) {
+
             return false;
         }
         return this.bot.getInventory().getFreeSlot() >= 0

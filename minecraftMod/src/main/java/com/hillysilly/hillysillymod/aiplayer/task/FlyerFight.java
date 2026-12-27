@@ -112,7 +112,7 @@ final class FlyerFight {
             }
             this.lower();
             this.path = null;
-            this.shot = new UseItemTask(this.bot, new ItemFilter("bow"), null, null, Targets.only(this.target), null,
+            this.shot = new UseItemTask(this.bot, new ItemFilter("bow"), null, null, null, Targets.only(this.target), null,
                 0, 1);
         }
         if (this.shot.tick() != Task.Status.RUNNING) {

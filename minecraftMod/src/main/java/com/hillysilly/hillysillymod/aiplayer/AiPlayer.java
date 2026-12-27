@@ -32,8 +32,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,6 +45,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
+
 import java.util.UUID;
 
 /**
@@ -61,6 +66,8 @@ import java.util.UUID;
 public final class AiPlayer extends FakePlayer {
     /** How close a monster that is after it gets before it turns to fight. */
     private static final double DEFEND_RANGE = 6.0;
+    /** Ticks it leaves alone what it threw out. */
+    private static final int LEFT_ALONE = 1200;
     /** Eats at this much food or less when nothing is after it. */
     private static final int HUNGRY = 14;
     /** Below this health it eats all it can: only a full stomach heals. */
@@ -84,6 +91,8 @@ public final class AiPlayer extends FakePlayer {
 
     private @Nullable BlockPos digging;
     private int digTicks;
+    /** What it threw out, and when it may pick that up again. */
+    private final Map<UUID, Integer> thrownOut = new HashMap<>();
     private int dugAt = -1000;
     /** Where and when it last got anywhere. */
     private @Nullable Vec3 busyPos;
@@ -416,6 +425,19 @@ public final class AiPlayer extends FakePlayer {
             this.actions.start(ActionPack.Type.ATTACK, ActionPack.Action.continuous());
         }
         return true;
+    }
+
+    /** Throws this on the ground in front, and doesn't walk off with it again for a while. */
+    public void throwOut(ItemStack stack) {
+        ItemEntity thrown = this.drop(stack, false, true);
+        this.thrownOut.values().removeIf(until -> until < this.tickCount);
+        if (thrown != null) {
+            this.thrownOut.put(thrown.getUUID(), this.tickCount + LEFT_ALONE);
+        }
+    }
+
+    public boolean threwOut(ItemEntity item) {
+        return this.thrownOut.getOrDefault(item.getUUID(), 0) > this.tickCount;
     }
 
     /** A point on this block it can see, or the middle of it if there is none. */

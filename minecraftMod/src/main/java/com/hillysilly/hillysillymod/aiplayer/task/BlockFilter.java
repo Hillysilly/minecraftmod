@@ -8,7 +8,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -61,12 +63,24 @@ public final class BlockFilter {
             key -> this.blocks.contains(key.getBlock()) || this.tags.stream().anyMatch(key::is));
     }
 
-    /** Every one of these within reach of a look around, nearest first. */
+    /** What to call a block to Claude: its id, with what only runs from a source called flowing. */
+    public static String name(BlockState state) {
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return flowing(state) ? "flowing_" + id : id;
+    }
+
+    /** Water or lava that a bucket can't be filled with. */
+    public static boolean flowing(BlockState state) {
+        return state.getBlock() instanceof LiquidBlock && !state.getFluidState().isSource();
+    }
+
+    /** Every one of these within reach of a look around, nearest first. Of water and lava, only sources. */
     public List<BlockPos> find(ServerLevel level, BlockPos from, int radius, int height) {
         List<BlockPos> found = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(from.offset(-radius, -height, -radius),
                 from.offset(radius, height, radius))) {
-            if (level.isLoaded(pos) && this.matches(level.getBlockState(pos)) && exposed(level, pos)) {
+            if (level.isLoaded(pos) && this.matches(level.getBlockState(pos)) && !flowing(level.getBlockState(pos))
+                    && exposed(level, pos)) {
                 found.add(pos.immutable());
             }
         }

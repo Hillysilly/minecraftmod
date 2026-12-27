@@ -199,7 +199,8 @@ final class WorldUpdate {
             || state.is(Blocks.OBSIDIAN) || state.is(Blocks.ANCIENT_DEBRIS) || state.is(Blocks.NETHER_PORTAL)
             || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_PORTAL_FRAME) || state.is(Blocks.GILDED_BLACKSTONE)
             || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON) || state.is(Blocks.HAY_BLOCK);
-        return notable ? id : "";
+        return !notable ? "" : BlockFilter.flowing(state) ? "flowing_" + id : id;
+
     }
 
     private static String structures(AiPlayer bot) {

@@ -25,7 +25,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SnowballItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import net.minecraft.world.phys.BlockHitResult;
@@ -34,7 +36,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +68,9 @@ public final class UseItemTask extends Task {
     /** Ticks it follows something thrown for. */
     private static final int FOLLOW = 100;
     private static final int TRIES = 10;
+    private static final int SEARCH = 32;
+    /** How many blocks of a kind it tries to get to. */
+    private static final int CANDIDATES = 12;
     private static final int LONGEST = 1200;
     /** Shots at one target without effect before it tries another. */
     private static final int MOST_WASTED = 6;
@@ -81,7 +88,10 @@ public final class UseItemTask extends Task {
     }
 
     private final @Nullable ItemFilter item;
-    private final @Nullable BlockPos pos;
+    /** Given, or the one of {@link #kind} it has settled on. */
+    private @Nullable BlockPos pos;
+    private final @Nullable BlockFilter kind;
+    private @Nullable Deque<BlockPos> others;
     private final @Nullable Direction face;
     private final @Nullable Targets wanted;
     private final @Nullable Vec3 direction;
@@ -118,14 +128,17 @@ public final class UseItemTask extends Task {
     /**
      * @param item      what to use; null for whatever is in hand
      * @param pos       the block to use it on, or the empty space to use it into
+     * @param kind      instead of that: the nearest block of a kind
      * @param face      which side of that block; null for any
      * @param wanted    a creature (or any other entity) to use it on, or shoot at
      * @param direction where to look, if there is nothing to use it on
      * @param hold      ticks to hold the button; 0 lets the item decide
      */
-    public UseItemTask(AiPlayer bot, @Nullable ItemFilter item, @Nullable BlockPos pos, @Nullable Direction face,
-                       @Nullable Targets wanted, @Nullable Vec3 direction, int hold, int times) {
+    public UseItemTask(AiPlayer bot, @Nullable ItemFilter item, @Nullable BlockPos pos, @Nullable BlockFilter kind,
+                       @Nullable Direction face, @Nullable Targets wanted, @Nullable Vec3 direction, int hold,
+                       int times) {
         super(bot);
+        this.kind = kind;
         this.item = item;
         this.pos = pos;
         this.face = face;
@@ -165,6 +178,12 @@ public final class UseItemTask extends Task {
                 : this.failed(this.problem.isEmpty() ? "there is no " + this.wanted.name() + " within 64 blocks"
                     : this.problem);
         }
+        if (this.kind != null && !this.settle()) {
+            return this.used > 0 ? this.finish("no more " + this.kind + " it can get to")
+                : this.failed("there is no " + this.kind + " it can get to within " + SEARCH
+                    + " blocks (of water and lava, only source blocks will do, not flowing)");
+
+        }
         if (this.pos == null && this.target == null) {
             this.go(Stage.USE);
             return Status.RUNNING;
@@ -185,6 +204,16 @@ public final class UseItemTask extends Task {
                     this.path = null;
                     yield Status.RUNNING;
                 }
+                if (this.kind != null) {
+                    this.pos = null;
+                    yield Status.RUNNING;
+                }
+                if (this.pos != null && !this.perched) {
+                    this.perched = true;
+                    this.path = new PathFollower(this.bot, this.clickable(), PathOptions.CLIMB);
+                    yield Status.RUNNING;
+                }
+
                 if (this.target != null && this.flight() != null && !this.perched) {
                     // Nowhere to stand with a view of it, so make somewhere.
                     this.perched = true;
@@ -211,6 +240,24 @@ public final class UseItemTask extends Task {
                 yield Status.RUNNING;
             }
         };
+    }
+
+    /** Makes sure there is a block of the kind to go for: the nearest, then the next one if that can't be got to. */
+    private boolean settle() {
+        ServerLevel level = this.bot.level();
+        if (this.pos != null && this.kind.matches(level.getBlockState(this.pos))) {
+            return true;
+        }
+        if (this.others == null || this.pos != null) {
+            this.others = new ArrayDeque<>(this.kind.find(level, this.bot.blockPosition(), SEARCH, SEARCH / 2).stream()
+                .filter(at -> !(level.getBlockState(at).getBlock() instanceof LiquidBlock)
+                    || level.getBlockState(at.above()).isAir())
+                .limit(CANDIDATES).toList());
+        }
+        this.pos = this.others.poll();
+        this.reach = CLOSE;
+        this.path = null;
+        return this.pos != null;
     }
 
     private boolean findTarget() {
@@ -506,6 +553,9 @@ public final class UseItemTask extends Task {
             return Status.RUNNING;
         }
         if (!did) {
+            if (this.pos != null && BlockFilter.flowing(this.bot.level().getBlockState(this.pos))) {
+                this.seen.add("that is only flowing: a bucket fills at a source block");
+            }
             this.seen.add("nothing came of the click");
         }
         this.go(Stage.WATCH);

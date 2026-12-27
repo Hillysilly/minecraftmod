@@ -18,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -173,6 +174,7 @@ final class AiTools implements McpServer.ToolBox {
             place("the block to click, or the empty space to use it into (pour, light, place)", "x"),
             place("y"), place("z"),
             text("face", "which side of the block: up, down, north, south, east, west; default any"),
+            text("block", "instead of x y z: the nearest block of this kind, such as lava or water to fill a bucket at"),
             text("target", "instead of x y z: a creature or thing, as in attack, or end_crystal. Bows, tridents, "
                 + "snowballs and pearls are aimed at it from a distance"),
             text("look", "instead of either: up, down, north, south, east, west or ahead"),
@@ -426,7 +428,8 @@ final class AiTools implements McpServer.ToolBox {
         }
         List<String> lines = new ArrayList<>();
         for (BlockPos pos : found.subList(0, Math.min(12, found.size()))) {
-            lines.add(BuiltInRegistries.BLOCK.getKey(bot.level().getBlockState(pos).getBlock()).getPath() + " at "
+            lines.add(BlockFilter.name(bot.level().getBlockState(pos)) + " at "
+
                 + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " ("
                 + WorldUpdate.where(bot, Vec3.atBottomCenterOf(pos)) + ")");
         }
@@ -448,8 +451,11 @@ final class AiTools implements McpServer.ToolBox {
         }
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         String map = BlockGrid.format(low.getX(), low.getY(), low.getZ(), high.getX(), high.getY(), high.getZ(),
-            (x, y, z) -> BuiltInRegistries.BLOCK.getKey(level.getBlockState(cursor.set(x, y, z)).getBlock())
-                .toString());
+            (x, y, z) -> {
+                BlockState state = level.getBlockState(cursor.set(x, y, z));
+                return BlockFilter.flowing(state) ? BlockFilter.name(state)
+                    : BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+            });
         return map == null ? Result.problem("Too many kinds of block; ask for a smaller box.") : Result.ok(map);
     }
 

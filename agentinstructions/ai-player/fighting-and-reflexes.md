@@ -10,6 +10,15 @@ Attack lists, the tactics Claude can change in a fight, and what the body does w
 [PvP brain](../fake-players/pvp-brain.md) takes over. Claude does not aim or time anything. It chooses
 **whom** to fight and **how**.
 
+**Two fights the brain can't do** have their own code, picked by target:
+
+| Class | Against | How |
+| --- | --- | --- |
+| `DragonFight` | the Ender Dragon | arrows while it flies, sword to the head while it perches, out of its breath, and down from any pillar first |
+| `FlyerFight` | blazes, ghasts | shield up while a blaze burns or a shot is coming, arrows in between, sword up close |
+
+After an ordered fight it picks up what was dropped.
+
 ## Tactics
 
 `set_tactics` changes `FightTactics`, also in the middle of a fight. They survive a death.
@@ -35,7 +44,14 @@ These interrupt a task and give it back afterwards:
 
 - **Hits back** at what attacks it (`defend`).
 - **Retreats** when health falls to `retreat_below`.
-- **Eats** when food is at 14 or less and it has something to eat.
+- **Eats** when food is at 14 or less, or sooner when hurt, since only a full stomach heals. Raw meat
+  is kept for cooking unless it is starving.
+- **Comes up for air**, digging if there is a ceiling (`BreatheTask`).
+- **Gets out of lava**, and puts itself out with a water bucket (`EscapeTask`).
+- **Leaves harmful clouds**, such as dragon's breath (`LeaveCloudTask`).
+
+The breathing and fire reflexes can't be cancelled by a new order. Haiku gives one every few seconds, and
+digging out from under a ceiling takes longer than that.
 
 ## Real players
 
@@ -45,4 +61,5 @@ player attacked first.
 ## Death
 
 It drops its things like anyone, respawns by itself, keeps its memory and tactics, and the
-strategist is told what killed it and where.
+strategist is told what killed it and where. It comes back where it last slept, or else where it first
+appeared. If that place is under water or inside rock, it comes back at the world's spawn.

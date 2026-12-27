@@ -4,17 +4,25 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParseException;
+import com.google.gson.reflect.TypeToken;
 import com.mojang.logging.LogUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+
 
 /**
  * What an AI player keeps in mind: what it was asked for, its goals, its plan,
@@ -63,6 +71,18 @@ public final class AiMemory {
         this.changed();
     }
 
+
+    /** Scripts every AI player knows from the start. Data like any other: see scripts.json. */
+    private static final Map<String, Script> READY_MADE = readyMade();
+
+    private static Map<String, Script> readyMade() {
+        try (InputStream in = AiMemory.class.getResourceAsStream("/hillysilly_aiplayer/scripts.json")) {
+            return GSON.fromJson(new InputStreamReader(in, StandardCharsets.UTF_8),
+                new TypeToken<TreeMap<String, Script>>() { }.getType());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     private final Path file;
     private Saved saved = new Saved();
@@ -163,12 +183,14 @@ public final class AiMemory {
     }
 
     public @Nullable JsonArray script(String name) {
-        Script script = this.saved.scripts.get(name);
+        Script script = this.saved.scripts.getOrDefault(name, READY_MADE.get(name));
         return script == null ? null : script.steps;
     }
 
     public List<String> scriptNames() {
-        return List.copyOf(this.saved.scripts.keySet());
+        Set<String> names = new TreeSet<>(READY_MADE.keySet());
+        names.addAll(this.saved.scripts.keySet());
+        return List.copyOf(names);
     }
 
     /** No steps deletes it. Null, or what is wrong. */
@@ -205,11 +227,12 @@ public final class AiMemory {
             out.append("\nNotes:");
             this.saved.notes.forEach((key, text) -> out.append("\n  ").append(key).append(": ").append(text));
         }
-        if (!this.saved.scripts.isEmpty()) {
-            out.append("\nScripts:");
-            this.saved.scripts.forEach((name, script) ->
-                out.append("\n  ").append(name).append(": ").append(script.description));
-        }
+        // Its own come first in every sense: one saved under the name of a ready-made one replaces it.
+        Map<String, Script> scripts = new TreeMap<>(READY_MADE);
+        scripts.putAll(this.saved.scripts);
+        out.append("\nScripts:");
+        scripts.forEach((name, script) ->
+            out.append("\n  ").append(name).append(": ").append(script.description));
         return out.toString();
     }
 }

@@ -12,7 +12,9 @@ import net.minecraft.tags.FluidTags;
 
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -47,6 +49,7 @@ public final class MineTask extends Task {
     }
 
     private final Source source;
+    private final boolean hadPickaxe;
     /** How many to mine; 0 is all there are. */
     private final int count;
     private final Set<BlockPos> skipped = new HashSet<>();
@@ -65,12 +68,14 @@ public final class MineTask extends Task {
 
     private MineTask(AiPlayer bot, Pattern pattern) {
         super(bot);
+        this.hadPickaxe = goodPickaxe(bot);
         this.count = 0;
         this.source = new InPattern(pattern);
     }
 
     private MineTask(AiPlayer bot, BlockFilter kind, int count, int radius) {
         super(bot);
+        this.hadPickaxe = goodPickaxe(bot);
         this.count = count;
         this.source = new OfKind(kind, radius);
     }
@@ -116,6 +121,10 @@ public final class MineTask extends Task {
             if (this.target == null) {
                 return this.finish(this.count > 0 ? "no more in sight" : "");
             }
+            if (this.hadPickaxe && !goodPickaxe(this.bot)
+                    && this.bot.level().getBlockState(this.target).requiresCorrectToolForDrops()) {
+                return this.finish("its last pickaxe of stone or better broke; it needs a new one");
+            }
             this.path = null;
             return Status.RUNNING;
         }
@@ -143,7 +152,12 @@ public final class MineTask extends Task {
         return Status.RUNNING;
     }
 
+    private static boolean goodPickaxe(AiPlayer bot) {
+        return Kit.canHarvest(bot, Blocks.IRON_ORE.defaultBlockState());
+    }
+
     private static String name(BlockState state) {
+
         return ItemFilter.id(state.getBlock().asItem());
     }
 

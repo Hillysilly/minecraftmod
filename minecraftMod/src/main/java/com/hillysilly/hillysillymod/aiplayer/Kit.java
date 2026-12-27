@@ -111,7 +111,8 @@ public final class Kit {
         for (int slot = Inventory.INVENTORY_SIZE - 1; slot >= 0 && throwaways(bot) > ENOUGH_ROCK; slot--) {
             ItemStack stack = bot.getInventory().getItem(slot);
             if (THROWAWAY.contains(stack.getItem())) {
-                bot.drop(bot.getInventory().removeItem(slot, stack.getCount()), false, true);
+                bot.throwOut(bot.getInventory().removeItem(slot, stack.getCount()));
+
             }
         }
         return bot.getInventory().getFreeSlot() >= 0;

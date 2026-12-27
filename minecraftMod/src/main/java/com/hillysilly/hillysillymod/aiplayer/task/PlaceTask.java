@@ -16,7 +16,10 @@ public final class PlaceTask extends Task {
 
     private final String item;
     private final BlockPos pos;
-    private final PathFollower path;
+    private final Goal goal;
+    private PathFollower path;
+    private boolean climbing;
+
     private boolean near;
     private int tries;
 
@@ -26,7 +29,7 @@ public final class PlaceTask extends Task {
         this.pos = pos;
         Goal reach = Goal.reach(pos, 4.0);
         // Near enough to reach it, but not standing in it.
-        this.path = new PathFollower(bot, new Goal() {
+        this.goal = new Goal() {
             @Override
             public boolean reached(int x, int y, int z) {
                 return reach.reached(x, y, z)
@@ -37,7 +40,8 @@ public final class PlaceTask extends Task {
             public double heuristic(int x, int y, int z) {
                 return reach.heuristic(x, y, z);
             }
-        }, PathOptions.WALK_ONLY);
+        };
+        this.path = new PathFollower(bot, this.goal, PathOptions.WALK_ONLY);
     }
 
     @Override
@@ -45,7 +49,12 @@ public final class PlaceTask extends Task {
         if (!this.near) {
             PathFollower.Status status = this.path.tick();
             if (status == PathFollower.Status.FAILED) {
-                return this.failed(this.path.problem());
+                if (this.climbing) {
+                    return this.failed(this.path.problem());
+                }
+                this.climbing = true;
+                this.path = new PathFollower(this.bot, this.goal, PathOptions.CLIMB);
+                return Status.RUNNING;
             }
             this.near = status == PathFollower.Status.ARRIVED;
             return Status.RUNNING;

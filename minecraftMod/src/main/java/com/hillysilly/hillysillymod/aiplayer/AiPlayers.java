@@ -23,6 +23,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -64,7 +65,10 @@ public final class AiPlayers {
     public static void register() {
         RegisterCommandsEvent.BUS.addListener(event -> registerCommand(event.getDispatcher()));
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> tick());
+        EntityItemPickupEvent.BUS.addListener((Predicate<EntityItemPickupEvent>) event ->
+            event.getEntity() instanceof AiPlayer bot && bot.threwOut(event.getItem())); // true leaves it lying
         ServerStoppingEvent.BUS.addListener(event -> {
+
             AGENTS.values().forEach(AiAgent::shutDown);
             AGENTS.clear();
             stopServing();

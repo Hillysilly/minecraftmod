@@ -135,7 +135,7 @@ final class DragonFight {
                 return false;
             }
             this.path = null;
-            this.shot = new UseItemTask(this.bot, new ItemFilter("bow"), null, null, Targets.only(this.dragon), null,
+            this.shot = new UseItemTask(this.bot, new ItemFilter("bow"), null, null, null, Targets.only(this.dragon), null,
                 0, 1);
         }
         if (this.shot.tick() != Task.Status.RUNNING) {

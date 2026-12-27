@@ -54,8 +54,9 @@ public final class Steps {
             case "mine_blocks" -> MineTask.kind(bot, new BlockFilter(strings(step, "blocks")),
                 whole(step, "count", 1, 1, 1024), whole(step, "radius", 24, 1, 48));
             case "collect_items" -> new CollectTask(bot, number(step, "radius", 16.0, 1.0, 48.0),
-                PathOptions.WALK_ONLY);
-            case "attack" -> new AttackTask(bot, strings(step, "targets").stream().map(Targets::parse).toList(),
+                PathOptions.ANYTHING);
+            case "attack"
+ -> new AttackTask(bot, strings(step, "targets").stream().map(Targets::parse).toList(),
                 number(step, "radius", 32.0, 1.0, 96.0), whole(step, "count", 0, 0, 1000));
             case "retreat" -> new RetreatTask(bot, number(step, "distance", 24.0, 8.0, 64.0));
             case "place_block" -> new PlaceTask(bot, required(step, "block"), position(bot, step, "x", "y", "z"));
@@ -147,7 +148,8 @@ public final class Steps {
             direction = Vec3.atLowerCornerOf(way.getUnitVec3i()).add(0.0, way.getAxis().isVertical() ? 0.0 : 0.2, 0.0);
         }
         return new UseItemTask(bot, item.isEmpty() ? null : new ItemFilter(item),
-            step.has("x") || step.has("y") || step.has("z") ? position(bot, step, "x", "y", "z") : null, side,
+            step.has("x") || step.has("y") || step.has("z") ? position(bot, step, "x", "y", "z") : null,
+            step.has("block") ? new BlockFilter(List.of(required(step, "block"))) : null, side,
             step.has("target") ? Targets.parse(required(step, "target")) : null, direction,
             (int) (20.0 * number(step, "hold", 0.0, 0.0, 60.0)), whole(step, "times", 1, 1, 100));
     }
@@ -159,7 +161,8 @@ public final class Steps {
                 int slot = Kit.find(bot, what);
                 ItemStack dropped = bot.getInventory().removeItem(slot, over);
                 over -= dropped.getCount();
-                bot.drop(dropped, false, true);
+                bot.throwOut(dropped);
+
             }
             return null;
         });

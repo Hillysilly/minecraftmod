@@ -29,7 +29,7 @@ movement. It gives **orders** ("go there", "mine these", "fight those"), and Jav
 | Strategist | what to achieve, and in what order | seconds, rarely |
 | Operator | which order comes next | 1 to 3 s, every 5 s |
 | Tasks | how to carry an order out | every tick |
-| Reflexes | hit back, retreat, eat | every tick, without Claude |
+| Reflexes | hit back, retreat, eat, come up for air, get out of lava, fire and dragon breath | every tick, without Claude |
 
 - **What it knows is in the mod, not in Claude.** Mission, goals, plan, notes and scripts are in
   `AiMemory`. Both models see the same memory, and a session can be thrown away at any time.
@@ -95,7 +95,7 @@ about $0.10. It rests when every goal is done, and stops after three failures in
 | `aiplayer/claude/` | the Claude process and the MCP server |
 | `aiplayer/path/` | the pathfinder |
 | `aiplayer/task/` | orders, mining patterns, attack lists, scripts |
-| `src/main/resources/hillysilly_aiplayer/` | the two system prompts, `strategist.md` and `operator.md` |
+| `src/main/resources/hillysilly_aiplayer/` | the two system prompts, `strategist.md` and `operator.md`, and the ready-made scripts |
 
 ## Pages
 
