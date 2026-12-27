@@ -1,6 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
@@ -36,6 +37,10 @@ public final class ExploreTask extends Task {
     private static final int STRUCTURES = 7;
     /** Blocks walked before the next bit is planned. */
     private static final int LEG = 48;
+    /** With fewer blocks to build with than this it stops to dig, for this many. */
+    private static final int FEW_BLOCKS = 64;
+    private static final int STOCK = 96;
+    private static final List<String> ROCK = List.of("netherrack", "blackstone", "basalt");
 
     private final List<String> names;
     private final @Nullable BlockFilter blocks;
@@ -43,6 +48,8 @@ public final class ExploreTask extends Task {
     private final int distance;
     private final BlockPos start;
     private @Nullable PathFollower path;
+    private @Nullable MineTask digging;
+    private int stockedOn = -1;
     private int leg;
     private int aside;
     private int misses;
@@ -69,8 +76,21 @@ public final class ExploreTask extends Task {
                 return this.done("found " + found);
             }
         }
+        if (this.digging != null) {
+            if (this.digging.tick() == Status.RUNNING) {
+                return Status.RUNNING;
+            }
+            this.digging.stop();
+            this.digging = null;
+        }
+        if (this.path == null && this.stockedOn != this.leg && this.shortOfBlocks()) {
+            this.stockedOn = this.leg; // once a leg: there may be nothing to dig here
+            this.digging = MineTask.kind(this.bot, new BlockFilter(ROCK), STOCK, 12);
+            return Status.RUNNING;
+        }
         if (this.path == null) {
-            if (this.walked() >= this.distance - 5) { // each leg ends within 4 blocks of where it was going
+            if (this.walked()
+ >= this.distance - 5) { // each leg ends within 4 blocks of where it was going
 
                 return this.failed("went " + this.walked() + " blocks " + this.direction.getName()
                     + " and saw none of " + String.join(", ", this.names));
@@ -98,6 +118,11 @@ public final class ExploreTask extends Task {
             }
         }
         return Status.RUNNING;
+    }
+
+    /** In the Nether, being out of blocks on the wrong side of a lava sea is the end of it. */
+    private boolean shortOfBlocks() {
+        return this.bot.level().dimensionType().hasCeiling() && Kit.throwaways(this.bot) < FEW_BLOCKS;
     }
 
     private int walked() {
@@ -153,6 +178,9 @@ public final class ExploreTask extends Task {
     @Override
     public void resume() {
         this.path = null;
+        if (this.digging != null) {
+            this.digging.resume();
+        }
     }
 
     /** Trees, animals and villages are up in the open, however deep down it starts out; ore and lava are not. */
@@ -175,6 +203,7 @@ public final class ExploreTask extends Task {
     public String describe() {
         List<String> names = new ArrayList<>(this.names);
         return "exploring " + this.direction.getName() + " for " + String.join(" or ", names) + ", " + this.walked()
-            + " of " + this.distance + " blocks";
+            + " of " + this.distance + " blocks" + (this.digging != null ? "; " + this.digging.describe() : "");
+
     }
 }

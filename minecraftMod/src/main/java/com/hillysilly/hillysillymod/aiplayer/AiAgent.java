@@ -238,6 +238,16 @@ public final class AiAgent implements ClaudeSession.Listener {
     private void checkHome() {
         BlockPos feet = BlockPos.containing(this.home);
         this.homeLevel.getChunk(feet);
+        // Down to the ground, or it starts its new life with a fall.
+        int drop = 0;
+        while (feet.getY() > this.homeLevel.getMinY() && this.homeLevel.getBlockState(feet.below()).isAir()) {
+            feet = feet.below();
+            drop++;
+        }
+        if (drop > 1 && feet.getY() > this.homeLevel.getMinY()) {
+            this.setHome(this.homeLevel, Vec3.atBottomCenterOf(feet));
+        }
+
         for (BlockPos pos : List.of(feet, feet.above())) {
             if (!this.homeLevel.getFluidState(pos).isEmpty()
                 || this.homeLevel.getBlockState(pos).isSuffocating(this.homeLevel, pos)) {

@@ -29,7 +29,10 @@ public final class PathFollower {
     /** Searches in a row that get it nowhere before it gives up. */
     private static final int MAX_FAILURES = 4;
 
+    private static final int FEW_BLOCKS = 32;
+
     private final AiPlayer bot;
+
     private final PathOptions options;
     private Goal goal;
 
@@ -142,7 +145,10 @@ public final class PathFollower {
         this.replan();
         if (path == null || path.steps().isEmpty()) {
             this.halt();
-            this.problem = "there is no way there" + (this.options.mayBreak() ? "" : " without breaking blocks");
+            int blocks = Kit.throwaways(this.bot);
+            this.problem = "there is no way there" + (this.options.mayBreak() ? "" : " without breaking blocks")
+                + (this.options.mayPlace() && blocks < FEW_BLOCKS ? " with only " + blocks
+                    + " cheap blocks (cobblestone, dirt, netherrack) to build with" : "");
             return Status.FAILED;
         }
         this.steps = path.steps();

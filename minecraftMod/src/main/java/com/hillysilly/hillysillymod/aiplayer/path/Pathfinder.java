@@ -49,6 +49,9 @@ public final class Pathfinder {
     private static final int DIVE_OUT = 80;
     /** Sneaking to the edge and placing. */
     private static final double BRIDGE = 16.0;
+    /** Bridging where a fall ends in lava or nothing: worth a good way round. */
+    private static final double BRIDGE_DEADLY = 48.0;
+    private static final int DEEP = 40;
     private static final double PILLAR = 14.0;
     /** Added to each block mined: turning to it, and the world is better left alone. */
     private static final double BREAK = 4.0;
@@ -198,7 +201,22 @@ public final class Pathfinder {
         this.open.add(new Open(to, total + to.toGo));
     }
 
+    /** Whether falling from here ends in lava, or nowhere near. */
+    private boolean deadly(int x, int y, int z) {
+        for (int depth = 0; depth < DEEP; depth++) {
+            Cell cell = this.terrain.at(x, y - depth, z);
+            if (cell.floor() || cell.kind() == Kind.WATER) {
+                return false;
+            }
+            if (cell.kind() == Kind.DANGER) {
+                return true;
+            }
+        }
+        return true;
+    }
+
     private void expand(Node n) {
+
         int x = n.x;
         int y = n.y;
         int z = n.z;
@@ -230,7 +248,8 @@ public final class Pathfinder {
                     this.fall(n, nx, nz, WALK + slow + clear);
                     if (this.options.mayPlace() && firm
                         && (floor.kind() == Kind.OPEN || floor.kind() == Kind.WATER)) {
-                        this.reach(n, nx, y, nz, Move.BRIDGE, BRIDGE + clear);
+                        this.reach(n, nx, y, nz, Move.BRIDGE,
+                            (this.deadly(nx, y - 2, nz) ? BRIDGE_DEADLY : BRIDGE) + clear);
                     }
                 }
             }
