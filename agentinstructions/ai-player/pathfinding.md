@@ -46,3 +46,9 @@ path to the most promising place found and searches again from there.
   way there".
 - Bridging and pillaring need cheap blocks in its inventory.
 - As in Baritone, a search does not account for the blocks its own path will change.
+
+## Edges
+
+A drop into lava or the void is not the same as any other: there is no second try. `Footing` finds them,
+and three things use it. Walking beside one costs extra, bridging over one costs three times as much, and
+a fight that starts within two blocks of one is first moved to firm ground.

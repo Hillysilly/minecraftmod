@@ -39,7 +39,7 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | `craft` | `item`, `count` (1): makes the in-between items and the crafting table too |
 | `smelt` | `item` (what goes in or what comes out), `count` (all): makes a furnace, finds fuel, waits |
 | `open_container` | `x` `y` `z`, `take`, `put` (neither: take everything) |
-| `enter_portal` | goes through the nearest lit portal, Nether or End |
+| `enter_portal` | goes through the nearest lit portal, Nether or End; for the Nether it first wants gold armour, 64 blocks and 8 food, unless `anyway` |
 | `explore` | `find`, `direction`, `distance` (256): one way until it sees a block, creature, structure or biome |
 | `drop_items` | `item`, `keep` (0): it leaves what it threw out alone for a minute |
 | `equip` | `item`, or `armor` for the best armour it has |
@@ -108,8 +108,8 @@ A script is a list of orders that runs without asking Claude in between. It can 
 - Limits: 5,000 steps in a run, loops 8 deep.
 - Every AI player starts with the scripts in `src/main/resources/hillysilly_aiplayer/scripts.json`,
   written in this same format. A script it saves under the same name replaces the ready-made one.
-  There is one so far: `cast_portal` builds a Nether portal from a lava pool with two buckets, so no
-  diamonds are needed.
+  `cast_portal` builds a Nether portal from a lava pool with two buckets, so no diamonds are needed;
+  `shelter` digs a hole, closes it overhead and waits out the night, with bare hands.
 - Both models write scripts, and a new one can be run at once: it is data, so nothing restarts. To try
   one by hand:
   `/aiplayer do Scout {"do":"run_script","name":"gallery","args":{"depth":12}}`
