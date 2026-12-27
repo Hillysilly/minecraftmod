@@ -75,53 +75,6 @@ That is the whole loop. The name drives everything: `moonsilver_ore`,
 Deleting a JSON and re-running removes everything it generated — the script
 tracks what it wrote and cleans up files no longer claimed.
 
-## Sunken Silver — an ore that is meant to be unremarkable
-
-Every ore in this pack until now was an endgame metal, which meant the schema had
-never once been asked for something *worse* than vanilla. `sunken_silver` is that
-test, and it needed no new fields — just smaller numbers.
-
-It is tarnished, sea-darkened silver: pale and faintly green rather than iron's
-warm grey, so the ore, ingot and raw drop are all distinguishable from iron at a
-glance in an inventory.
-
-| | sunken silver | vanilla iron |
-| --- | --- | --- |
-| tool durability | 225 | 250 |
-| mining speed | 5.5 | 6.0 |
-| attack bonus | +1.5 | +2.0 |
-| tool enchantability | 12 | 14 |
-| armour multiplier | 13 | 15 |
-| armour defence (h/c/l/b) | 2 / 5 / 4 / 2 | 2 / 6 / 5 / 2 |
-| armour enchantability | 8 | 9 |
-
-**The mining level stays at iron**, deliberately. Dropping it to stone would lock
-the tools out of diamond, gold and redstone, which is not a slight downgrade — it
-would move the material into a different tier altogether. The disadvantage is in
-what the numbers say, not in what the tool is allowed to touch.
-
-It is a plain ore otherwise: no smithing template, no trident, no abilities. It
-generates across the Overworld from y −48 to 72, a little more freely than iron,
-since a material that is worse than iron and rarer than iron would have no reason
-to exist.
-
-The name is thematic with the ocean line but it is **not** part of that
-progression, which starts at diamond and runs through drowned mithril to abyssal
-aquamarine.
-
-## The Survey Staff
-
-A blue stick in the creative tab, for checking that ores really generate:
-
-- **Left click** clears a 20×20×20 cube of rock, soil and fluid to air, leaving
-  ore blocks floating in place so you can see a vein instead of guessing.
-- **Right click** counts every ore in a 100×100×100 cube around you and prints
-  the tally in chat, this mod's ores in green. The fastest way to confirm an
-  ore's `veins_per_chunk` and height band match its JSON.
-
-It only counts loaded chunks and never forces new ones to generate, so fly
-around first, then survey.
-
 ## Ores past the Overworld
 
 `worldgen.dimension` is `overworld`, `nether` or `end`. It picks the biome tag,
