@@ -10,6 +10,7 @@ import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 
 import org.jspecify.annotations.Nullable;
@@ -51,6 +52,7 @@ public final class AttackTask extends Task {
     private @Nullable CollectTask collecting;
     private @Nullable DragonFight dragon;
     private @Nullable FlyerFight flyer;
+    private @Nullable MobFight mobs;
     private String ending = "";
 
     public AttackTask(AiPlayer bot, List<Targets> targets, double radius, int count) {
@@ -73,6 +75,13 @@ public final class AttackTask extends Task {
         if (this.collecting != null) {
             return this.collecting.tick() == Status.RUNNING ? Status.RUNNING
                 : this.done(this.ending + "; " + this.collecting.result());
+        }
+        if (this.mobs != null) {
+            for (LivingEntity mob : this.mobs.takeFallen()) {
+                if (mob != this.target && this.targets.stream().anyMatch(wanted -> wanted.test().test(this.bot, mob))) {
+                    this.killed++;
+                }
+            }
         }
         if (this.target != null && !this.target.isAlive()) {
             this.killed++;
@@ -117,6 +126,11 @@ public final class AttackTask extends Task {
         if (this.findFooting()) {
             return Status.RUNNING;
         }
+        if (this.fightMobs()) {
+            this.path = null;
+            this.fighting = false;
+            return Status.RUNNING;
+        }
         if (this.path == null) {
             Kit.readyForFight(this.bot);
             this.aimed = this.target.blockPosition();
@@ -124,6 +138,25 @@ public final class AttackTask extends Task {
             this.lastHealth = this.target.getHealth();
         }
         return this.fighting ? this.fight() : this.approach();
+    }
+
+    /** Whether it is fighting whatever comes, so that there is no need to break off to hit back. */
+    public boolean takesOnAll() {
+        return this.mobs != null && MobFight.suits(this.bot, this.target);
+    }
+
+    /** Monsters are fought all together, whichever of them it was sent for. False when none can be got at from here. */
+    private boolean fightMobs() {
+        LivingEntity threat = this.bot.threat();
+        LivingEntity foe = MobFight.suits(this.bot, this.target) ? this.target : threat;
+        if (!MobFight.suits(this.bot, foe)) {
+            return false;
+        }
+        if (this.mobs == null) {
+            Kit.readyForFight(this.bot);
+            this.mobs = new MobFight(this.bot);
+        }
+        return this.mobs.tick((Mob) foe);
     }
 
     /** Beside a drop into lava one hit is the end of it, so it takes the fight somewhere else first. True while going. */
@@ -219,6 +252,9 @@ public final class AttackTask extends Task {
     }
 
     private void endDragon() {
+        if (this.mobs != null) {
+            this.mobs.stop();
+        }
         if (this.dragon != null) {
             this.dragon.stop();
             this.dragon = null;

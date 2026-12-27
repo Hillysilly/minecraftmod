@@ -30,6 +30,11 @@ public final class PathFollower {
     private static final int MAX_FAILURES = 4;
 
     private static final int FEW_BLOCKS = 32;
+    /** Steps it looks ahead for a corner to cut. */
+    private static final int AHEAD = 10;
+    /** Blocks of clear run it takes to jump along the way, and food, since jumping costs four times as much. */
+    private static final double RUN_UP = 6.0;
+    private static final int WELL_FED = 18;
 
     private final AiPlayer bot;
 
@@ -44,6 +49,12 @@ public final class PathFollower {
     /** The least {@link Goal#heuristic} seen, to tell progress from pacing about. */
     private double closest = Double.MAX_VALUE;
     private String problem = "";
+    /** The step it can walk straight to, and how far that is; -1 while it has to follow them one by one. */
+    private int direct = -1;
+    private double clear;
+    /** Beside a deadly drop, where it looks exactly where it goes. */
+    private boolean careful;
+    private BlockPos lookedFrom = BlockPos.ZERO;
 
     public PathFollower(AiPlayer bot, Goal goal, PathOptions options) {
         this.bot = bot;
@@ -65,6 +76,7 @@ public final class PathFollower {
         this.steps = List.of();
         this.index = 0;
         this.moveTicks = 0;
+        this.direct = -1;
     }
 
     /** Why it failed. */
@@ -92,8 +104,9 @@ public final class PathFollower {
         if (this.index >= this.steps.size()) {
             return Status.MOVING;
         }
+        this.cutCorners(feet);
         Step step = this.steps.get(this.index);
-        if (this.lost(feet, step)) {
+        if (this.direct != this.index && this.lost(feet, step)) {
             this.again("it left the path");
         } else if (++this.moveTicks > MOVE_LIMIT) {
             this.again("it got stuck at " + feet.toShortString());
@@ -183,6 +196,77 @@ public final class PathFollower {
         }
     }
 
+    /**
+     * A path goes from block to block; a person heads for the far corner. So:
+     * the furthest step on this level with nothing but good floor in between.
+     */
+    private void cutCorners(BlockPos feet) {
+        if (!this.bot.actions.isHuman() || !this.bot.onGround() || this.bot.isInWater()) {
+            return; // in the middle of a jump it carries on to where it was going
+        }
+        Terrain terrain = new Terrain(this.bot);
+        Footing footing = new Footing(terrain);
+        if (!feet.equals(this.lookedFrom)) {
+            this.lookedFrom = feet;
+            this.careful = footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), 2);
+        }
+        this.direct = -1;
+        this.clear = 0.0;
+        if (this.careful) {
+            return;
+        }
+        for (int i = this.index; i < Math.min(this.steps.size(), this.index + AHEAD); i++) {
+            Step step = this.steps.get(i);
+            if (step.move() != Move.WALK && step.move() != Move.DIAGONAL || step.to().getY() != feet.getY()) {
+                break;
+            }
+            if (this.straight(terrain, footing, step.to())) {
+                this.direct = i;
+            }
+        }
+        if (this.direct > this.index) {
+            this.index = this.direct;
+            this.moveTicks = 0;
+        }
+        if (this.direct >= 0) {
+            this.clear = this.offCentre(this.steps.get(this.direct).to());
+        }
+    }
+
+    /** Whether there is good floor and room for all of its body the whole way, and no deadly drop beside it. */
+    private boolean straight(Terrain terrain, Footing footing, BlockPos to) {
+        double dx = to.getX() + 0.5 - this.bot.getX();
+        double dz = to.getZ() + 0.5 - this.bot.getZ();
+        int samples = Math.max(1, (int) Math.ceil(Math.hypot(dx, dz) / 0.3));
+        int y = to.getY();
+        for (int i = 0; i <= samples; i++) {
+            double x = this.bot.getX() + dx * i / samples;
+            double z = this.bot.getZ() + dz * i / samples;
+            for (int corner = 0; corner < 4; corner++) {
+                int cx = Mth.floor(x + (corner % 2 == 0 ? 0.35 : -0.35));
+                int cz = Mth.floor(z + (corner < 2 ? 0.35 : -0.35));
+                if (terrain.at(cx, y, cz).kind() != Terrain.Kind.OPEN
+                    || terrain.at(cx, y + 1, cz).kind() != Terrain.Kind.OPEN || !terrain.at(cx, y - 1, cz).floor()) {
+                    return false;
+                }
+            }
+            if (footing.atEdge(Mth.floor(x), y, Mth.floor(z), 2)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** On a long clear run it jumps along, as anybody does who has eaten well. */
+    private void maybeJump(BlockPos feet) {
+        if (this.bot.actions.isHuman() && this.direct == this.index && this.clear > RUN_UP && this.bot.onGround()
+            && this.bot.isSprinting() && this.bot.actions.facing(8.0F)
+            && this.bot.getFoodData().getFoodLevel() >= WELL_FED && this.bot.getRandom().nextInt(4) == 0
+            && !this.blocked(feet.above(2), false)) {
+            this.bot.actions.start(ActionPack.Type.JUMP, ActionPack.Action.once());
+        }
+    }
+
     private boolean lost(BlockPos feet, Step step) {
         double off = Math.min(this.offCentre(step.from()), this.offCentre(step.to()));
         int low = Math.min(step.from().getY(), step.to().getY());
@@ -227,7 +311,10 @@ public final class PathFollower {
         }
 
         switch (move) {
-            case WALK, DIAGONAL -> this.walkTo(step.to(), this.straightAhead());
+            case WALK, DIAGONAL -> {
+                this.walkTo(step.to(), this.straightAhead() || this.direct == this.index && this.clear > 2.5);
+                this.maybeJump(feet);
+            }
             case FALL -> this.walkTo(step.to(), false);
             case ASCEND -> {
                 this.walkTo(step.to(), false);
@@ -303,9 +390,18 @@ public final class PathFollower {
             pack.setForward(0.0F);
             return;
         }
-        pack.look((float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F, 10.0F);
-        pack.setForward(1.0F);
-        pack.setSprinting(sprint);
+        float yaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+        if (this.careful || !pack.isHuman()) {
+            pack.look(yaw, 10.0F);
+            pack.setForward(1.0F);
+            pack.setSprinting(sprint);
+            return;
+        }
+        // Up a hill it looks up, and down it looks down. It turns in its own time, and the keys make up for that.
+        int rise = this.steps.isEmpty() ? 0 : this.steps.get(Math.min(this.steps.size() - 1, this.index + 5)).to()
+            .getY() - PathFollower.feet(this.bot).getY();
+        pack.turnTo(yaw, Mth.clamp(8.0F - 5.0F * rise, -30.0F, 40.0F), ActionPack.Turn.EASY);
+        pack.walk(dx, dz, sprint);
     }
 
     private void swimUp() {

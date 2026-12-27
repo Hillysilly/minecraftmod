@@ -60,6 +60,7 @@ import java.util.Set;
  */
 public final class UseItemTask extends Task {
     /** How far from its eyes it will stand to click on something, if it can't get to within {@link #CLOSE}. */
+    static final Flight BOW = new Flight(3.0, 0.05, 22);
     private static final double REACH = 3.8;
     private static final double CLOSE = 2.8;
     private static final double SHOOTING = 40.0;
@@ -80,7 +81,7 @@ public final class UseItemTask extends Task {
     }
 
     /** What an item does when let go of: how fast it flies, how it falls, and how long to draw it. */
-    private record Flight(double speed, double gravity, int draw) {
+    record Flight(double speed, double gravity, int draw) {
     }
 
     private enum Stage {
@@ -424,7 +425,7 @@ public final class UseItemTask extends Task {
         Item item = this.item == null ? this.bot.getMainHandItem().getItem()
             : this.item.items().getFirst();
         if (item instanceof BowItem) {
-            return new Flight(3.0, 0.05, 22);
+            return BOW;
         }
         if (item instanceof CrossbowItem) {
             return new Flight(3.15, 0.05, 28);
@@ -437,10 +438,10 @@ public final class UseItemTask extends Task {
     }
 
     /** Looks where it has to so that something let go of now comes down on the target. */
-    private void aimShot(Flight flight) {
-        Vec3 eyes = this.bot.getEyePosition();
-        Vec3 at = this.target.getBoundingBox().getCenter();
-        Vec3 moving = this.target instanceof LivingEntity ? this.target.position().subtract(this.target.oldPosition())
+    static void aimShot(AiPlayer bot, Entity target, Flight flight) {
+        Vec3 eyes = bot.getEyePosition();
+        Vec3 at = target.getBoundingBox().getCenter();
+        Vec3 moving = target instanceof LivingEntity ? target.position().subtract(target.oldPosition())
             : Vec3.ZERO;
         at = at.add(moving.scale(eyes.distanceTo(at) / flight.speed));
         double flat = Math.hypot(at.x - eyes.x, at.z - eyes.z);
@@ -455,8 +456,12 @@ public final class UseItemTask extends Task {
                 high = middle;
             }
         }
-        this.bot.actions.look((float) (Mth.atan2(at.z - eyes.z, at.x - eyes.x) * Mth.RAD_TO_DEG) - 90.0F,
-            (float) -high);
+        float yaw = (float) (Mth.atan2(at.z - eyes.z, at.x - eyes.x) * Mth.RAD_TO_DEG) - 90.0F;
+        if (flight.draw > 10) {
+            bot.actions.turnTo(yaw, (float) -high, ActionPack.Turn.STEADY); // there is time while it draws
+        } else {
+            bot.actions.look(yaw, (float) -high);
+        }
     }
 
     /** How high something shot at this angle is by the time it has gone this far. */
@@ -506,7 +511,7 @@ public final class UseItemTask extends Task {
                 return Status.RUNNING;
 
             }
-            this.aimShot(flight);
+            aimShot(this.bot, this.target, flight);
             if (flight.draw > 0) {
                 if (this.bot.getProjectile(held).isEmpty() && !(held.getItem() instanceof TridentItem)) {
                     return this.used > 0 ? this.finish("it has no arrows left") : this.failed("it has no arrows");
@@ -565,7 +570,7 @@ public final class UseItemTask extends Task {
     private Status hold() {
         Flight flight = this.target == null ? null : this.flight();
         if (flight != null && this.target.isAlive()) {
-            this.aimShot(flight);
+            aimShot(this.bot, this.target, flight);
         }
         boolean food = this.heldBefore.has(DataComponents.CONSUMABLE);
         int wanted = this.hold > 0 ? this.hold : flight != null ? flight.draw : food ? 200

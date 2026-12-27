@@ -120,7 +120,10 @@ final class AiTools implements McpServer.ToolBox {
             number("spacing", "distance to keep, 1.5 to 4; default 2.9"),
             number("crit", "chance of going for jump crits, 0 to 1"),
             number("eat_below", "health at which you eat a golden apple"),
-            number("retreat_below", "health at which you break off and run; 0 never"),
+            number("retreat_below", "health at which you break off and run; default 0, never: hurt, "
+                + "you fight more carefully"),
+            text("ranged", "bow against monsters: auto (the default: shoot whenever you have a bow and arrows, "
+                + "keeping your distance, but save the last 8), never, or always"),
             flag("strafe", "circle the target"), flag("shield", "use a shield if you have one"),
             flag("build", "pillar and bridge to reach the target"),
             flag("defend", "hit back by reflex when attacked")));
@@ -232,6 +235,12 @@ final class AiTools implements McpServer.ToolBox {
 
     /** On the server thread. */
     private Result run(String tool, JsonObject arguments) {
+        Result result = this.carryOut(tool, arguments);
+        this.agent.box().note(this.role.name().toLowerCase(Locale.ROOT), tool + " " + arguments + " -> " + result.text());
+        return result;
+    }
+
+    private Result carryOut(String tool, JsonObject arguments) {
         AiPlayer bot = this.agent.body();
         if (bot == null) {
             return Result.problem("You are dead. You will be back in a few seconds.");
@@ -407,6 +416,9 @@ final class AiTools implements McpServer.ToolBox {
         if (a.has("retreat_below")) {
             bot.setRetreatBelow(a.get("retreat_below").getAsFloat());
         }
+        if (a.has("ranged")) {
+            bot.setRanged(choice(Ranged.class, a.get("ranged").getAsString()));
+        }
         if (a.has("defend")) {
             bot.setDefend(a.get("defend").getAsBoolean());
         }
@@ -416,9 +428,9 @@ final class AiTools implements McpServer.ToolBox {
     static String describeTactics(AiPlayer bot) {
         FightTactics now = bot.tactics();
         return String.format(Locale.ROOT, "%s, %s, spacing %.1f, crit %.2f, eat below %.0f, retreat below %.0f, "
-                + "strafe %s, shield %s, build %s, defend %s", now.skill().id(),
+                + "ranged %s, strafe %s, shield %s, build %s, defend %s", now.skill().id(),
             now.stance().name().toLowerCase(Locale.ROOT), now.spacing(), now.crit(), now.eatBelow(),
-            bot.retreatBelow(), now.strafe(), now.shield(), now.build(), bot.defends());
+            bot.retreatBelow(), bot.ranged().name().toLowerCase(Locale.ROOT), now.strafe(), now.shield(), now.build(), bot.defends());
     }
 
     private static Result find(AiPlayer bot, JsonObject arguments) {
@@ -438,7 +450,7 @@ final class AiTools implements McpServer.ToolBox {
         return Result.ok(found.size() + " found, nearest first: " + String.join("; ", lines));
     }
 
-    private static Result view(AiPlayer bot, JsonObject a) {
+    static Result view(AiPlayer bot, JsonObject a) {
         BlockPos one = new BlockPos(whole(a, "x1"), whole(a, "y1"), whole(a, "z1"));
         BlockPos two = new BlockPos(whole(a, "x2"), whole(a, "y2"), whole(a, "z2"));
         BlockPos low = BlockPos.min(one, two);

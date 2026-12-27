@@ -57,6 +57,45 @@ With the real models:
 | Guard a spot, 160 operator turns | about $0.05; sessions were renewed without trouble |
 | Beat Minecraft | [see above](#can-it-beat-the-game) |
 
+## Random walks
+
+Eight AI players at a time, no Claude and no monsters, sent to random places at `/tick rate 200` (the
+server managed 85 to 100 ticks a second). "Hit" means knocked about by `/damage ... at` every second or so.
+
+| Walks | Journeys | Lava | Long falls |
+| --- | --- | --- | --- |
+| Overworld | 154 | 0 | 0 |
+| Nether | about 200 | 0 | 0 |
+| Nether, hit, before it could catch itself | about 215 | 23 | 11 |
+| Nether, hit, since | about 280 | 7 | 16 |
+
+So a path does not lead into lava; being hit beside it does. Catching itself cut that from about 11% of
+journeys to 3%, not to nothing: it needs something within a block to place against. Nobody drowned in any of
+them. Long falls onto solid ground are still open: it only catches itself above lava or a drop of 40 or more.
+
+## Fights with groups
+
+A flat, walled pen with five pillars, at `/tick rate 100`, no Claude. Four fights with each group: 3 zombies,
+3 skeletons, 2 creepers, a witch, 6 zombies, and a mix of 2 zombies, 2 skeletons, a creeper and a spider.
+
+| Kit | Died, before `MobFight` | Died, with it |
+| --- | --- | --- |
+| Stone sword, no armour or shield | 5 of 24 (3 of 4 against the mix) | 0 of 24 |
+| The same and a bow with 64 arrows | not measured | 0 of 24 |
+| Iron armour, sword, shield, bow (3 fights each) | 1 of 18 | 0 of 18 |
+
+Four fights of a kind are few. In 36 more against the mix alone, with the stone sword and nothing else, it died
+8 times: 3 of 18 moving like a person, 5 of 18 not. The bow took 6 to 22 arrows a fight. Not tried: rough ground, caves, monsters of the outer rings.
+
+## Moving like a person
+
+Four trips round the pen, 150 blocks: 26 s with it and 31 s without, the biggest turn in one tick 50 degrees
+instead of 180. It made no difference that shows to fights or to walks in the Nether. Nobody has looked at it in
+a real client yet.
+
+In the five-hour try, either model was thinking 25% of the time, and the body stood waiting for an order
+16% of it. `set_tactics` was never used once.
+
 ## Not tested
 
 - In a real client or a single-player world: how it looks, its skin, whether it moves smoothly.
@@ -89,6 +128,7 @@ With the real models:
 
 ## Roadmap
 
+0. **Fights, next:** choke points to make a group come one at a time, then luring creepers into other monsters.
 1. **Staying alive between steps.** This is what stands between it and the dragon. Ideas: going to
    shelter as a reflex at night without armour, not leaving on a long trip while hurt or without food,
    a bed and a chest of spares early on, and fetching its things after a death with a plan for it.

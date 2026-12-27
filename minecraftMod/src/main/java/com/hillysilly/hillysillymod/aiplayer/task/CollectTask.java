@@ -7,7 +7,10 @@ import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
+import com.hillysilly.hillysillymod.fakeplayer.ActionPack;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
@@ -23,7 +26,7 @@ public final class CollectTask extends Task {
     private final double radius;
     private final PathOptions options;
     private final Set<Integer> given = new HashSet<>();
-    private @Nullable ItemEntity target;
+    private @Nullable Entity target;
     private @Nullable PathFollower path;
     private int ticks;
     private int waited;
@@ -57,8 +60,8 @@ public final class CollectTask extends Task {
             this.target = null;
         } else if (status == PathFollower.Status.ARRIVED) {
             // The last step, onto the thing itself.
-            this.bot.actions.lookAt(this.target.position());
-            this.bot.actions.setForward(1.0F);
+            this.bot.actions.turnTo(this.target.position(), ActionPack.Turn.EASY);
+            this.bot.actions.walk(this.target.getX() - this.bot.getX(), this.target.getZ() - this.bot.getZ(), false);
         }
         return Status.RUNNING;
     }
@@ -69,9 +72,12 @@ public final class CollectTask extends Task {
             || Terrain.lavaBeside(this.bot.level(), PathFollower.feet(this.bot));
     }
 
-    private @Nullable ItemEntity nearest() {
-        return this.bot.level().getEntitiesOfClass(ItemEntity.class, this.bot.getBoundingBox().inflate(this.radius),
-                item -> item.isAlive() && !this.given.contains(item.getId()) && this.fits(item))
+    private @Nullable Entity nearest() {
+        return this.bot.level().getEntitiesOfClass(Entity.class, this.bot.getBoundingBox().inflate(this.radius),
+                thing -> thing.isAlive() && !this.given.contains(thing.getId())
+                    && (thing instanceof ItemEntity item && this.fits(item) || thing instanceof AbstractArrow arrow
+                        && arrow.pickup == AbstractArrow.Pickup.ALLOWED && arrow.getOwner() == this.bot
+                        && arrow.getDeltaMovement().lengthSqr() < 0.01))
             .stream().min(Comparator.comparingDouble(this.bot::distanceToSqr)).orElse(null);
     }
 

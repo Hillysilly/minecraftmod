@@ -112,6 +112,8 @@ public final class Pathfinder {
     private boolean wet;
     private double slower = 1.0;
     private final int dive;
+    /** Whether it can swim straight up to air from where it starts, and so has to be able to all the way. */
+    private final boolean airAbove;
 
     public Pathfinder(Terrain terrain, BlockPos start, Goal goal, PathOptions options, int blocks) {
         this.terrain = terrain;
@@ -122,6 +124,7 @@ public final class Pathfinder {
         this.start = this.node(start.getX(), start.getY(), start.getZ());
         this.start.cost = 0.0;
         this.dive = terrain.at(start.getX(), start.getY() + 1, start.getZ()).kind() == Kind.WATER ? DIVE_OUT : DIVE;
+        this.airAbove = this.airAbove(start.getX(), start.getY() + 1, start.getZ());
         this.best = this.start;
         this.open.add(new Open(this.start, this.start.toGo));
     }
@@ -195,7 +198,8 @@ public final class Pathfinder {
         double total = from.cost + cost + (to.done ? 0.0 : this.edge(to));
         int placed = from.placed + (move == Move.BRIDGE || move == Move.PILLAR ? 1 : 0);
         int under = this.terrain.at(x, y + 1, z).kind() == Kind.WATER ? from.under + 1 : 0;
-        if (to.done || total >= to.cost || placed > this.blocks || under > this.dive) {
+        if (to.done || total >= to.cost || placed > this.blocks || under > this.dive
+            || under > 0 && this.airAbove && !this.airAbove(x, y + 1, z)) {
             return;
         }
         to.cost = total;
@@ -204,6 +208,17 @@ public final class Pathfinder {
         to.placed = placed;
         to.under = under;
         this.open.add(new Open(to, total + to.toGo));
+    }
+
+    /** Whether swimming straight up from here ends in air before long, rather than at a ceiling. */
+    private boolean airAbove(int x, int y, int z) {
+        for (int up = 0; up <= DIVE; up++) {
+            Kind kind = this.terrain.at(x, y + up, z).kind();
+            if (kind != Kind.WATER) {
+                return kind == Kind.OPEN;
+            }
+        }
+        return false;
     }
 
     private double edge(Node node) {

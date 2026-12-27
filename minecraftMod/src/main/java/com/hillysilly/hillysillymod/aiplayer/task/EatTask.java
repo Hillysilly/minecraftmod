@@ -31,8 +31,8 @@ public final class EatTask extends Task {
         }
         Kit.hold(this.bot, slot);
         // Up at the sky, or it might use whatever is in front of it instead.
-        this.bot.actions.look(this.bot.getYRot(), -60.0F);
-        if (!this.bot.actions.isRunning(ActionPack.Type.USE)) {
+        this.bot.actions.turnTo(this.bot.getYRot(), -60.0F, ActionPack.Turn.EASY);
+        if (this.bot.actions.facing(20.0F) && !this.bot.actions.isRunning(ActionPack.Type.USE)) {
             this.bot.actions.start(ActionPack.Type.USE, ActionPack.Action.continuous());
         }
         return Status.RUNNING;

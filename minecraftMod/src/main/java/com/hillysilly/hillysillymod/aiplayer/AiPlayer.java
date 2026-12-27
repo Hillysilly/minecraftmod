@@ -1,11 +1,13 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import com.hillysilly.hillysillymod.aiplayer.path.Footing;
 import com.hillysilly.hillysillymod.aiplayer.path.Pathfinder;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 
 import com.hillysilly.hillysillymod.aiplayer.task.AttackTask;
 
 import com.hillysilly.hillysillymod.aiplayer.task.BreatheTask;
+import com.hillysilly.hillysillymod.aiplayer.task.Danger;
 import com.hillysilly.hillysillymod.aiplayer.task.EatTask;
 import com.hillysilly.hillysillymod.aiplayer.task.EscapeTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
@@ -21,6 +23,7 @@ import com.hillysilly.hillysillymod.fakeplayer.FightTactics;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.PropertyMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
@@ -36,6 +39,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -64,8 +68,9 @@ import java.util.UUID;
  * body run by nothing but the fight brain.
  */
 public final class AiPlayer extends FakePlayer {
-    /** How close a monster that is after it gets before it turns to fight. */
-    private static final double DEFEND_RANGE = 6.0;
+    /** How far off a monster that is after it can be and still be a threat, dangerous or shot at in good time. */
+    private static final double DEFEND_RANGE = 24.0;
+    private static final double ARCHER_RANGE = 14.0;
     /** Ticks it leaves alone what it threw out. */
     private static final int LEFT_ALONE = 1200;
     /** Eats at this much food or less when nothing is after it. */
@@ -77,10 +82,16 @@ public final class AiPlayer extends FakePlayer {
 
     /** How it fights; the agent may change it at any time, mid-fight included. */
     private FightTactics tactics = FightTactics.of(FightBrain.Difficulty.HARD);
-    /** Health at or below which it breaks off a fight and runs. 0: never. */
-    private float retreatBelow = 6.0F;
+    /** Health at or below which it breaks off a fight and runs. 0, never: it grows careful instead. */
+    private float retreatBelow = 0.0F;
+    private Ranged ranged = Ranged.AUTO;
     /** Whether it hits back without being told to. */
     private boolean defend = true;
+    private final Gaze gaze = new Gaze(this);
+    /** When it gets round to its next task. */
+    private int startAt;
+    private @Nullable LivingEntity noticed;
+    private int reactAt;
 
     private @Nullable Task task;
     private final Deque<Task> queue = new ArrayDeque<>();
@@ -102,6 +113,7 @@ public final class AiPlayer extends FakePlayer {
                      AiAgent agent) {
         super(server, level, profile, information);
         this.agent = agent;
+        this.actions.setHuman(true);
     }
 
     /**
@@ -126,6 +138,7 @@ public final class AiPlayer extends FakePlayer {
         this.dropOrders();
         this.task = next;
         this.busyAt = this.tickCount;
+        this.startAt = this.tickCount + this.pause(3, 10);
     }
 
 
@@ -208,6 +221,10 @@ public final class AiPlayer extends FakePlayer {
         if (this.isAlive() && !this.isRemoved()) {
             this.reflexes();
             this.runTasks();
+            this.catchItself();
+            if (this.idle() && this.brain() == null && !this.isSleeping() && this.actions.isHuman()) {
+                this.gaze.tick();
+            }
             this.watchProgress();
         }
         super.tick();
@@ -225,7 +242,7 @@ public final class AiPlayer extends FakePlayer {
             }
             return;
         }
-        if (this.task == null) {
+        if (this.task == null || this.tickCount < this.startAt) {
             return;
         }
         Task.Status status = this.task.tick();
@@ -235,6 +252,7 @@ public final class AiPlayer extends FakePlayer {
         Task over = this.task;
         over.stop();
         this.task = this.queue.poll();
+        this.startAt = this.tickCount + this.pause(3, 10);
         this.agent.taskOver(over, status == Task.Status.DONE);
     }
 
@@ -265,7 +283,7 @@ public final class AiPlayer extends FakePlayer {
         if (threat != null && this.getHealth() <= this.retreatBelow && !running) {
             this.react(new RetreatTask(this, 24.0));
         } else if (threat != null && this.defend && !running && !this.fighting()
-            && this.agent.mayFight(threat)) {
+            && this.agent.mayFight(threat) && this.hasNoticed(threat)) {
             this.react(AttackTask.against(this, threat));
         } else if (threat == null && this.reflex == null && !this.isSleeping()
             && this.getFoodData().getFoodLevel() <= (this.getHealth() < HURT ? 19 : HUNGRY)
@@ -276,8 +294,48 @@ public final class AiPlayer extends FakePlayer {
         }
     }
 
+    /**
+     * Knocked off an edge with lava or nothing below: puts a block under its
+     * feet, against whatever is beside it, while there still is something.
+     */
+    private void catchItself() {
+        if (this.onGround() || this.isInWater() || this.isInLava() || this.getDeltaMovement().y > 0.3) {
+            return;
+        }
+        BlockPos feet = this.blockPosition();
+        if (!new Footing(new Terrain(this)).deadly(feet.getX(), feet.getY() - 1, feet.getZ())
+            || !Kit.holdThrowaway(this)) {
+            return;
+        }
+        for (int down = 1; down <= 2; down++) {
+            BlockPos cell = feet.below(down);
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos beside = cell.relative(side);
+                if (this.level().getBlockState(beside).isFaceSturdy(this.level(), beside, side.getOpposite())
+                    && this.actions.placeAgainst(beside, side.getOpposite())) {
+                    this.agent.event("Knocked off an edge, and caught itself with a block at " + cell.toShortString());
+                    return;
+                }
+            }
+        }
+    }
+
+    /** So many ticks of a person getting round to something. */
+    private int pause(int least, int most) {
+        return this.actions.isHuman() ? least + this.getRandom().nextInt(most - least + 1) : 0;
+    }
+
+    private boolean hasNoticed(LivingEntity threat) {
+        if (threat != this.noticed) {
+            this.noticed = threat;
+            this.reactAt = this.tickCount + this.pause(2, 8);
+        }
+        return this.tickCount >= this.reactAt;
+    }
+
     private boolean fighting() {
-        return this.reflex instanceof AttackTask || this.brain() != null;
+        return this.reflex instanceof AttackTask || this.brain() != null
+            || this.task instanceof AttackTask attack && attack.takesOnAll();
     }
 
     private void react(Task reflex) {
@@ -298,8 +356,13 @@ public final class AiPlayer extends FakePlayer {
             && !(this.attacker instanceof EnderDragon)) { // no use hitting back at that by reflex
             return this.attacker;
         }
+        boolean archer = this.ranged != Ranged.NEVER && Kit.find(this, stack -> stack.is(Items.BOW)) >= 0
+            && Kit.find(this, stack -> stack.is(Items.ARROW)) >= 0;
         return this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(DEFEND_RANGE),
-                mob -> mob instanceof Enemy && !(mob instanceof EnderDragon) && mob.isAlive() && mob.getTarget() == this && this.hasLineOfSight(mob))
+                mob -> mob instanceof Enemy && !(mob instanceof EnderDragon) && mob.isAlive() && mob.getTarget() == this
+                    && (archer && this.distanceTo(mob) < ARCHER_RANGE
+                        || Danger.at(mob, this.distanceTo(mob), true) >= Danger.SERIOUS)
+                    && this.hasLineOfSight(mob))
             .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
     }
 
@@ -356,7 +419,17 @@ public final class AiPlayer extends FakePlayer {
     void fightLike(AiPlayer other) {
         this.tactics = other.tactics;
         this.retreatBelow = other.retreatBelow;
+        this.ranged = other.ranged;
+        this.actions.setHuman(other.actions.isHuman());
         this.defend = other.defend;
+    }
+
+    public Ranged ranged() {
+        return this.ranged;
+    }
+
+    public void setRanged(Ranged ranged) {
+        this.ranged = ranged;
     }
 
     public float retreatBelow() {
@@ -420,8 +493,11 @@ public final class AiPlayer extends FakePlayer {
         this.actions.setForward(0.0F);
         this.actions.setStrafing(0.0F);
         this.actions.setSprinting(false);
-        this.actions.lookAt(aim);
-        if (!this.actions.isRunning(ActionPack.Type.ATTACK)) {
+        this.actions.turnTo(aim, ActionPack.Turn.STEADY);
+        if (!this.lookingAt(this.getEyePosition().add(this.getLookAngle().scale(this.blockInteractionRange())))
+                .equals(front)) {
+            this.actions.stop(ActionPack.Type.ATTACK); // still turning to it
+        } else if (!this.actions.isRunning(ActionPack.Type.ATTACK)) {
             this.actions.start(ActionPack.Type.ATTACK, ActionPack.Action.continuous());
         }
         return true;

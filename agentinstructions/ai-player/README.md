@@ -56,6 +56,8 @@ level 2 (cheats on).
 | `/aiplayer status NAME` | its goals, plan, current task and what Claude has cost |
 | `/aiplayer think NAME true\|false` | starts or stops Claude; the body stays |
 | `/aiplayer pvp NAME true\|false` | lets it attack real players (off by default) |
+| `/aiplayer human NAME true\|false` | moves like a person (on by default) or exactly |
+| `/aiplayer lesson [NAME] TEXT` | writes down what you think of how it plays, with everything that was going on: [lessons](lessons.md) |
 | `/aiplayer do NAME JSON` | gives it one order yourself, without Claude |
 | `/aiplayer stop NAME` | drops its current task and the queue |
 | `/aiplayer remove NAME` | takes it out of the world; it is saved |
@@ -102,6 +104,7 @@ about $0.10. It rests when every goal is done, and stops after three failures in
 | Page | What is in it |
 | --- | --- |
 | [fighting-and-reflexes.md](fighting-and-reflexes.md) | Attack lists, the tactics Claude can change in a fight, and what the body does without being told. |
+| [lessons.md](lessons.md) | How your remarks while playing, and its deaths, are written down for whoever improves the code. |
 | [models-and-sessions.md](models-and-sessions.md) | When each model is asked, what it is sent, and how the mod runs and secures Claude. |
 | [pathfinding.md](pathfinding.md) | A small Baritone: A* over a player's moves, with digging and bridging weighed against walking. |
 | [testing-and-roadmap.md](testing-and-roadmap.md) | What was tried and how it went, what nobody has tried, and what an AI player cannot do yet. |

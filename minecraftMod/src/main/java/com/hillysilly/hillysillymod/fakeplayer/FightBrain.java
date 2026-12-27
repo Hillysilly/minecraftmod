@@ -306,7 +306,7 @@ public class FightBrain {
         float turn = this.difficulty.turnSpeed;
         float yaw = this.bot.getYRot() + Mth.clamp(Mth.wrapDegrees(wantYaw - this.bot.getYRot()), -turn, turn);
         float pitch = this.bot.getXRot() + Mth.clamp(wantPitch - this.bot.getXRot(), -turn, turn);
-        this.pack.look(yaw, pitch);
+        this.pack.turnTo(yaw, pitch, ActionPack.Turn.STEADY); // the error is in there already
     }
 
     // ---- moving ----------------------------------------------------------

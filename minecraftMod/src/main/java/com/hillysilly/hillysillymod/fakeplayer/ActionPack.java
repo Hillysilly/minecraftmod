@@ -87,7 +87,21 @@ public class ActionPack {
         }
     }
 
+    /** How to turn, for a player with {@link #setHuman a human hand}; anybody else is simply there. */
+    public enum Turn {
+        /** Out walking, or looking about. */
+        EASY,
+        /** In a hurry. */
+        QUICK,
+        /** Quick, and then exactly on it: digging and shooting. */
+        STEADY
+    }
+
     private final FakePlayer player;
+    private final Camera camera;
+    private boolean human;
+    /** When its hand is on what it last took hold of. */
+    private int handsAt;
     private final Map<Type, Running> actions = new EnumMap<>(Type.class);
 
     private float forward;
@@ -104,6 +118,7 @@ public class ActionPack {
 
     ActionPack(FakePlayer player) {
         this.player = player;
+        this.camera = new Camera(player);
     }
 
     // ---- commands -------------------------------------------------------
@@ -262,7 +277,57 @@ public class ActionPack {
         }
     }
 
+    /** Whether it turns its head and handles things at a human pace. Off for a plain fake player. */
+    public void setHuman(boolean human) {
+        this.human = human;
+    }
+
+    public boolean isHuman() {
+        return this.human;
+    }
+
+    /** One tick of turning this way; call it every tick. At once without a human hand. */
+    public void turnTo(float yRot, float xRot, Turn turn) {
+        if (!this.human) {
+            this.look(yRot, xRot);
+            return;
+        }
+        float[] now = this.camera.toward(yRot, xRot, turn);
+        this.look(now[0], now[1]);
+    }
+
+    public void turnTo(Vec3 point, Turn turn) {
+        Vec3 d = point.subtract(this.player.getEyePosition());
+        this.turnTo((float) (Mth.atan2(d.z, d.x) * Mth.RAD_TO_DEG) - 90.0F,
+            (float) -(Mth.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)) * Mth.RAD_TO_DEG), turn);
+    }
+
+    /** Whether {@link #turnTo} had got to within so many degrees. */
+    public boolean facing(float within) {
+        return !this.human || this.camera.left() <= within;
+    }
+
+    /** Walks this way over the ground whichever way it faces, with the eight ways the keys allow. */
+    public void walk(double x, double z, boolean sprint) {
+        double length = Math.sqrt(x * x + z * z);
+        if (length < 1.0E-4) {
+            this.forward = 0.0F;
+            this.strafing = 0.0F;
+            this.setSprinting(false);
+            return;
+        }
+        float yaw = this.player.getYRot() * Mth.DEG_TO_RAD;
+        double ahead = (-Mth.sin(yaw) * x + Mth.cos(yaw) * z) / length;
+        double left = (Mth.cos(yaw) * x + Mth.sin(yaw) * z) / length;
+        this.forward = Math.abs(ahead) < 0.38 ? 0.0F : (float) Math.signum(ahead);
+        this.strafing = Math.abs(left) < 0.38 ? 0.0F : (float) Math.signum(left);
+        this.setSprinting(sprint && this.forward > 0.0F);
+    }
+
     public void hotbar(int slot) {
+        if (this.human && slot != this.player.getInventory().getSelectedSlot()) {
+            this.handsAt = this.player.tickCount + 1 + this.player.getRandom().nextInt(3);
+        }
         this.player.connection.handleSetCarriedItem(new ServerboundSetCarriedItemPacket(slot));
     }
 
@@ -313,13 +378,14 @@ public class ActionPack {
 
         // Use first: a click that used something isn't also an attack.
         boolean used = false;
+        boolean fumbling = this.human && this.player.tickCount < this.handsAt;
         Running use = this.actions.get(Type.USE);
-        if (use != null) {
+        if (use != null && !fumbling) {
             used = this.run(Type.USE, use);
         }
         for (Type type : Type.values()) {
             Running running = this.actions.get(type);
-            if (running == null || type == Type.USE || type == Type.ATTACK && used) {
+            if (running == null || type == Type.USE || type == Type.ATTACK && (used || fumbling)) {
                 continue;
             }
             this.run(type, running);

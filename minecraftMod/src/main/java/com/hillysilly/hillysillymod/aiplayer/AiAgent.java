@@ -121,6 +121,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     private int troubles;
     private int waitUntil;
     private final Map<String, Float> damage = new TreeMap<>();
+    private final BlackBox box = new BlackBox(this);
 
     AiAgent(MinecraftServer server, McpServer mcp, String name, ServerLevel level, Vec3 pos, float yRot) {
         this.server = server;
@@ -147,6 +148,10 @@ public final class AiAgent implements ClaudeSession.Listener {
         return this.server;
     }
 
+    BlackBox box() {
+        return this.box;
+    }
+
     /** Its player, or null between a death and the respawn. */
     @Nullable AiPlayer body() {
         return this.body;
@@ -155,6 +160,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     // ---- orders from its owner -----------------------------------------------
 
     void setMission(String mission) {
+        this.box.note("new mission", mission);
         this.memory.setMission(mission);
         this.think(true);
         this.askStrategist("Your owner has given you something new to do: " + mission);
@@ -162,6 +168,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     }
 
     void tell(String who, String message) {
+        this.box.note(who + " tells it", message);
         this.askStrategist(who + " tells you: " + message + " (The operator heard it too and does the answering.)");
 
         this.operator.event(who + " says to you: " + message);
@@ -170,6 +177,7 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     /** Something said in chat with its name in it. */
     void heard(String who, String message) {
+        this.box.note(who + " in chat", message);
         this.operator.event(who + " said in chat: " + message);
         this.operator.eager = true;
     }
@@ -263,10 +271,12 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     void event(String event) {
         LOGGER.debug("{}: {}", this.name, event);
+        this.box.note("event", event);
         this.operator.event(event);
     }
 
     void taskOver(Task task, boolean done) {
+        this.box.note(done ? "task finished" : "task FAILED", task.describe() + ": " + task.result());
         LOGGER.info("{}: {} {}: {}", this.name, done ? "finished" : "FAILED", task.describe(), task.result());
         this.operator.event((done ? "Finished: " : "FAILED: ") + task.describe() + ": " + task.result());
         if (this.body != null && this.body.idle()) {
@@ -277,10 +287,12 @@ public final class AiAgent implements ClaudeSession.Listener {
     void hurt(@Nullable Entity by, DamageSource source, float amount) {
         String from = by == null ? source.getMsgId() : by.getDisplayName().getString();
         this.damage.merge(from, amount, Float::sum);
+        this.box.note("hurt", String.format(Locale.ROOT, "%.1f by %s (%s)", amount, from, source.getMsgId()));
     }
 
     void died(String how, BlockPos where) {
         LOGGER.info("{} died: {}", this.name, how);
+        this.box.save(how, null, "");
         this.fallen = this.body;
         this.body = null;
         this.respawnAt = this.server.getTickCount() + RESPAWN_TICKS;
@@ -303,6 +315,7 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     /** False once its player has left for good (kicked, say), and it should be forgotten. */
     boolean tick() {
+        this.box.tick();
         int now = this.server.getTickCount();
         if (this.body == null) {
             if (now >= this.respawnAt) {
@@ -366,6 +379,7 @@ public final class AiAgent implements ClaudeSession.Listener {
         mind.eager = false;
         mind.lastSent = now;
         mind.toldRevision = this.memory.revision();
+        this.box.told(mind.label(), message);
         mind.session.send(message);
     }
 
@@ -451,6 +465,7 @@ public final class AiAgent implements ClaudeSession.Listener {
         mind.cost += turn.cost();
         mind.lastMillis = turn.millis();
         LOGGER.info("{}'s {} took {} ms: {}", this.name, mind.label(), turn.millis(), turn.text().strip());
+        this.box.note(mind.label() + " is done, after " + turn.millis() + " ms", turn.text());
         if (turn.error()) {
             this.trouble(mind, turn.text());
         } else {
@@ -487,6 +502,7 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     /** Ends both conversations; its player is somebody else's business. */
     void shutDown() {
+        this.box.close();
         this.thinking = false;
         this.forget(this.strategist);
         this.forget(this.operator);

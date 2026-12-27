@@ -28,6 +28,8 @@ import net.minecraftforge.event.server.ServerStoppingEvent;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,6 +49,7 @@ import java.util.regex.Pattern;
  * /aiplayer status NAME           goals, plan, what it is doing, how much Claude it has used
  * /aiplayer think NAME true|false Claude on or off
  * /aiplayer pvp NAME true|false   whether it may attack real players (off at first)
+ * /aiplayer lesson [NAME] TEXT    write down what you think of how it plays, with all that was going on
  * /aiplayer do NAME JSON          give it one order by hand, without Claude: {"do":"goto","x":10,"z":5}
  * /aiplayer stop NAME             drop what it is doing
  * /aiplayer remove NAME           log it out
@@ -135,6 +138,14 @@ public final class AiPlayers {
                     return ok(ctx, agent.name() + (on ? " may attack players"
                         : " may only attack players who attack it"));
                 }))))
+            .then(Commands.literal("human").then(name().then(Commands.argument("on", BoolArgumentType.bool())
+                .executes(ctx -> {
+                    boolean on = BoolArgumentType.getBool(ctx, "on");
+                    body(ctx).actions.setHuman(on);
+                    return ok(ctx, StringArgumentType.getString(ctx, "name") + (on ? " moves like a person"
+                        : " moves like a machine"));
+                }))))
+            .then(Commands.literal("lesson").then(text("text").executes(AiPlayers::lesson)))
             .then(Commands.literal("do").then(name().then(text("order").executes(AiPlayers::order))))
             .then(Commands.literal("stop").then(name().executes(ctx -> {
                 body(ctx).stopTasks();
@@ -199,12 +210,32 @@ public final class AiPlayers {
                 return ok(ctx, AiTools.tactics(body, order).text());
             }
             Task task = Steps.parse(body, order);
+            body.agent().box().note("order by hand", order.toString());
             body.perform(task);
             return ok(ctx, "Started " + task.describe());
         } catch (BadStep | JsonParseException | IllegalStateException | UnsupportedOperationException
                  | NumberFormatException e) {
             return fail(ctx, "That makes no sense: " + e.getMessage());
         }
+    }
+
+    /** About the one it names first, or else the nearest. */
+    private static int lesson(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        String text = StringArgumentType.getString(ctx, "text").strip();
+        AiAgent about = AGENTS.get(key(text.split("[\\s,:]", 2)[0]));
+        if (about == null) {
+            about = AGENTS.values().stream().min(Comparator.comparingDouble(agent -> agent.body() == null
+                || agent.body().level() != source.getLevel() ? Double.MAX_VALUE
+                : agent.body().position().distanceToSqr(source.getPosition()))).orElse(null);
+        }
+        if (about == null) {
+            return fail(ctx, "There is no AI player to say that about.");
+        }
+        Path file = about.box().save(text, source.getPlayer(), source.getTextName());
+        return file == null ? fail(ctx, "It could not be written down; the game's log says why.")
+            : ok(ctx, "Written down about " + about.name() + ", with the last two minutes and the next ten seconds: "
+                + file.getFileName());
     }
 
     // ---- small helpers -----------------------------------------------------------
