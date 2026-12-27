@@ -2,9 +2,12 @@ package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
+import com.hillysilly.hillysillymod.aiplayer.path.Footing;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -37,6 +40,9 @@ public final class AttackTask extends Task {
     private @Nullable LivingEntity target;
     private @Nullable PathFollower path;
     private BlockPos aimed = BlockPos.ZERO;
+    private @Nullable PathFollower firm;
+    private int firmUntil;
+    private int nextFooting;
     private boolean fighting;
     private int quiet;
     private float lastHealth;
@@ -108,6 +114,9 @@ public final class AttackTask extends Task {
             }
             return Status.RUNNING;
         }
+        if (this.findFooting()) {
+            return Status.RUNNING;
+        }
         if (this.path == null) {
             Kit.readyForFight(this.bot);
             this.aimed = this.target.blockPosition();
@@ -115,6 +124,38 @@ public final class AttackTask extends Task {
             this.lastHealth = this.target.getHealth();
         }
         return this.fighting ? this.fight() : this.approach();
+    }
+
+    /** Beside a drop into lava one hit is the end of it, so it takes the fight somewhere else first. True while going. */
+    private boolean findFooting() {
+        if (this.firm != null) {
+            if (this.bot.tickCount < this.firmUntil && this.firm.tick() == PathFollower.Status.MOVING) {
+                return true;
+            }
+            this.firm.halt();
+            this.firm = null;
+            this.path = null;
+            return false;
+        }
+        if (this.bot.tickCount < this.nextFooting || !this.bot.onGround()
+            || this.bot.distanceTo(this.target) > DISENGAGE) {
+            return false;
+        }
+        this.nextFooting = this.bot.tickCount + 40;
+        Footing footing = new Footing(new Terrain(this.bot));
+        BlockPos feet = PathFollower.feet(this.bot);
+        if (!footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), 2)) {
+            return false;
+        }
+        BlockPos spot = footing.firmGround(feet, this.target.blockPosition(), 12, 3);
+        if (spot == null) {
+            return false;
+        }
+        this.bot.stopFighting();
+        this.fighting = false;
+        this.firm = new PathFollower(this.bot, Goal.near(spot, 1.0), PathOptions.WALK_ONLY);
+        this.firmUntil = this.bot.tickCount + 100;
+        return true;
     }
 
     /** Over, but for what they dropped. Not after a mere reflex: there is something else to get back to. */
@@ -229,6 +270,7 @@ public final class AttackTask extends Task {
     public void resume() {
         this.fighting = false;
         this.path = null;
+        this.firm = null;
         if (this.collecting != null) {
             this.collecting.resume();
         }

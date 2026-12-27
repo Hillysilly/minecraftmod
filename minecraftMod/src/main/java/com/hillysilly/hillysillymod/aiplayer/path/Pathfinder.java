@@ -51,7 +51,8 @@ public final class Pathfinder {
     private static final double BRIDGE = 16.0;
     /** Bridging where a fall ends in lava or nothing: worth a good way round. */
     private static final double BRIDGE_DEADLY = 48.0;
-    private static final int DEEP = 40;
+    /** Added beside such a drop: one push is enough. */
+    private static final double EDGE = 10.0;
     private static final double PILLAR = 14.0;
     /** Added to each block mined: turning to it, and the world is better left alone. */
     private static final double BREAK = 4.0;
@@ -73,6 +74,8 @@ public final class Pathfinder {
         @Nullable Node from;
         @Nullable Move move;
         int placed;
+        /** What standing here costs extra; -1 is not looked at yet. */
+        double edge = -1.0;
         /** Moves since its head was last out of the water. */
         int under;
         boolean done;
@@ -92,6 +95,7 @@ public final class Pathfinder {
     }
 
     private final Terrain terrain;
+    private final Footing footing;
     private final Goal goal;
     private final PathOptions options;
     /** Blocks it has to build with. */
@@ -111,6 +115,7 @@ public final class Pathfinder {
 
     public Pathfinder(Terrain terrain, BlockPos start, Goal goal, PathOptions options, int blocks) {
         this.terrain = terrain;
+        this.footing = new Footing(terrain);
         this.goal = goal;
         this.options = options;
         this.blocks = blocks;
@@ -187,7 +192,7 @@ public final class Pathfinder {
             return;
         }
         Node to = this.node(x, y, z);
-        double total = from.cost + cost;
+        double total = from.cost + cost + (to.done ? 0.0 : this.edge(to));
         int placed = from.placed + (move == Move.BRIDGE || move == Move.PILLAR ? 1 : 0);
         int under = this.terrain.at(x, y + 1, z).kind() == Kind.WATER ? from.under + 1 : 0;
         if (to.done || total >= to.cost || placed > this.blocks || under > this.dive) {
@@ -201,22 +206,20 @@ public final class Pathfinder {
         this.open.add(new Open(to, total + to.toGo));
     }
 
-    /** Whether falling from here ends in lava, or nowhere near. */
-    private boolean deadly(int x, int y, int z) {
-        for (int depth = 0; depth < DEEP; depth++) {
-            Cell cell = this.terrain.at(x, y - depth, z);
-            if (cell.floor() || cell.kind() == Kind.WATER) {
-                return false;
-            }
-            if (cell.kind() == Kind.DANGER) {
-                return true;
+    private double edge(Node node) {
+        if (node.edge < 0.0) {
+            node.edge = 0.0;
+            for (int[] side : SIDES) {
+                if (this.footing.deadly(node.x + side[0], node.y, node.z + side[1])) {
+                    node.edge = EDGE;
+                    break;
+                }
             }
         }
-        return true;
+        return node.edge;
     }
 
     private void expand(Node n) {
-
         int x = n.x;
         int y = n.y;
         int z = n.z;
@@ -249,7 +252,7 @@ public final class Pathfinder {
                     if (this.options.mayPlace() && firm
                         && (floor.kind() == Kind.OPEN || floor.kind() == Kind.WATER)) {
                         this.reach(n, nx, y, nz, Move.BRIDGE,
-                            (this.deadly(nx, y - 2, nz) ? BRIDGE_DEADLY : BRIDGE) + clear);
+                            (this.footing.deadly(nx, y - 2, nz) ? BRIDGE_DEADLY : BRIDGE) + clear);
                     }
                 }
             }

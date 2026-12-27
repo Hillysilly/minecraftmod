@@ -191,7 +191,9 @@ final class AiTools implements McpServer.ToolBox {
             place("x!"), place("y!"), place("z!"),
             strings("take", "item ids to take; if you give neither take nor put, everything"),
             strings("put", "item ids to leave in it")));
-        orders.add(order("enter_portal", "Go through the nearest lit portal, Nether or End, within 48 blocks."));
+        orders.add(order("enter_portal", "Go through the nearest lit portal, Nether or End, within 48 blocks. "
+                + "Checks first that you are packed for the Nether.",
+            flag("anyway", "go to the Nether without what it says is missing")));
         orders.add(order("explore", "Walk one way until you see something you are looking for. Much better than goto "
                 + "for finding things.",
             strings("find!", "blocks (coal_ore, #logs, lava), creatures (cow, enderman), structures (village, "

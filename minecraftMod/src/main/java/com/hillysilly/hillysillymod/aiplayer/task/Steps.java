@@ -65,7 +65,8 @@ public final class Steps {
             case "smelt" -> new SmeltTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 0, 0, 640));
             case "open_container" -> new ContainerTask(bot, position(bot, step, "x", "y", "z"), items(step, "take"),
                 items(step, "put"));
-            case "enter_portal" -> new PortalTask(bot);
+            case "enter_portal" -> new PortalTask(bot,
+                step.has("anyway") && step.get("anyway").getAsBoolean());
             case "explore" -> new ExploreTask(bot, strings(step, "find"), direction(bot, step),
                 whole(step, "distance", 256, 16, 4096));
             case "drop_items" -> drop(bot, new ItemFilter(required(step, "item")), whole(step, "keep", 0, 0, 2304));

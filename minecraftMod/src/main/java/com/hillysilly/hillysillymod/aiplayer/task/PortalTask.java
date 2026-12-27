@@ -1,13 +1,18 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import com.hillysilly.hillysillymod.fakeplayer.ActionPack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.monster.piglin.PiglinAi;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -24,14 +29,20 @@ public final class PortalTask extends Task {
     /** Longest it takes from the doorstep: a Nether portal needs four seconds of standing in it. */
     private static final int LIMIT = 300;
 
+    private static final int BLOCKS = 64;
+    private static final int FOOD = 8;
+
+    private final boolean anyway;
     private final ServerLevel from;
+
     private final List<BlockPos> portal = new ArrayList<>();
     private final PathFollower path;
     private boolean there;
     private int ticks;
 
-    public PortalTask(AiPlayer bot) {
+    public PortalTask(AiPlayer bot, boolean anyway) {
         super(bot);
+        this.anyway = anyway;
         this.from = bot.level();
         BlockPos here = bot.blockPosition();
         for (BlockPos pos : BlockPos.betweenClosed(here.offset(-FAR, -24, -FAR), here.offset(FAR, 24, FAR))) {
@@ -64,6 +75,24 @@ public final class PortalTask extends Task {
         }, PathOptions.ANYTHING);
     }
 
+    /** What most often kills in the Nether is going in without these. */
+    private List<String> missing() {
+        List<String> missing = new ArrayList<>();
+        if (!PiglinAi.isWearingSafeArmor(this.bot)
+                && Kit.count(this.bot, stack -> stack.is(ItemTags.PIGLIN_SAFE_ARMOR)) == 0) {
+            missing.add("no gold armour, so every piglin attacks (one piece is enough)");
+        }
+        int blocks = Kit.throwaways(this.bot);
+        if (blocks < BLOCKS) {
+            missing.add("only " + blocks + " cheap blocks to build with (" + BLOCKS + " is safe)");
+        }
+        int food = Kit.count(this.bot, stack -> stack.has(DataComponents.FOOD));
+        if (food < FOOD) {
+            missing.add("only " + food + " food (" + FOOD + " is safe)");
+        }
+        return missing;
+    }
+
     private boolean isPortal(BlockPos pos) {
         return this.from.isLoaded(pos) && (this.from.getBlockState(pos).is(Blocks.NETHER_PORTAL)
             || this.from.getBlockState(pos).is(Blocks.END_PORTAL));
@@ -78,6 +107,14 @@ public final class PortalTask extends Task {
         }
         if (this.portal.isEmpty()) {
             return this.failed("there is no lit portal within " + FAR + " blocks");
+        }
+        if (!this.anyway && !this.there && this.from.dimension() == Level.OVERWORLD
+                && this.from.getBlockState(this.portal.getFirst()).is(Blocks.NETHER_PORTAL)) {
+            List<String> missing = this.missing();
+            if (!missing.isEmpty()) {
+                return this.failed("not going to the Nether yet: it has " + String.join(", ", missing)
+                    + ". Get those first, or give \"anyway\": true");
+            }
         }
         if (isPortal(this.bot.blockPosition()) || this.there) {
             this.there = true;
