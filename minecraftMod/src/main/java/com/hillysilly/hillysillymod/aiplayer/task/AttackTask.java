@@ -16,6 +16,7 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.hoglin.HoglinBase;
+import net.minecraft.world.entity.player.Player;
 
 import org.jspecify.annotations.Nullable;
 
@@ -36,6 +37,9 @@ public final class AttackTask extends Task {
     private static final double DISENGAGE = 11.0;
     /** Ticks in a fight without either side being hurt before trying another way in. */
     private static final int STALEMATE = 200;
+    /** Ticks without hurting it, or getting any nearer, before it is out of reach: by reflex, and when ordered. */
+    private static final int VAIN_REFLEX = 160;
+    private static final int VAIN = 500;
 
     private final List<Targets> targets;
     private final double radius;
@@ -52,6 +56,11 @@ public final class AttackTask extends Task {
     private int quiet;
     private float lastHealth;
     private int killed;
+    /** How near it has been to the target, how healthy that was, and for how long neither has changed. */
+    private double nearest = Double.MAX_VALUE;
+    private float weakest = Float.MAX_VALUE;
+    private int vain;
+    private String outOfReach = "";
     private boolean reflex;
     private @Nullable CollectTask collecting;
     private int picked;
@@ -104,7 +113,8 @@ public final class AttackTask extends Task {
             this.picking = null;
             this.path = null;
         }
-        if (this.target != null && !this.target.isAlive()) {
+        if (this.target != null && !this.target.isAlive()
+            && !(this.target instanceof Player player && !this.bot.agent().killed(player))) { // that one only left the game
             this.killed++;
             boolean boss = this.target instanceof EnderDragon;
             this.drop();
@@ -116,6 +126,7 @@ public final class AttackTask extends Task {
                 return Status.RUNNING;
             }
         } else if (this.target != null && (this.target.isRemoved() || this.target.level() != this.bot.level()
+            || !this.bot.agent().mayFight(this.target) // they made up
             || !(this.target instanceof EnderDragon)
                 && this.bot.distanceTo(this.target) > this.radius * 1.5 + 8.0)) {
 
@@ -130,7 +141,13 @@ public final class AttackTask extends Task {
             if (this.target == null) {
                 String none = "no " + this.names() + " left within " + (int) this.radius + " blocks";
                 return this.killed > 0 ? this.spoils("killed " + this.killed + "; " + none)
-                    : this.failed(this.given.isEmpty() ? none : "could not get to any " + this.names());
+                    : this.failed(this.given.isEmpty() ? none : "could not get to any " + this.names() + this.outOfReach);
+            }
+            this.nearest = Double.MAX_VALUE;
+            this.weakest = Float.MAX_VALUE;
+            this.vain = 0;
+            if (!this.reflex) {
+                this.bot.ignored().heed(this.target);
             }
         }
         if (!(this.target instanceof EnderMan)) {
@@ -155,6 +172,10 @@ public final class AttackTask extends Task {
             }
             return Status.RUNNING;
         }
+        if (!(this.target instanceof EnderMan) && this.inVain()) {
+            this.giveUpOn(this.target);
+            return Status.RUNNING;
+        }
         if (this.findFooting()) {
             return Status.RUNNING;
         }
@@ -171,10 +192,30 @@ public final class AttackTask extends Task {
         if (this.path == null) {
             Kit.readyForFight(this.bot);
             this.aimed = this.target.blockPosition();
-            this.path = new PathFollower(this.bot, Goal.near(this.aimed, 2.0), PathOptions.ANYTHING).bold();
+            // Hitting back is no reason to dig or build: if it can't be walked to, it can't walk here either.
+            this.path = new PathFollower(this.bot, Goal.near(this.aimed, 2.0),
+                this.reflex ? PathOptions.WALK_ONLY : PathOptions.ANYTHING).bold();
             this.lastHealth = this.target.getHealth();
         }
         return this.fighting ? this.fight() : this.approach();
+    }
+
+    /** Whether the fight is getting anywhere: something in between may let them see each other and no more. */
+    private boolean inVain() {
+        double distance = this.bot.distanceTo(this.target);
+        if (distance < this.nearest - 1.0 || this.target.getHealth() < this.weakest - 0.01F) {
+            this.nearest = Math.min(this.nearest, distance);
+            this.weakest = Math.min(this.weakest, this.target.getHealth());
+            this.vain = 0;
+        }
+        return ++this.vain > (this.reflex ? VAIN_REFLEX : VAIN);
+    }
+
+    private void giveUpOn(LivingEntity target) {
+        this.given.add(target.getId());
+        this.outOfReach = ". It is out of reach, so it is ignored for a while, unless it comes close";
+        this.bot.ignored().unreachable(target);
+        this.drop();
     }
 
     /** Whether this one is on its list. */
@@ -298,8 +339,7 @@ public final class AttackTask extends Task {
         }
         PathFollower.Status status = this.path.tick();
         if (status == PathFollower.Status.FAILED) {
-            this.given.add(this.target.getId());
-            this.drop();
+            this.giveUpOn(this.target);
         } else if (status == PathFollower.Status.ARRIVED) {
             // Beside it but it can't be seen: let the brain sort out the last step.
             this.bot.fight(this.target, this.bot.tactics());

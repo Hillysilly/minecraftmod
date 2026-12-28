@@ -41,6 +41,14 @@ path to the most promising place found and searches again from there.
 - Mining takes 5 times as long under water, and 25 times when it is also afloat. The search costs it
   so, and it stands on the bottom to dig when it can.
 - From dry land it never digs into water. From inside the water it may: that is the way out.
+- Running water pushes. Digging in it, it swims against the stream, or it would drift off the path, and digs from dry
+  ground instead when there is any.
+
+## When a path fails
+
+- A block that wouldn't break, and a spot where it got stuck, are left out of the next search, so that it doesn't try the
+  very same thing again. After three failures, or 15 seconds without reaching anywhere new, the order fails.
+- The second failure already [tells Haiku](tools-and-scripts.md#when-something-goes-wrong).
 
 ## Moving like a person
 
@@ -60,6 +68,8 @@ of lava and catching itself are always exact and instant, so those still look li
 
 ## Small things that got it stuck
 
+- Beds and slabs are not full blocks. Standing on one it needs more headroom, and from the floor it can't jump onto one
+  that lies on top of a block.
 - Before pillaring it stands within 0.15 blocks of the middle. At 0.2 its shoulder is under the next block, and
   it can't jump.
 - Standing in a mushroom or another plant that a block doesn't replace, it breaks the plant first.
@@ -98,7 +108,8 @@ order fails and says who is in the way. Backing off never leads past the monster
 
 **At the end of the way**, within 8 blocks, whatever is there gets killed, or backed away from if it can't win.
 Hit on the way it fights back, except against archers far off: walking on is the best way out of their range.
-Calm endermen and piglins are left alone.
+Calm endermen and piglins are left alone, and so are monsters that
+[can't get here](fighting-and-reflexes.md#monsters-that-cant-get-here).
 
 ## Edges
 

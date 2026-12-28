@@ -1,7 +1,9 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Furnaces;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -24,10 +26,13 @@ import java.util.function.Predicate;
 
 /**
  * Smelts or cooks something in a furnace nearby or its own (made first, if it
- * has the stone), feeds it fuel, and waits for the lot.
+ * has the stone) and feeds it fuel. Then it waits for the lot, or leaves it to
+ * cook, and {@link Furnaces} remembers that there is something to fetch.
  */
 public final class SmeltTask extends Task {
     private static final int TICKS_EACH = 200;
+    /** Fewer are done before it would have got anywhere. */
+    private static final int WORTH_LEAVING = 2;
     /** What it is willing to burn, the best first. */
     private static final List<Predicate<ItemStack>> FUELS = List.of(stack -> stack.is(Items.COAL),
         stack -> stack.is(Items.CHARCOAL), stack -> stack.is(Items.COAL_BLOCK), tag("planks"), tag("logs"),
@@ -45,9 +50,14 @@ public final class SmeltTask extends Task {
     private @Nullable String ending;
     private boolean worked;
     private int ticks;
+    private final boolean wait;
+    private boolean own;
+    private boolean left_cooking;
 
-    public SmeltTask(AiPlayer bot, ItemFilter wanted, int count) {
+    /** @param wait whether to stand by until it is all done */
+    public SmeltTask(AiPlayer bot, ItemFilter wanted, int count, boolean wait) {
         super(bot);
+        this.wait = wait;
         this.wanted = wanted;
         this.asked = count;
     }
@@ -138,8 +148,13 @@ public final class SmeltTask extends Task {
         if (in.hasItem() && !in.getItem().is(this.input)) {
             menu.clicked(in.index, 0, ContainerInput.QUICK_MOVE, this.bot); // left in there from before
         }
-        if (this.left > 0 && !in.hasItem()) {
-            int moved = this.put(menu, in, stack -> stack.is(this.input), Math.min(this.left, 64));
+        BlockPos pos = this.furnace.pos();
+        if (pos != null) {
+            // Whatever was cooking here from before is seen to along with this.
+            this.own |= this.bot.agent().furnaces().forget(pos) || this.furnace.own();
+        }
+        if (this.left > 0 && in.getItem().getCount() < 64) {
+            int moved = this.put(menu, in, stack -> stack.is(this.input), Math.min(this.left, 64 - in.getItem().getCount()));
             this.left = moved == 0 ? 0 : this.left - moved; // none left, whatever it had counted on
 
         }
@@ -151,7 +166,33 @@ public final class SmeltTask extends Task {
             return this.end(false, "it ran out of fuel; made " + this.smelted + " of " + this.count
                 + ". Coal, charcoal, logs and planks burn");
         }
+        int cooking = in.getItem().getCount();
+        if (!this.wait && pos != null && this.left == 0 && menu.isLit() && cooking >= WORTH_LEAVING) {
+            if (!fuel.hasItem()) {
+                this.refuel(menu, fuel, cooking);
+            }
+            // The one that is burning now lasts for one more at least.
+            if (this.burns(fuel.getItem()) >= (cooking - 1) * TICKS_EACH) {
+                return this.leave(pos, cooking);
+            }
+        }
         return Status.RUNNING;
+    }
+
+    private int burns(ItemStack fuel) {
+        return fuel.isEmpty() ? 0 : fuel.getCount() * this.bot.level().fuelValues().burnDuration(fuel);
+    }
+
+    /** It cooks by itself from here on. */
+    private Status leave(BlockPos pos, int cooking) {
+        this.left_cooking = true;
+        this.bot.closeContainer();
+        String what = ItemFilter.id(this.output);
+        this.bot.agent().furnaces().add(new Furnaces.Batch(this.bot.level().dimension(), pos, what, cooking, this.own));
+        return this.done(cooking + " " + ItemFilter.id(this.input) + " are cooking in the furnace at " + pos.toShortString()
+            + ", ready in about " + cooking * TICKS_EACH / 20 + " s. You fetch the " + what + " by yourself when it is ready "
+            + "and you are near, or when you craft with it. Do something else meanwhile, within 60 blocks or it stops cooking"
+            + (this.smelted > 0 ? "; " + this.smelted + " are done already" : ""));
     }
 
     private boolean refuel(AbstractFurnaceMenu menu, Slot slot, int toSmelt) {
@@ -203,7 +244,7 @@ public final class SmeltTask extends Task {
         if (this.making != null) {
             this.making.stop();
         }
-        if (this.bot.containerMenu instanceof FurnaceMenu menu) {
+        if (!this.left_cooking && this.bot.containerMenu instanceof FurnaceMenu menu) {
             // Nothing is left behind, however suddenly it ends.
             for (int slot : new int[] {AbstractFurnaceMenu.RESULT_SLOT, AbstractFurnaceMenu.INGREDIENT_SLOT,
                     AbstractFurnaceMenu.FUEL_SLOT}) {

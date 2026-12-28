@@ -14,7 +14,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Walks an AI player to a {@link Goal}: searches for a path, plays it out on
@@ -37,7 +39,10 @@ public final class PathFollower {
     /** Ticks one move may take, mining aside, before it is stuck. */
     private static final int MOVE_LIMIT = 60;
     /** Searches in a row that get it nowhere before it gives up. */
-    private static final int MAX_FAILURES = 4;
+    private static final int MAX_FAILURES = 3;
+    /** Ticks without getting anywhere new, mining aside, before it gives up. */
+    private static final int GOING_NOWHERE = 300;
+    private static final int MAX_BEEN = 400;
 
     private static final int FEW_BLOCKS = 32;
     /** Steps it looks ahead for a corner to cut. */
@@ -99,6 +104,11 @@ public final class PathFollower {
     private double nearest = Double.MAX_VALUE;
     private int unafraidUntil;
     private boolean gaveUp;
+    /** What went wrong before, so as not to try the very same thing again: blocks it couldn't break, places it got stuck. */
+    private final Set<BlockPos> hopeless = new HashSet<>();
+    private final Set<BlockPos> shunned = new HashSet<>();
+    private final Set<BlockPos> been = new HashSet<>();
+    private int nowhere;
 
     public PathFollower(AiPlayer bot, Goal goal, PathOptions options) {
         this.bot = bot;
@@ -132,7 +142,15 @@ public final class PathFollower {
         this.closest = Double.MAX_VALUE;
         this.nearest = Double.MAX_VALUE;
         this.failures = 0;
+        this.fresh();
         this.replan();
+    }
+
+    private void fresh() {
+        this.hopeless.clear();
+        this.shunned.clear();
+        this.been.clear();
+        this.nowhere = 0;
     }
 
     /** Forgets the path, e.g. after something else has been moving the player. */
@@ -172,6 +190,7 @@ public final class PathFollower {
     public void restart() {
         this.closest = Double.MAX_VALUE;
         this.failures = 0;
+        this.fresh();
         this.replan();
         this.unblock();
     }
@@ -222,6 +241,17 @@ public final class PathFollower {
             return Status.ARRIVED;
         }
         this.lookOut(feet);
+        if (this.been.size() >= MAX_BEEN) {
+            this.been.clear();
+        }
+        if (this.been.add(feet)) {
+            this.nowhere = 0;
+        } else if (++this.nowhere > GOING_NOWHERE && !this.pushed()) {
+            this.halt();
+            this.problem = (this.problem.isEmpty() ? "" : this.problem + "; ") + "it got nowhere for "
+                + GOING_NOWHERE / 20 + " seconds" + (this.bot.isInWater() ? ", in water" : "");
+            return Status.FAILED;
+        }
         if (this.index >= this.steps.size()) {
             return this.plan(feet, settled);
         }
@@ -289,8 +319,9 @@ public final class PathFollower {
     }
 
     private Pathfinder search(BlockPos from, Goal goal, PathOptions options) {
-        return new Pathfinder(new Terrain(this.bot), from, goal, options,
+        return new Pathfinder(new Terrain(this.bot).without(this.hopeless), from, goal, options,
             options.mayPlace() ? Kit.throwaways(this.bot) : 0)
+            .shunning(this.shunned)
             .fallingHard(this.bot.getHealth() > WELL)
             .avoiding(this.wary && this.bot.tickCount >= this.unafraidUntil ? Foes.near(this.bot) : Foes.NONE);
     }
@@ -444,6 +475,9 @@ public final class PathFollower {
                 }
                 return Status.FAILED;
             }
+            if (this.failures == 2 && !this.problem.isEmpty()) {
+                this.bot.agent().snag(this.problem);
+            }
             this.search = this.search(feet, this.goal, this.options);
         }
         if (this.bot.isInWater()) {
@@ -469,6 +503,9 @@ public final class PathFollower {
 
     private void again(String why) {
         this.problem = why;
+        if (this.index < this.steps.size()) {
+            this.shunned.add(this.steps.get(this.index).to());
+        }
         this.replan();
     }
 
@@ -614,8 +651,13 @@ public final class PathFollower {
                     pack.stop(ActionPack.Type.JUMP); // five times as fast with something underfoot
                 }
                 this.moveTicks--; // mining has its own limit
-
-                if (!this.bot.dig(pos)) {
+                if (this.bot.dig(pos)) {
+                    this.nowhere--;
+                    if (wet) {
+                        this.holdOn(step.from());
+                    }
+                } else {
+                    this.hopeless.add(pos);
                     this.again("it can't break the block at " + pos.toShortString());
                 }
                 return;
@@ -744,6 +786,15 @@ public final class PathFollower {
             .getY() - PathFollower.feet(this.bot).getY();
         pack.turnTo(yaw, Mth.clamp(8.0F - 5.0F * rise, -30.0F, 40.0F), ActionPack.Turn.EASY);
         pack.walk(dx, dz, sprint);
+    }
+
+    /** Against the current, which would carry it off while it mines. */
+    private void holdOn(BlockPos at) {
+        double dx = at.getX() + 0.5 - this.bot.getX();
+        double dz = at.getZ() + 0.5 - this.bot.getZ();
+        if (dx * dx + dz * dz > 0.02) {
+            this.bot.actions.walk(dx, dz, false);
+        }
     }
 
     private void swimUp() {

@@ -23,8 +23,8 @@ import java.util.Set;
  * Kinds of block, by id ({@code iron_ore}, which takes in
  * {@code deepslate_iron_ore}) or tag ({@code #logs}), and finding them.
  *
- * <p>Only blocks with a side showing count as found: an AI player knows about
- * what it could see, not every diamond in the chunk.
+ * <p>Only blocks with a side showing count, and of those an AI player knows the
+ * ones it has seen: {@link com.hillysilly.hillysillymod.aiplayer.Sight}.
  */
 public final class BlockFilter {
     private final List<String> names;
@@ -44,8 +44,14 @@ public final class BlockFilter {
                 throw new BadStep("\"" + name + "\" is not a block id");
             }
             if (tag) {
-                this.tags.add(TagKey.create(Registries.BLOCK, id));
-                continue;
+                TagKey<Block> key = TagKey.create(Registries.BLOCK, id);
+                if (BuiltInRegistries.BLOCK.get(key).isPresent()) {
+                    this.tags.add(key);
+                    continue;
+                }
+                if (!BuiltInRegistries.BLOCK.containsKey(id)) {
+                    throw new BadStep("there is no tag called " + name);
+                }
             }
             if (!BuiltInRegistries.BLOCK.containsKey(id)) {
                 throw new BadStep("there is no block called " + name);
@@ -74,8 +80,17 @@ public final class BlockFilter {
         return state.getBlock() instanceof LiquidBlock && !state.getFluidState().isSource();
     }
 
-    /** Every one of these within reach of a look around, nearest first. Of water and lava, only sources. */
-    public List<BlockPos> find(ServerLevel level, BlockPos from, int radius, int height) {
+    /** Whether these are all ores, which are worth going through caves for. */
+    boolean ores() {
+        return this.tags.isEmpty() && this.blocks.stream()
+            .allMatch(block -> BuiltInRegistries.BLOCK.getKey(block).getPath().endsWith("_ore"));
+    }
+
+    /**
+     * Every one of these round here with a side showing, nearest first. Of water and lava, only sources. Whether an
+     * AI player has seen it is another matter: see {@code Sight}.
+     */
+    public List<BlockPos> exposed(ServerLevel level, BlockPos from, int radius, int height) {
         List<BlockPos> found = new ArrayList<>();
         for (BlockPos pos : BlockPos.betweenClosed(from.offset(-radius, -height, -radius),
                 from.offset(radius, height, radius))) {

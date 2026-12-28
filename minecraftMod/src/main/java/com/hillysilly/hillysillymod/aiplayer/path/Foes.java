@@ -62,7 +62,7 @@ public final class Foes {
     /** Whoever is after it, or will be once it is noticed. */
     public static Foes near(AiPlayer bot) {
         List<Mob> mobs = bot.level().getEntitiesOfClass(Mob.class, bot.getBoundingBox().inflate(RANGE),
-            mob -> mob instanceof Enemy && mob.isAlive() && !(mob instanceof EnderDragon)
+            mob -> mob instanceof Enemy && mob.isAlive() && !(mob instanceof EnderDragon) && !bot.ignored().has(mob)
                 && (mob.getTarget() == bot || !(mob instanceof NeutralMob)));
         if (mobs.isEmpty()) {
             return NONE;

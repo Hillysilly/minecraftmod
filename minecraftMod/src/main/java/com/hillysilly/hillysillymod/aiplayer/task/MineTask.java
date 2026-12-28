@@ -9,12 +9,14 @@ import com.hillysilly.hillysillymod.aiplayer.path.Pathfinder;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import org.jspecify.annotations.Nullable;
 
@@ -41,10 +43,17 @@ import java.util.TreeMap;
 public final class MineTask extends Task {
     private static final double REACH = 4.0;
     /** Blocks in a row it can't get to before it gives up. */
-    private static final int MAX_MISSES = 12;
+    private static final int MAX_MISSES = 5;
     /** Steps it walks to where it can see a block within reach, rather than mine through what is in between. */
     private static final int ROUND = 14;
     private static final int LOOK_ROUND = 1500;
+    /** Places in caves it goes to look for ore from, how far apart, and how far it searches for the next one. */
+    private static final int CAVES = 20;
+    private static final double APART = 7.0;
+    private static final int CAVE_SEARCH = 12_000;
+    /** Rock overhead that makes a place a cave. */
+    private static final int ROOF = 4;
+    private static final int LOOK_EVERY = 10;
 
     /** Where the next block comes from. */
     private interface Source {
@@ -77,6 +86,18 @@ public final class MineTask extends Task {
     private int lava;
     private int noTool;
     private int sunken;
+    /** Left alone because water would come in. */
+    private int flooding;
+    private String trouble = "";
+    /** One it is digging that is in front of the target. */
+    private @Nullable BlockPos inFront;
+    private String nameInFront = "";
+    /** Whether it goes through caves when there is nothing in sight, and where it has looked from. */
+    private boolean caves;
+    private final List<BlockPos> looked = new ArrayList<>();
+    private @Nullable Pathfinder nextCave;
+    private @Nullable PathFollower toCave;
+    private int ticks;
     private int footing;
     /** What the block being mined is, and the ores got so far. */
     private String kind = "";
@@ -107,8 +128,11 @@ public final class MineTask extends Task {
         return new MineTask(bot, pattern);
     }
 
-    public static MineTask kind(AiPlayer bot, BlockFilter kind, int count, int radius) {
-        return new MineTask(bot, kind, count, radius);
+    /** @param caves whether to go through caves for ores that are not in sight */
+    public static MineTask kind(AiPlayer bot, boolean caves, BlockFilter kind, int count, int radius) {
+        MineTask task = new MineTask(bot, kind, count, radius);
+        task.caves = caves && kind.ores();
+        return task;
     }
 
     @Override
@@ -131,11 +155,13 @@ public final class MineTask extends Task {
             this.picking = null;
             this.path = null;
         }
+        if (this.inFront != null && !this.inFront.equals(this.target) && this.gone(this.inFront)) {
+            this.count(this.nameInFront);
+            this.inFront = null;
+        }
         if (this.target != null && this.gone(this.target)) {
-            this.mined++;
-            if (isOre(this.kind)) {
-                this.ores.merge(this.kind, 1, Integer::sum);
-            }
+            this.count(this.kind);
+            this.inFront = this.target.equals(this.inFront) ? null : this.inFront; // counted
             this.misses = 0;
             this.vein = this.target;
             this.target = null;
@@ -153,13 +179,24 @@ public final class MineTask extends Task {
                 return this.finish("its inventory is full");
             }
             if (this.misses >= MAX_MISSES) {
-                return this.finish("it could not get to the rest");
+                return this.finish("it could not get to the rest" + (this.trouble.isEmpty() ? "" : ": " + this.trouble));
             }
-            this.target = this.source.next();
+            this.target = this.toCave == null && this.nextCave == null || this.ticks++ % LOOK_EVERY == 0
+                ? this.source.next() : null;
             this.kind = this.target == null ? "" : name(this.bot.level().getBlockState(this.target));
             if (this.target == null) {
-                return this.finish(this.count > 0 ? "no more in sight" : "");
+                if (this.caves && this.goThroughCaves()) {
+                    return Status.RUNNING;
+                }
+                return this.finish(this.count <= 0 && !this.picky() ? "" : "no more in sight"
+                    + (!this.caves ? "" : this.looked.size() > 1 ? ", having looked through the caves in "
+                        + this.looked.size() + " places" : ", and there is no cave to walk into round here"));
             }
+            if (this.toCave != null) {
+                this.toCave.halt();
+                this.toCave = null;
+            }
+            this.nextCave = null;
             if (this.hadPickaxe && !goodPickaxe(this.bot)
                     && this.bot.level().getBlockState(this.target).requiresCorrectToolForDrops()) {
                 return this.finish("its last pickaxe of stone or better broke; it needs a new one");
@@ -179,7 +216,14 @@ public final class MineTask extends Task {
             this.skip(false);
             return Status.RUNNING;
         }
-        boolean settled = this.bot.onGround() || this.bot.isInWater();
+        boolean wet = this.bot.isInWater();
+        if (!wet && !this.picky() && Terrain.touchesWater(this.bot.level(), this.target)) {
+            this.flooding++;
+            this.skip(false);
+            return Status.RUNNING;
+        }
+        // Never from the water: it takes up to 25 times as long, and a stream carries it off meanwhile.
+        boolean settled = this.bot.onGround() && !wet;
         if (settled && (this.through ? this.bot.inReach(this.target) : this.bot.canHit(this.target))) {
             this.through = true; // now that it has begun
             if (this.path != null) {
@@ -190,7 +234,14 @@ public final class MineTask extends Task {
                 this.footing++;
                 this.skip(false);
             } else if (!this.bot.dig(this.target)) {
-                this.skip(true);
+                this.miss("the " + this.kind + " at " + this.target.toShortString() + " would not break");
+            } else {
+                BlockPos front = this.bot.digFront();
+                if (front != null && !front.equals(this.inFront) && this.source instanceof OfKind kind
+                    && kind.kind.matches(this.bot.level().getBlockState(front))) {
+                    this.inFront = front; // one more of what it is after
+                    this.nameInFront = name(this.bot.level().getBlockState(front));
+                }
             }
             return Status.RUNNING;
         }
@@ -198,22 +249,90 @@ public final class MineTask extends Task {
             return this.lookRound();
         }
         if (this.path == null) {
-            this.path = new PathFollower(this.bot, this.through ? Goal.reach(this.target, REACH)
-                : Goal.hits(this.bot.level(), this.target, REACH), PathOptions.ANYTHING);
+            this.path = new PathFollower(this.bot, Goal.dry(this.bot.level(), this.through ? Goal.reach(this.target, REACH)
+                : Goal.hits(this.bot.level(), this.target, REACH)), PathOptions.ANYTHING);
         }
         PathFollower.Status status = this.path.tick();
         if (status != PathFollower.Status.MOVING && !this.through) {
             this.through = true; // there is no such place, or it doesn't see it from there after all
             this.path = null;
         } else if (status == PathFollower.Status.FAILED) {
-            this.skip(true);
+            this.miss("no dry way to the " + this.kind + " at " + this.target.toShortString() + ", " + this.path.problem());
         }
         return Status.RUNNING;
     }
 
+    /** One it couldn't mine. Once can happen; when it happens again the operator had better know. */
+    private void miss(String why) {
+        this.trouble = why;
+        this.skip(true);
+        if (this.misses == 2) {
+            this.bot.agent().snag(why);
+        }
+    }
+
+    /**
+     * Nothing in sight: on to the nearest place under the rock that it can
+     * walk to and hasn't looked round from, which leads it through a cave bit
+     * by bit. False once there is none, or it has been to enough of them.
+     */
+    private boolean goThroughCaves() {
+        if (this.toCave != null) {
+            if (this.toCave.tick() == PathFollower.Status.MOVING) {
+                return true;
+            }
+            this.toCave.halt();
+            this.toCave = null;
+            this.looked.add(this.bot.blockPosition());
+            return true; // and look
+        }
+        if (this.nextCave == null) {
+            if (this.looked.isEmpty()) {
+                this.looked.add(this.bot.blockPosition());
+            }
+            if (this.looked.size() > CAVES) {
+                return false;
+            }
+            if (!this.bot.onGround() && !this.bot.isInWater()) {
+                return true; // on its way down
+            }
+            this.nextCave = new Pathfinder(new Terrain(this.bot), PathFollower.feet(this.bot), this.unseenCave(),
+                PathOptions.WALK_ONLY, 0).atMost(CAVE_SEARCH);
+        }
+        if (!this.nextCave.run(LOOK_ROUND)) {
+            return true;
+        }
+        Pathfinder.Path way = this.nextCave.path();
+        this.nextCave = null;
+        if (way == null || way.steps().isEmpty()) {
+            return false;
+        }
+        BlockPos to = way.steps().getLast().to();
+        this.looked.add(to); // whether or not it gets there
+        this.toCave = new PathFollower(this.bot, Goal.near(to, 1.5), PathOptions.WALK_ONLY);
+        return true;
+    }
+
+    private Goal unseenCave() {
+        ServerLevel level = this.bot.level();
+        List<BlockPos> looked = List.copyOf(this.looked);
+        return Goal.dry(level, new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                return y < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - ROOF
+                    && looked.stream().allMatch(place -> place.distToCenterSqr(x + 0.5, y + 0.5, z + 0.5) > APART * APART);
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return 0.0; // whichever is nearest
+            }
+        });
+    }
+
     /** In reach, but behind something: a few steps to one side may be all it takes. */
     private Status lookRound() {
-        Goal goal = Goal.hits(this.bot.level(), this.target, REACH);
+        Goal goal = Goal.dry(this.bot.level(), Goal.hits(this.bot.level(), this.target, REACH));
         if (this.around == null) {
             this.bot.actions.stopAll();
             this.around = new Pathfinder(new Terrain(this.bot), PathFollower.feet(this.bot), goal,
@@ -242,6 +361,13 @@ public final class MineTask extends Task {
 
     private static boolean isOre(String name) {
         return name.endsWith("_ore") || name.equals("ancient_debris");
+    }
+
+    private void count(String kind) {
+        this.mined++;
+        if (isOre(kind)) {
+            this.ores.merge(kind, 1, Integer::sum);
+        }
     }
 
     private boolean gone(BlockPos pos) {
@@ -281,6 +407,9 @@ public final class MineTask extends Task {
         if (this.footing > 0) {
             report += ", left " + this.footing + " it was standing on, with a deadly drop, lava or a portal below";
         }
+        if (this.flooding > 0) {
+            report += ", left " + this.flooding + " with water behind them";
+        }
         if (this.noTool > 0) {
             report += this.source instanceof InPattern
                 ? "; " + this.noTool + " of them slow and dropping nothing, for want of a good enough tool"
@@ -298,6 +427,8 @@ public final class MineTask extends Task {
     public void resume() {
         this.path = null;
         this.around = null;
+        this.nextCave = null;
+        this.toCave = null;
         this.through = !this.picky();
         if (this.picking != null) {
             this.picking.resume();
@@ -312,7 +443,8 @@ public final class MineTask extends Task {
         return "mining " + this.source.describe() + ", " + this.mined
             + (this.count > 0 ? " of " + this.count : "") + " done"
             + (this.noTool > 0 ? " (" + this.noTool + " need a better tool than it has)" : "")
-            + (this.sunken > 0 ? " (left out " + this.sunken + " under water)" : "")
+            + (this.sunken > 0 ? " (left out " + this.sunken + " in or beside water)" : "")
+            + (this.toCave != null || this.nextCave != null ? ", looking through caves" : "")
             + (this.collecting != null ? ", picking up" : "");
 
     }
@@ -426,7 +558,9 @@ public final class MineTask extends Task {
             if (this.last != null) {
                 BlockPos best = null;
                 for (BlockPos pos : BlockPos.betweenClosed(this.last.offset(-1, -1, -1), this.last.offset(1, 1, 1))) {
-                    if (this.good(pos) && (best == null || this.bother(pos) < this.bother(best))) {
+                    // Those at an angle only if they show: it doesn't know what is behind the rock.
+                    if (this.good(pos) && (pos.distManhattan(this.last) <= 1
+                        || BlockFilter.exposed(MineTask.this.bot.level(), pos)) && (best == null || this.bother(pos) < this.bother(best))) {
                         best = pos.immutable();
                     }
                 }
@@ -436,9 +570,8 @@ public final class MineTask extends Task {
             }
             this.found.removeIf(pos -> !this.good(pos));
             if (this.found.isEmpty()) {
-                BlockPos here = MineTask.this.bot.blockPosition();
-                this.found = this.kind.find(MineTask.this.bot.level(), here, this.radius,
-                    Math.min(this.radius, 24));
+                this.found = MineTask.this.bot.agent().sight().find(MineTask.this.bot, this.kind, this.radius,
+                    Math.min(this.radius, 24), 64);
                 this.found.removeIf(pos -> !this.good(pos));
                 this.found = new ArrayList<>(this.found);
                 this.found.sort(Comparator.comparingDouble(this::bother));
@@ -474,8 +607,10 @@ public final class MineTask extends Task {
                 MineTask.this.skipped.add(pos.immutable());
                 return false;
             }
-            // Mining takes 25 times as long afloat: longer than a breath, for anything as hard as ore.
-            if (MineTask.this.bot.level().getFluidState(pos.above()).is(FluidTags.WATER)) {
+            // Water comes in after it, and then it is in for a swim. Ore and wood are worth that; stone is everywhere.
+            boolean worth = isOre(name(state)) || state.is(BlockTags.LOGS);
+            if (MineTask.this.bot.level().getFluidState(pos.above()).is(FluidTags.WATER)
+                || !worth && Terrain.touchesWater(MineTask.this.bot.level(), pos)) {
                 MineTask.this.sunken++;
                 MineTask.this.skipped.add(pos.immutable());
                 return false;

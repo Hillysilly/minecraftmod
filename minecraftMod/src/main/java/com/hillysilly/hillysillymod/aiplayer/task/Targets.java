@@ -22,7 +22,7 @@ public record Targets(String name, BiPredicate<AiPlayer, LivingEntity> test) {
         return new Targets(target.getDisplayName().getString(), (bot, entity) -> entity == target);
     }
 
-    static Targets parse(String text) {
+    public static Targets parse(String text) {
         String wanted = text.strip();
         if (wanted.startsWith("#")) {
             try {
@@ -59,7 +59,7 @@ public record Targets(String name, BiPredicate<AiPlayer, LivingEntity> test) {
             .equals(kind.contains(":") ? kind : "minecraft:" + kind);
     }
 
-    boolean matches(AiPlayer bot, LivingEntity entity) {
+    public boolean matches(AiPlayer bot, LivingEntity entity) {
         if (entity == bot || !entity.isAlive() || entity.isRemoved()
             || entity instanceof Player player && (player.isCreative() || player.isSpectator())) {
             return false;

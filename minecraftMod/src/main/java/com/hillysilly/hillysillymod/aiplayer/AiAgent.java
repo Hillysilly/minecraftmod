@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -58,6 +59,10 @@ import java.util.TreeMap;
 public final class AiAgent implements ClaudeSession.Listener {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int RESPAWN_TICKS = 100;
+    /** Soonest it is told again that something is going wrong. */
+    private static final int SNAG_TICKS = 200;
+    /** How long an order that failed is not worth giving again in the same place. */
+    private static final int FAILED_TICKS = 600;
     /** Soonest an update follows the last when something has just happened. */
     private static final int EAGER_TICKS = 20;
     private static final int STRATEGIST_GAP_TICKS = 200;
@@ -79,6 +84,8 @@ public final class AiAgent implements ClaudeSession.Listener {
         @Nullable ClaudeSession session;
         @Nullable String token;
         int toldRevision;
+        /** The last line of chat it knows of. */
+        int toldChat;
         int lastSent = Integer.MIN_VALUE / 2;
         boolean eager;
         int turns;
@@ -118,8 +125,14 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     /** Whether Claude is running it. Off until it has been given something to do. */
     private boolean thinking;
-    /** Whether it may attack real players who haven't attacked it. */
-    private boolean pvp;
+    /** Whether Claude answers when talked to although it isn't thinking: since somebody did, until told to be quiet. */
+    private boolean talking;
+    /** Whether somebody is waiting for an answer. */
+    private boolean spokenTo;
+    /** Told not to think, or in trouble: then talking to it does nothing. */
+    private boolean silenced;
+    private Quarrels quarrels = Quarrels.PROVOKED;
+    private @Nullable ServerPlayer lastKill;
     private int troubles;
     private int waitUntil;
     private final Map<String, Float> damage = new TreeMap<>();
@@ -127,6 +140,23 @@ public final class AiAgent implements ClaudeSession.Listener {
     private boolean bed;
     private final BlackBox box = new BlackBox(this);
     private final TalkLog talk = new TalkLog(this);
+    private final Sight sight = new Sight();
+    private final Furnaces furnaces = new Furnaces();
+    /** The order that last failed, when and where. */
+    private @Nullable Task failed;
+    private int failedAt;
+    private BlockPos failedPos = BlockPos.ZERO;
+    private int snaggedAt = Integer.MIN_VALUE / 2;
+    private final Conversation conversation = new Conversation(this);
+
+    /** Which real players it may attack. Whoever attacks it is always fair game. */
+    enum Quarrels {
+        /** Nobody else. */
+        NEVER,
+        /** And whoever it has made an enemy of, over something said or done. */
+        PROVOKED,
+        ANYONE
+    }
 
     AiAgent(MinecraftServer server, McpServer mcp, String name, ServerLevel level, Vec3 pos, float yRot) {
         this.server = server;
@@ -158,6 +188,14 @@ public final class AiAgent implements ClaudeSession.Listener {
         return this.box;
     }
 
+    public Furnaces furnaces() {
+        return this.furnaces;
+    }
+
+    public Sight sight() {
+        return this.sight;
+    }
+
     TalkLog talk() {
         return this.talk;
     }
@@ -169,7 +207,9 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     // ---- orders from its owner -----------------------------------------------
 
-    void setMission(String mission) {
+    /** @param from null for the server's own console */
+    void setMission(@Nullable ServerPlayer from, String mission) {
+        this.ownedBy(from);
         this.box.note("new mission", mission);
         this.talk.game("new mission: " + mission);
         this.memory.setMission(mission);
@@ -178,25 +218,45 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.operator.event("Your owner has given you something new to do; a plan is on its way.");
     }
 
-    void tell(String who, String message) {
+    void tell(@Nullable ServerPlayer from, String who, String message) {
+        this.ownedBy(from);
         this.box.note(who + " tells it", message);
         this.talk.game(who + " tells it: " + message);
-        this.askStrategist(who + " tells you: " + message + " (The operator heard it too and does the answering.)");
-
-        this.operator.event(who + " says to you: " + message);
+        this.askStrategist("Your owner, " + who + ", tells you: " + message
+            + " (The operator heard it too and does the answering.)");
+        this.operator.event("Your owner, " + who + ", tells you, and means it: " + message);
         this.operator.eager = true;
     }
 
-    /** Something said in chat with its name in it. */
-    void heard(String who, String message) {
-        this.box.note(who + " in chat", message);
-        this.talk.game(who + " says in chat: " + message);
-        this.operator.event(who + " said in chat: " + message);
-        this.operator.eager = true;
+    /** Whoever gives it orders with the command is its owner, so that it knows them in chat. */
+    private void ownedBy(@Nullable ServerPlayer from) {
+        if (from != null && !from.getGameProfile().name().equals(this.memory.owner())) {
+            this.memory.setOwner(from.getGameProfile().name());
+        }
+    }
+
+    /**
+     * Something a player said in chat. Unlike a mission or {@link #tell} it is
+     * only talk: what comes of it is up to the operator.
+     *
+     * @param others the names of the other AI players
+     */
+    void heard(ServerPlayer who, String message, List<String> others) {
+        Conversation.Meant meant = this.conversation.heard(who, message, others);
+        this.box.note(who.getGameProfile().name() + " in chat", message);
+        this.talk.game(who.getGameProfile().name() + " says in chat"
+            + (meant == Conversation.Meant.OVERHEARD ? " (overheard)" : "") + ": " + message);
+        if (meant != Conversation.Meant.OVERHEARD) {
+            this.operator.eager = true;
+            this.spokenTo = true;
+            this.talking |= !this.silenced;
+        }
     }
 
     void think(boolean on) {
         this.thinking = on;
+        this.silenced = !on;
+        this.talking = false;
         this.troubles = 0;
         this.waitUntil = 0;
         if (on) {
@@ -211,17 +271,58 @@ public final class AiAgent implements ClaudeSession.Listener {
         return this.thinking;
     }
 
-    void setPvp(boolean pvp) {
-        this.pvp = pvp;
+    void setQuarrels(Quarrels quarrels) {
+        this.quarrels = quarrels;
     }
 
-    /** Real people are off limits unless allowed, or unless they started it. */
+    Quarrels quarrels() {
+        return this.quarrels;
+    }
+
+    /** Real people are off limits unless allowed, unless they started it, or unless it has fallen out with them. */
     public boolean mayFight(LivingEntity target) {
-        return !AiPlayer.isPerson(target) || this.pvp
-            || this.body != null && target instanceof Player player && this.body.attackedBy(player);
+        return !AiPlayer.isPerson(target) || !(target instanceof Player player) || this.quarrels == Quarrels.ANYONE
+            || this.body != null && this.body.attackedBy(player)
+            || this.quarrels == Quarrels.PROVOKED
+                && this.memory.feeling(player.getGameProfile().name()) == AiMemory.Feeling.ENEMY;
     }
 
+    /** What it thinks of a player from now on. Null, or why not. */
+    @Nullable String feel(ServerPlayer who, AiMemory.Feeling feeling, String why) {
+        String name = who.getGameProfile().name();
+        if (feeling == AiMemory.Feeling.ENEMY && !this.conversation.heardLately()
+            && (this.body == null || !this.body.attackedBy(who))) {
+            return "nobody has said or done anything to you lately";
+        }
+        String problem = this.memory.feel(name, feeling, why);
+        if (problem == null && feeling != AiMemory.Feeling.ENEMY && this.body != null) {
+            this.body.forgive(who);
+        }
+        return problem;
+    }
+
+    /** Whether this very body of a player died by its hand. */
+    public boolean killed(Player player) {
+        return player == this.lastKill;
+    }
+
+    /** It killed a player. That settles a quarrel, or it would be waiting for them by their bed. */
+    void hasKilled(ServerPlayer player) {
+        this.lastKill = player;
+        String name = player.getGameProfile().name();
+        if (this.memory.feeling(name) == AiMemory.Feeling.ENEMY) {
+            this.memory.feel(name, AiMemory.Feeling.WARY, "you had a quarrel and killed them, which settled it");
+            this.event("You killed " + name + ". That settles it, unless they start again");
+        }
+    }
+
+    /** From a script. */
     public void say(String text) {
+        this.say(AiTools.Role.OPERATOR, text);
+    }
+
+    void say(AiTools.Role by, String text) {
+        this.conversation.said(by, text);
         String line = text.strip().replaceAll("\\s+", " ");
         if (line.length() > MAX_SAID) {
             line = line.substring(0, MAX_SAID);
@@ -303,9 +404,37 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.talk.game((done ? "finished " : "FAILED ") + task.describe() + ": " + task.result());
         LOGGER.info("{}: {} {}: {}", this.name, done ? "finished" : "FAILED", task.describe(), task.result());
         this.operator.event((done ? "Finished: " : "FAILED: ") + task.describe() + ": " + task.result());
-        if (this.body != null && this.body.idle()) {
+        // A failure can't wait: what is queued after it mostly counted on it.
+        if (!done || this.body != null && this.body.idle()) {
             this.operator.eager = true;
         }
+        if (!done && this.body != null) {
+            this.failed = task;
+            this.failedAt = this.server.getTickCount();
+            this.failedPos = this.body.blockPosition();
+        }
+    }
+
+    /** Whether this very order failed a moment ago, about here, so that giving it again would do the same. */
+    boolean justFailed(@Nullable Task task) {
+        return task != null && task == this.failed && this.server.getTickCount() - this.failedAt < FAILED_TICKS
+            && this.body != null && this.body.blockPosition().closerThan(this.failedPos, 6.0);
+    }
+
+    /**
+     * Something it tried went wrong twice. It goes on trying other ways, but
+     * the operator hears of it now instead of when it has given up.
+     */
+    public void snag(String what) {
+        int now = this.server.getTickCount();
+        if (now - this.snaggedAt < SNAG_TICKS || this.body == null || this.body.idle()) {
+            return;
+        }
+        this.snaggedAt = now;
+        this.talk.game("having trouble: " + what);
+        this.event("HAVING TROUBLE with " + this.body.doing() + ": " + what + ". You are still trying other ways; if you "
+            + "know better, give another order now");
+        this.operator.eager = true;
     }
 
     void hurt(@Nullable Entity by, DamageSource source, float amount) {
@@ -374,13 +503,19 @@ public final class AiAgent implements ClaudeSession.Listener {
             this.shutDown();
             return false;
         }
-        if (!this.thinking || now < this.waitUntil || !this.watched()) {
+        if (!this.thinking && !this.talking || now < this.waitUntil || !this.watched()) {
+            return true;
+        }
+        if (!this.thinking) {
+            // Only talking: it answers, and does what it agreed to, but the goals rest.
+            this.consider(this.operator, now, Config.aiUpdateSeconds * 20, EAGER_TICKS, OPERATOR_TURNS,
+                OPERATOR_LIMIT);
             return true;
         }
         this.consider(this.strategist, now, Config.aiStrategistSeconds * 20, STRATEGIST_GAP_TICKS,
             STRATEGIST_TURNS, STRATEGIST_LIMIT);
-        // Until there is a plan, the operator has nothing to go on.
-        if (this.memory.planned()) {
+        // Until there is a plan, the operator has nothing to go on, but it can talk.
+        if (this.memory.planned() || this.spokenTo) {
             this.consider(this.operator, now, Config.aiUpdateSeconds * 20, EAGER_TICKS, OPERATOR_TURNS,
                 OPERATOR_LIMIT);
         }
@@ -401,7 +536,7 @@ public final class AiAgent implements ClaudeSession.Listener {
             return;
         }
         // Nothing left to do: only wake for something new.
-        if (this.memory.finished() && !mind.eager) {
+        if ((!this.thinking || this.memory.finished()) && !mind.eager) {
             return;
         }
         int since = now - mind.lastSent;
@@ -420,6 +555,8 @@ public final class AiAgent implements ClaudeSession.Listener {
         mind.eager = false;
         mind.lastSent = now;
         mind.toldRevision = this.memory.revision();
+        mind.toldChat = this.conversation.last();
+        this.spokenTo &= mind != this.operator;
         this.box.told(mind.label(), message);
         mind.session.send(message);
     }
@@ -439,6 +576,7 @@ public final class AiAgent implements ClaudeSession.Listener {
             out.append("Since last time:\n");
             mind.events.forEach(event -> out.append("- ").append(event).append('\n'));
         }
+        out.append(this.conversation.tell(mind.role, mind.toldChat, fresh));
         out.append(WorldUpdate.of(this.body));
         if (fresh && mind.role == AiTools.Role.OPERATOR) {
             out.append("Tactics: ").append(AiTools.describeTactics(this.body)).append('\n');
@@ -572,9 +710,14 @@ public final class AiAgent implements ClaudeSession.Listener {
     // ---- for /aiplayer status ---------------------------------------------------------
 
     String status() {
-        return this.name + (this.thinking ? " is thinking" : " is not thinking")
+        return this.name + (this.thinking ? " is thinking"
+                : this.talking ? " is only talking, not working on its goals" : " is not thinking")
             + (this.thinking && !this.watched() ? " (paused: no real player is online)" : "")
-            + (this.pvp ? ", may attack players" : "") + "\n"
+            + switch (this.quarrels) {
+                case ANYONE -> ", may attack any player";
+                case PROVOKED -> "";
+                case NEVER -> ", may only attack players who attack it";
+            } + "\n"
             + (this.body == null ? "Dead, back in a moment" : "Doing: " + this.body.doing() + "\nTactics: "
                 + AiTools.describeTactics(this.body)) + "\n"
             + this.memory.describe() + "\n"

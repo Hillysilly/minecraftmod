@@ -108,7 +108,8 @@ public interface Goal {
         return false;
     }
 
-    private static boolean clear(ServerLevel level, Vec3 from, Vec3 to, BlockPos block) {
+    /** Whether nothing but leaves and the like is on the way to this point, which belongs to this block. */
+    static boolean clear(ServerLevel level, Vec3 from, Vec3 to, BlockPos block) {
         Vec3 on = to.subtract(from).normalize().scale(0.05);
         for (int soft = 0; soft < 40; soft++) {
             BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE,
@@ -126,6 +127,22 @@ public interface Goal {
             }
         }
         return false;
+    }
+
+    /** The same, but standing in no water: it slows mining down up to 25 times, and streams push. */
+    static Goal dry(ServerLevel level, Goal goal) {
+        return new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                return goal.reached(x, y, z) && level.getFluidState(new BlockPos(x, y, z)).isEmpty()
+                    && level.getFluidState(new BlockPos(x, y + 1, z)).isEmpty();
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return goal.heuristic(x, y, z);
+            }
+        };
     }
 
     /**

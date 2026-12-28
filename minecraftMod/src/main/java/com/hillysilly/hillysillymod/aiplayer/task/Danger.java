@@ -58,7 +58,7 @@ public final class Danger {
             || mob.getMainHandItem().getItem() instanceof TridentItem;
     }
 
-    static boolean lit(Creeper creeper) {
+    public static boolean lit(Creeper creeper) {
         return creeper.getSwellDir() > 0 || creeper.isIgnited();
     }
 

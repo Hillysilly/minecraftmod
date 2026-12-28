@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The world as a path sees it: each block boiled down to whether a body fits
@@ -51,13 +52,19 @@ public final class Terrain {
      * @param floor     whether standing on top of it works
      * @param breakCost ticks to mine it with the best tool carried; infinite if it can't or shouldn't be
      * @param falls     sand and the like, which refills the hole
+     * @param top       how high something low is, such as 0.5 for a slab; 0 for anything else
+     * @param flows     running water, which pushes
      */
-    public record Cell(Kind kind, boolean floor, double breakCost, boolean falls) {
+    public record Cell(Kind kind, boolean floor, double breakCost, boolean falls, double top, boolean flows) {
+        Cell(Kind kind, boolean floor, double breakCost, boolean falls) {
+            this(kind, floor, breakCost, falls, 0.0, false);
+        }
     }
 
     private static final Cell UNKNOWN = new Cell(Kind.UNKNOWN, false, Double.POSITIVE_INFINITY, false);
     private static final Cell DANGER = new Cell(Kind.DANGER, false, Double.POSITIVE_INFINITY, false);
     private static final Cell WATER = new Cell(Kind.WATER, false, Double.POSITIVE_INFINITY, false);
+    private static final Cell STREAM = new Cell(Kind.WATER, false, Double.POSITIVE_INFINITY, false, 0.0, true);
     private static final Cell OPEN = new Cell(Kind.OPEN, false, 0.0, false);
 
     private final AiPlayer bot;
@@ -66,6 +73,14 @@ public final class Terrain {
     private final Map<BlockState, Double> breakCosts = new IdentityHashMap<>();
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private @Nullable LevelChunk chunk;
+
+    private Set<BlockPos> hopeless = Set.of();
+
+    /** Leaves these alone, having tried them. */
+    Terrain without(Set<BlockPos> hopeless) {
+        this.hopeless = hopeless;
+        return this;
+    }
 
     public Terrain(AiPlayer bot) {
         this.bot = bot;
@@ -110,14 +125,14 @@ public final class Terrain {
         }
         VoxelShape shape = state.getCollisionShape(this.level, pos);
         if (shape.isEmpty()) {
-            return state.getFluidState().isEmpty() ? OPEN : WATER;
+            return state.getFluidState().isEmpty() ? OPEN : state.getFluidState().isSource() ? WATER : STREAM;
         }
         double breakCost = this.breakCost(state, pos);
         boolean falls = state.getBlock() instanceof FallingBlock;
         AABB box = shape.bounds();
         boolean wide = box.minX <= 0.2 && box.maxX >= 0.8 && box.minZ <= 0.2 && box.maxZ >= 0.8;
         if (box.maxY <= 0.6 && box.minY <= 0.01 && wide) {
-            return new Cell(Kind.LOW, false, breakCost, falls);
+            return new Cell(Kind.LOW, false, breakCost, falls, box.maxY, false);
         }
         // Fences are a block and a half: in the way, and nothing to stand on.
         boolean floor = wide && box.maxY <= 1.0 && box.maxY > 0.8 && !burns(state);
@@ -139,7 +154,7 @@ public final class Terrain {
     private double breakCost(BlockState state, BlockPos pos) {
         // Chests and the rest hold things, and doors and beds are somebody's.
         float hardness = state.getDestroySpeed(this.level, pos);
-        if (hardness < 0.0F || state.hasBlockEntity() || state.is(BlockTags.DOORS) || state.is(BlockTags.BEDS)) {
+        if (hardness < 0.0F || this.hopeless.contains(pos) || state.hasBlockEntity() || state.is(BlockTags.DOORS) || state.is(BlockTags.BEDS)) {
             return Double.POSITIVE_INFINITY;
         }
         return this.breakCosts.computeIfAbsent(state, key -> Kit.breakTicks(this.bot, key, hardness));
@@ -149,6 +164,16 @@ public final class Terrain {
     public static boolean touchesLava(ServerLevel level, BlockPos pos) {
         for (Direction side : Direction.values()) {
             if (level.getFluidState(pos.relative(side)).is(FluidTags.LAVA)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether mining this block would let water in. */
+    public static boolean touchesWater(ServerLevel level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            if (side != Direction.DOWN && level.getFluidState(pos.relative(side)).is(FluidTags.WATER)) {
                 return true;
             }
         }

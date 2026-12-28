@@ -6,13 +6,8 @@ import com.hillysilly.hillysillymod.jarvis.JarvisStatus;
 import com.hillysilly.hillysillymod.ring.Rings;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -20,13 +15,9 @@ import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -44,7 +35,7 @@ import java.util.TreeMap;
  *
  * <p>Short on purpose, since one goes out every few seconds and stays in the
  * conversation. It is also meant to be fair: creatures have to be in sight or
- * very close, and blocks have to have a side showing.
+ * very close, and blocks and structures have to have been in sight: see {@link Sight}.
  */
 final class WorldUpdate {
     private static final double SIGHT = 32.0;
@@ -53,7 +44,7 @@ final class WorldUpdate {
     private static final int MAX_CREATURES = 12;
     private static final int BLOCKS_AROUND = 16;
     private static final int BLOCKS_UP = 8;
-    private static final int STRUCTURE_CHUNKS = 6;
+    private static final double STRUCTURE_RANGE = 128.0;
 
     private WorldUpdate() {
     }
@@ -78,6 +69,14 @@ final class WorldUpdate {
         String blocks = blocks(bot);
         if (!blocks.isEmpty()) {
             out.append("Blocks of note: ").append(blocks).append('\n');
+        }
+        String far = bot.agent().sight().farOff(bot);
+        if (!far.isEmpty()) {
+            out.append("Further off, seen: ").append(far).append('\n');
+        }
+        String cooking = bot.agent().furnaces().describe(bot);
+        if (!cooking.isEmpty()) {
+            out.append("Cooking: ").append(cooking).append('\n');
         }
         String structures = structures(bot);
         if (!structures.isEmpty()) {
@@ -118,12 +117,22 @@ final class WorldUpdate {
                 : shorten(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
             lines.add(String.format(Locale.ROOT, "%s #%d %s, %.0f/%.0f health%s", name, entity.getId(),
                 where(bot, entity.position()), entity.getHealth(), entity.getMaxHealth(),
-                entity instanceof Mob mob && mob.getTarget() == bot ? ", AFTER YOU" : ""));
+                bot.ignored().has(entity) ? ", can't get at you or told to ignore it: you pay it no heed"
+                    : entity instanceof Mob mob && mob.getTarget() == bot ? ", AFTER YOU"
+                    : entity instanceof Player player ? outfit(player) : ""));
         }
         if (near.size() > MAX_CREATURES) {
             lines.add("and " + (near.size() - MAX_CREATURES) + " more");
         }
         return String.join("; ", lines);
+    }
+
+    /** What there is to see of how a player would do in a fight. */
+    private static String outfit(Player player) {
+        ItemStack held = player.getMainHandItem();
+        return (held.isEmpty() ? ", empty-handed"
+                : ", holding " + shorten(BuiltInRegistries.ITEM.getKey(held.getItem()).toString()))
+            + ", " + player.getArmorValue() + " armour" + (player.isCreative() ? ", creative mode: can't be hurt" : "");
     }
 
     /** The dragon and its crystals, which are seen from anywhere on the island. */
@@ -149,7 +158,8 @@ final class WorldUpdate {
         Map<String, Integer> counts = new TreeMap<>();
         Entity nearest = null;
         for (ItemEntity item : bot.level().getEntitiesOfClass(ItemEntity.class,
-                bot.getBoundingBox().inflate(16.0), Entity::isAlive)) {
+                bot.getBoundingBox().inflate(16.0), item -> item.isAlive()
+                    && (bot.distanceTo(item) < HEARING || bot.hasLineOfSight(item)))) {
             counts.merge(shorten(BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).toString()),
                 item.getItem().getCount(), Integer::sum);
             if (nearest == null || bot.distanceToSqr(item) < bot.distanceToSqr(nearest)) {
@@ -162,6 +172,12 @@ final class WorldUpdate {
         List<String> lines = new ArrayList<>();
         counts.forEach((name, count) -> lines.add(name + " x" + count));
         return String.join(", ", lines) + "; nearest " + where(bot, nearest.position());
+    }
+
+    /** Whether {@link #blocks} looks as far as this. */
+    static boolean near(BlockPos from, BlockPos pos) {
+        return Math.abs(pos.getX() - from.getX()) <= BLOCKS_AROUND && Math.abs(pos.getZ() - from.getZ()) <= BLOCKS_AROUND
+            && Math.abs(pos.getY() - from.getY()) <= BLOCKS_UP;
     }
 
     /** The nearest of each kind of block worth knowing about, and how many there are. */
@@ -182,7 +198,7 @@ final class WorldUpdate {
                 continue;
             }
             String name = names.computeIfAbsent(state, WorldUpdate::ofNote);
-            if (name.isEmpty() || !BlockFilter.exposed(level, pos)) {
+            if (name.isEmpty() || !bot.agent().sight().knows(bot, pos)) {
                 continue;
             }
             found.merge(name, new Found(pos.immutable(), 1), (a, b) -> new Found(
@@ -197,38 +213,18 @@ final class WorldUpdate {
     /** What to call a block in the update, or nothing for one not worth a mention. */
     private static String ofNote(BlockState state) {
         String id = shorten(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
-        boolean notable = id.endsWith("_ore") || state.hasBlockEntity() || state.is(BlockTags.LOGS)
-            || state.is(BlockTags.BEDS) || state.is(Blocks.CRAFTING_TABLE) || state.is(Blocks.LAVA)
-            || state.is(Blocks.OBSIDIAN) || state.is(Blocks.ANCIENT_DEBRIS) || state.is(Blocks.NETHER_PORTAL)
-            || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_PORTAL_FRAME) || state.is(Blocks.GILDED_BLACKSTONE)
-            || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON) || state.is(Blocks.HAY_BLOCK);
-        return !notable ? "" : BlockFilter.flowing(state) ? "flowing_" + id : id;
+        return !Sight.ofNote(state) ? "" : BlockFilter.flowing(state) ? "flowing_" + id : id;
 
     }
 
+    /** Only those it has seen some of. */
     private static String structures(AiPlayer bot) {
-        ServerLevel level = bot.level();
-        Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
-        int cx = SectionPos.blockToSectionCoord(bot.getBlockX());
-        int cz = SectionPos.blockToSectionCoord(bot.getBlockZ());
         List<String> lines = new ArrayList<>();
-        for (int x = cx - STRUCTURE_CHUNKS; x <= cx + STRUCTURE_CHUNKS; x++) {
-            for (int z = cz - STRUCTURE_CHUNKS; z <= cz + STRUCTURE_CHUNKS; z++) {
-                LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
-                if (chunk == null) {
-                    continue;
-                }
-                for (StructureStart start : chunk.getAllStarts().values()) {
-                    if (!start.isValid()) {
-                        continue;
-                    }
-                    Identifier id = registry.getKey(start.getStructure());
-                    BoundingBox box = start.getBoundingBox();
-                    BlockPos middle = box.getCenter();
-                    lines.add((id == null ? "something" : shorten(id.toString()))
-                        + (box.isInside(bot.blockPosition()) ? " (you are in it)" : "")
-                        + " around " + middle.getX() + " " + middle.getY() + " " + middle.getZ());
-                }
+        for (Sight.Place place : bot.agent().sight().places(bot)) {
+            BlockPos middle = place.box().getCenter();
+            if (middle.closerThan(bot.blockPosition(), STRUCTURE_RANGE)) {
+                lines.add(place.name() + (place.box().isInside(bot.blockPosition()) ? " (you are in it)" : "")
+                    + " around " + middle.getX() + " " + middle.getY() + " " + middle.getZ());
             }
         }
         return String.join("; ", lines);

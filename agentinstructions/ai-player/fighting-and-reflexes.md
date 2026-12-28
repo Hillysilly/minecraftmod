@@ -57,6 +57,20 @@ Beside a drop into lava it first takes the fight to firm ground: 2 blocks from t
 It picks up what each one dropped before it goes for the next, unless something is after it. That goes for reflex fights
 too, for five seconds at most.
 
+### Monsters that can't get here
+
+Seeing a monster is no reason to drop everything: it may be in another cave, or below a ledge. `Ignored` lists those the
+bot acts as if they weren't there: no hitting back, no detour, no push, no running. The update says so beside each one.
+
+| How one gets on the list | For | Off again |
+| --- | --- | --- |
+| it is after the bot, but has stayed within 2 blocks for 5 s | 10 s, and again if it still does | within 3.5 blocks (creepers 6), or when it lands a blow |
+| a fight came to nothing: no way there, or 8 s (25 s if ordered) without hurting it or getting nearer | 60 s, archers 20 s | the same |
+| Haiku says so: `ignore_mobs` with `targets` and `seconds` | up to 10 minutes | when it lands a blow, or a creeper beside it is lit; `seconds` 0; an order to attack it |
+
+Hitting back by reflex only walks. It doesn't dig or build its way to somebody who can't get here either. An order replaces
+such a fight at once unless something is a threat at that moment; before, orders waited for it to end, and it never did.
+
 ## Tactics
 
 `set_tactics` changes `FightTactics`, also in the middle of a fight. They survive a death.
@@ -112,13 +126,14 @@ digging out from under a ceiling takes longer than that.
 
 ## Shelter
 
-`shelter` is an order (`ShelterTask`): it finds dry, solid ground within reach, digs three down, closes the hole
+`shelter` is an order (`ShelterTask`), and with a pickaxe [it mines meanwhile](tools-and-scripts.md#no-standing-around): it finds dry, solid ground within reach, digs three down, closes the hole
 overhead and stays until morning, or by day until it is healed. Walled in already, it only waits.
 
 ## Real players
 
-They are off limits. An attack on one is refused unless `/aiplayer pvp NAME true` is set or that
-player attacked first.
+They are off limits, except for a player who attacked first, or whom it made an enemy of over something said or done
+([talking with players](models-and-sessions.md#talking-with-players)). Killing them settles the quarrel. `/aiplayer pvp
+NAME false` leaves only the first of these, and `true` allows anybody.
 
 ## Death
 

@@ -52,10 +52,11 @@ level 2 (cheats on).
 | `/aiplayer` | lists the AI players |
 | `/aiplayer spawn NAME` | brings one in beside you, with its old inventory and memory if it has any |
 | `/aiplayer goal NAME TEXT` | gives it a mission and starts it thinking |
-| `/aiplayer tell NAME TEXT` | says something to it without changing the mission |
+| `/aiplayer tell NAME TEXT` | says something to it without changing the mission; it does as told |
+| plain chat | talks with it: it answers, and [makes up its own mind](models-and-sessions.md#talking-with-players) |
 | `/aiplayer status NAME` | its goals, plan, current task, what Claude has cost, and where its log is |
 | `/aiplayer think NAME true\|false` | starts or stops Claude; the body stays |
-| `/aiplayer pvp NAME true\|false` | lets it attack real players (off by default) |
+| `/aiplayer pvp NAME provoked\|true\|false` | which real players it may attack: those who hit it and those it fell out with in chat (`provoked`, the default), anybody, or only those who hit it |
 | `/aiplayer human NAME true\|false` | moves like a person (on by default) or exactly |
 | `/aiplayer chat NAME true\|false` | shows in chat what the two models tell each other and order (off by default) |
 | `/aiplayer lesson [NAME] TEXT` | writes down what you think of how it plays, with everything that was going on: [lessons](lessons.md) |
@@ -88,7 +89,8 @@ about $0.10. It rests when every goal is done, and stops after three failures in
 3. Everything the body does goes through `ActionPack` or a server packet handler.
 4. A new order goes in `Steps` and `AiTools`: then it works as a tool, in scripts and in `do`.
 5. Never mine a block that touches lava. Real players are off limits unless `pvp` is on or they
-   attacked first.
+   attacked first, or it made an enemy of them over [what they said](models-and-sessions.md#talking-with-players).
+6. It knows only what it has seen. Look blocks and structures up through `Sight`, never straight from the world.
 
 ## Where the code is
 

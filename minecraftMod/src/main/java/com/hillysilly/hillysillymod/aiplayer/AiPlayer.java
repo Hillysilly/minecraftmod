@@ -14,7 +14,11 @@ import com.hillysilly.hillysillymod.aiplayer.task.DigOutTask;
 import com.hillysilly.hillysillymod.aiplayer.task.EatTask;
 import com.hillysilly.hillysillymod.aiplayer.task.EndermanFight;
 import com.hillysilly.hillysillymod.aiplayer.task.EscapeTask;
+import com.hillysilly.hillysillymod.aiplayer.task.ExploreTask;
+import com.hillysilly.hillysillymod.aiplayer.task.FetchTask;
+import com.hillysilly.hillysillymod.aiplayer.task.GotoTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
+import com.hillysilly.hillysillymod.aiplayer.task.MineTask;
 import com.hillysilly.hillysillymod.aiplayer.task.LeaveCloudTask;
 
 
@@ -114,6 +118,7 @@ public final class AiPlayer extends FakePlayer {
     /** Whether it hits back without being told to. */
     private boolean defend = true;
     private final Gaze gaze = new Gaze(this);
+    private final Ignored ignored = new Ignored(this);
     /** When it gets round to its next task. */
     private int startAt;
     private @Nullable LivingEntity noticed;
@@ -128,6 +133,10 @@ public final class AiPlayer extends FakePlayer {
 
     private @Nullable BlockPos digging;
     private int digTicks;
+    /** What it is really hitting, which may be something in front. */
+    private @Nullable BlockPos digFront;
+    /** Longest it spends on one block. */
+    private static final int MAX_DIG = 600;
     /** What it threw out, and when it may pick that up again. */
     /** The script that last failed or was cut short, to go on with. */
     public @Nullable ScriptTask unfinished;
@@ -180,10 +189,15 @@ public final class AiPlayer extends FakePlayer {
     }
 
 
-    /** Drops what it was told to do. That is no reason to stop swimming for air, though, so such a reflex goes on. */
+    /**
+     * Drops what it was told to do. That is no reason to stop swimming for
+     * air, though, so such a reflex goes on; and so does a fight, but only
+     * while there is something to be afraid of. Orders once waited two minutes
+     * for a fight with a zombie that couldn't get up to it.
+     */
     void dropOrders() {
         if (this.reflex instanceof BreatheTask || this.reflex instanceof EscapeTask
-            || this.reflex instanceof DigOutTask || this.reflex instanceof AttackTask) {
+            || this.reflex instanceof DigOutTask || this.reflex instanceof AttackTask && this.threat() != null) {
             this.queue.clear();
             this.task = null; // paused when the reflex began, so it has let go of everything already
         } else {
@@ -259,6 +273,10 @@ public final class AiPlayer extends FakePlayer {
     @Override
     public void tick() {
         if (this.isAlive() && !this.isRemoved()) {
+            this.agent.sight().tick(this);
+            if (this.tickCount % 20 == 10) {
+                this.agent.furnaces().tick(this);
+            }
             this.reflexes();
             if (!this.stepsBack()) {
                 this.runTasks();
@@ -367,6 +385,11 @@ public final class AiPlayer extends FakePlayer {
 
     // ---- reflexes ------------------------------------------------------------
 
+    /** The monsters it acts as if they weren't there. */
+    public Ignored ignored() {
+        return this.ignored;
+    }
+
     /** The code that is saying how to fight right now, if any. */
     private @Nullable CodeTask tactician() {
         return this.reflex == null && this.task instanceof CodeTask code && code.inCharge() ? code : null;
@@ -381,6 +404,7 @@ public final class AiPlayer extends FakePlayer {
         if (this.tickCount % 5 != 0) {
             return;
         }
+        this.ignored.tick();
         if (EscapeTask.needed(this) && !(this.reflex instanceof EscapeTask)) {
             this.react(new EscapeTask(this));
             return;
@@ -430,6 +454,15 @@ public final class AiPlayer extends FakePlayer {
             && this.brain() == null && this.tickCount >= this.restAt && RestTask.needed(this)
             && !(this.task instanceof EatTask) && !(this.task instanceof ShelterTask) && !running) {
             this.react(new RestTask(this));
+        } else if (threat == null && !cloud && this.reflex == null && !this.isSleeping() && this.brain() == null
+            && this.onGround() && this.tickCount % 20 == 0 && (this.task == null || this.task instanceof MineTask
+                || this.task instanceof GotoTask || this.task instanceof ExploreTask)) {
+            // What it left cooking, if it isn't much out of the way.
+            Furnaces.Batch batch = this.agent.furnaces().nearest(this, this.task == null ? 64.0 : 24.0,
+                cooked -> cooked.ready(this));
+            if (batch != null) {
+                this.react(new FetchTask(this, batch));
+            }
         }
     }
 
@@ -440,7 +473,7 @@ public final class AiPlayer extends FakePlayer {
      */
     private boolean onTheWay(PathFollower way, @Nullable LivingEntity threat) {
         // An arrow from far off is no reason to stop: walking on is the best way out of range.
-        boolean hit = this.attacker != null && this.attacker.isAlive() && this.tickCount - this.attackedAt < 60
+        boolean hit = this.attacker != null && this.attacker.isAlive() && !this.ignored.has(this.attacker) && this.tickCount - this.attackedAt < 60
             && !(this.attacker instanceof Mob mob && Danger.shoots(mob)
                 && (this.distanceTo(mob) > THERE || this.outmatched()));
         Mob there = way.nearlyThere() ? way.company(THERE) : null;
@@ -516,6 +549,11 @@ public final class AiPlayer extends FakePlayer {
         return this.getFoodData().getFoodLevel() <= this.peckish() && Kit.foodSlot(this) >= 0;
     }
 
+    /** What it is hitting at the moment on its way to the block it is digging, or that block. */
+    public @Nullable BlockPos digFront() {
+        return this.digFront;
+    }
+
     private boolean hasNoticed(LivingEntity threat) {
         if (threat != this.noticed) {
             this.noticed = threat;
@@ -540,11 +578,23 @@ public final class AiPlayer extends FakePlayer {
         double seconds = 0.0;
         double harm = 0.0;
         for (Mob mob : this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(16.0),
-                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this)) {
+                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this && !this.ignored.has(mob))) {
             seconds += mob.getHealth() / swing;
             harm += mob instanceof Creeper ? 1.5 : Danger.shoots(mob) ? 0.6 : 0.25;
         }
         return seconds * harm * (1.0 - 0.04 * Math.min(20, this.getArmorValue())) > this.getHealth();
+    }
+
+    /** Breaks off a fight or a flight that is over nobody it minds any more. */
+    void heedless() {
+        if ((this.reflex instanceof AttackTask || this.reflex instanceof RetreatTask) && this.threat() == null) {
+            this.reflex.stop();
+            this.reflex = null;
+            this.steadyItself();
+            if (this.task != null) {
+                this.task.resume();
+            }
+        }
     }
 
     private boolean fighting() {
@@ -568,6 +618,7 @@ public final class AiPlayer extends FakePlayer {
     public @Nullable LivingEntity threat() {
         if (this.attacker != null && this.attacker.isAlive() && this.tickCount - this.attackedAt < 100
             && this.attacker.level() == this.level() && this.distanceTo(this.attacker) < 16.0F
+            && !this.ignored.has(this.attacker)
             && !(this.attacker instanceof EnderDragon)) { // no use hitting back at that by reflex
             return this.attacker;
         }
@@ -575,7 +626,7 @@ public final class AiPlayer extends FakePlayer {
             && Kit.find(this, stack -> stack.is(Items.ARROW)) >= 0;
         return this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(DEFEND_RANGE),
                 mob -> mob instanceof Enemy && !(mob instanceof EnderDragon) && mob.isAlive() && mob.getTarget() == this
-                    && (archer && this.distanceTo(mob) < ARCHER_RANGE
+                    && !this.ignored.has(mob) && (archer && this.distanceTo(mob) < ARCHER_RANGE
                         || EndermanFight.suits(this, mob) || Danger.at(mob, this.distanceTo(mob), true) >= Danger.SERIOUS)
                     && this.hasLineOfSight(mob))
             .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
@@ -590,6 +641,7 @@ public final class AiPlayer extends FakePlayer {
             if (by instanceof LivingEntity living && living != this) {
                 this.attacker = living;
                 this.attackedAt = this.tickCount;
+                this.ignored.hitBy(living);
             }
             this.agent.hurt(by, source, before - Math.max(0.0F, this.getHealth()));
         }
@@ -620,6 +672,13 @@ public final class AiPlayer extends FakePlayer {
     /** Whether it was this player who hit it lately, which makes them fair game. */
     boolean attackedBy(Player player) {
         return this.attacker == player && this.tickCount - this.attackedAt < 600;
+    }
+
+    /** Lets the last blow go, unless it was struck just now. */
+    void forgive(Player player) {
+        if (this.attacker == player && this.tickCount - this.attackedAt > 60) {
+            this.attacker = null;
+        }
     }
 
     // ---- fighting --------------------------------------------------------------
@@ -809,6 +868,7 @@ public final class AiPlayer extends FakePlayer {
      * all that keeps it from a deadly fall.
      */
     public boolean dig(BlockPos pos) {
+        this.digFront = pos.equals(this.digging) ? this.digFront : null;
         if (this.holdsItUp(pos)) {
             this.digging = null;
             this.actions.stop(ActionPack.Type.ATTACK);
@@ -820,8 +880,10 @@ public final class AiPlayer extends FakePlayer {
             this.digging = pos.immutable();
             this.digTicks = 0;
         }
-        if (hardness < 0.0F || ++this.digTicks > 60 + 6 * Kit.breakTicks(this, state, hardness)
-            * (this.isAfloat() ? Pathfinder.AFLOAT : 1.0)) {
+        // Twice as long as it should take as things are, and then something is wrong: better to say so than to go on.
+        double slower = this.isAfloat() && !this.onGround() ? Pathfinder.AFLOAT : this.isUnderWater() ? 5.0 : 1.0;
+        if (hardness < 0.0F || ++this.digTicks > Math.min(MAX_DIG,
+                40 + 2 * Kit.breakTicks(this, state, hardness) * slower)) {
             this.digging = null;
             this.actions.stop(ActionPack.Type.ATTACK);
             return false;
@@ -830,6 +892,10 @@ public final class AiPlayer extends FakePlayer {
         this.busyAt = this.tickCount;
         Vec3 aim = this.aimAt(pos);
         BlockPos front = this.lookingAt(aim);
+        if (this.digFront != null && !front.equals(this.digFront) && this.level().getBlockState(this.digFront).isAir()) {
+            this.digTicks = 0; // one out of the way
+        }
+        this.digFront = front;
         if (!front.equals(pos)) {
             BlockState between = this.level().getBlockState(front);
             float strength = between.getDestroySpeed(this.level(), front);

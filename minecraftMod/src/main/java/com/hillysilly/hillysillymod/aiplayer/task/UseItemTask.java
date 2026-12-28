@@ -284,7 +284,7 @@ public final class UseItemTask extends Task {
             return true;
         }
         if (this.others == null || this.pos != null) {
-            this.others = new ArrayDeque<>(this.kind.find(level, this.bot.blockPosition(), SEARCH, SEARCH / 2).stream()
+            this.others = new ArrayDeque<>(this.bot.agent().sight().find(this.bot, this.kind, SEARCH, SEARCH / 2, 64).stream()
                 .filter(at -> !(level.getBlockState(at).getBlock() instanceof LiquidBlock)
                     || level.getBlockState(at.above()).isAir())
                 .limit(CANDIDATES).toList());

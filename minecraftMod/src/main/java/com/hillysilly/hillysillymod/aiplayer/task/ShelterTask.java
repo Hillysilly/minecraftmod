@@ -9,15 +9,21 @@ import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
  * Three blocks down where the ground is dry and solid all round, a lid
  * overhead, and there it stays until morning. By day, or where there is none,
  * until it has its health back. Walled in already, it only waits.
+ *
+ * <p>With a pickaxe, and well enough, it doesn't sit the night out: it digs on
+ * from its hole, a staircase down to where the iron is and a strip mine there.
  */
 public final class ShelterTask extends Task {
     private static final int DEPTH = 3;
@@ -26,9 +32,14 @@ public final class ShelterTask extends Task {
     private static final int LONGEST_BY_DAY = 20 * 180;
     private static final int LID_LIMIT = 100;
     private static final int LOOK = 20;
+    /** Health it takes to go to work, and to stay at it. */
+    private static final float FIT = 10.0F;
+    private static final int MINE_AT = 16;
+    private static final int GALLERY = 18;
+    private static final int SHIFTS = 12;
 
     private enum Stage {
-        LOOKING, DIGGING, CLOSING, WAITING
+        LOOKING, DIGGING, CLOSING, WAITING, WORKING
     }
 
     private Stage stage = Stage.LOOKING;
@@ -37,6 +48,11 @@ public final class ShelterTask extends Task {
     private int ticks;
     private int waited;
     private int breaches;
+    private @Nullable MineTask work;
+    private Direction ahead = Direction.NORTH;
+    /** Digging came to an end, for want of a tool or of room to carry it. Then it does only wait. */
+    private boolean workedOut;
+    private final List<String> mined = new ArrayList<>();
     /** Where digging came to nothing, for whatever was in the way. */
     private final Set<BlockPos> useless = new HashSet<>();
 
@@ -53,6 +69,7 @@ public final class ShelterTask extends Task {
             case DIGGING -> this.dig(feet);
             case CLOSING -> this.close();
             case WAITING -> this.waitThere(feet);
+            case WORKING -> this.work(feet);
         };
     }
 
@@ -133,13 +150,63 @@ public final class ShelterTask extends Task {
             return this.enter(Stage.LOOKING);
         }
         if (this.night()) {
+            if (this.waited % LOOK == 0 && !this.workedOut && this.bot.getHealth() >= FIT && this.bot.threat() == null
+                && this.bot.getFoodData().getFoodLevel() > 6 && this.bot.getInventory().getFreeSlot() >= 0
+                && Kit.canHarvest(this.bot, Blocks.STONE.defaultBlockState())) {
+                this.ahead = this.bot.getDirection();
+                return this.enter(Stage.WORKING);
+            }
             return Status.RUNNING;
+        }
+        if (!this.mined.isEmpty()) {
+            return this.done(this.gains());
         }
         if (this.bot.getFoodData().getFoodLevel() < 18) {
             return this.done("it is day, and with so little food it does not heal");
         }
         return this.bot.getHealth() >= this.bot.getMaxHealth() - 2.0F || this.waited > LONGEST_BY_DAY
             ? this.done("it is safe to come out") : Status.RUNNING;
+    }
+
+    /** Down to where the iron is, and then one gallery after another till morning. */
+    private Status work(BlockPos feet) {
+        if (!this.night()) {
+            this.endShift();
+            return this.done(this.gains());
+        }
+        if (this.bot.getHealth() < FIT) {
+            this.endShift();
+            this.path = null;
+            return this.enter(Stage.LOOKING); // digs in afresh, and heals
+        }
+        if (this.work == null) {
+            this.work = MineTask.pattern(this.bot, feet.getY() > MINE_AT + 1 ? Pattern.stairs(feet, this.ahead, MINE_AT)
+                : Pattern.strip(feet, this.ahead, GALLERY, 6, 3));
+        }
+        Status status = this.work.tick();
+        if (status == Status.RUNNING) {
+            return Status.RUNNING;
+        }
+        this.endShift();
+        if (status == Status.FAILED || this.mined.size() >= SHIFTS || this.bot.getInventory().getFreeSlot() < 0) {
+            this.workedOut = true;
+            this.path = null;
+            return this.enter(Stage.LOOKING);
+        }
+        return Status.RUNNING;
+    }
+
+    private void endShift() {
+        if (this.work != null) {
+            this.mined.add(this.work.result().isEmpty() ? this.work.describe() : this.work.result());
+            this.work.stop();
+            this.work = null;
+        }
+    }
+
+    private String gains() {
+        return "it is morning, and it used the night to dig, down to y=" + this.bot.getBlockY() + ": "
+            + String.join("; ", this.mined);
     }
 
     private Status enter(Stage stage) {
@@ -192,6 +259,10 @@ public final class ShelterTask extends Task {
     @Override
     public void resume() {
         this.path = null;
+        if (this.work != null) {
+            this.work.resume();
+            return;
+        }
         this.enter(Stage.LOOKING);
     }
 
@@ -199,6 +270,9 @@ public final class ShelterTask extends Task {
     public void stop() {
         if (this.path != null) {
             this.path.halt();
+        }
+        if (this.work != null) {
+            this.work.stop();
         }
         super.stop();
     }
@@ -208,6 +282,7 @@ public final class ShelterTask extends Task {
         return switch (this.stage) {
             case LOOKING -> "looking for a place to dig in";
             case DIGGING, CLOSING -> "digging in";
+            case WORKING -> "using the night to dig" + (this.work == null ? "" : ": " + this.work.describe());
             case WAITING -> this.night() ? "sheltering until morning" : "sheltering until it is well again";
         };
     }

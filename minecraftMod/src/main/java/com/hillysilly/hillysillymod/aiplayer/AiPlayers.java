@@ -10,6 +10,7 @@ import com.hillysilly.hillysillymod.aiplayer.task.Task;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -20,9 +21,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import org.jspecify.annotations.Nullable;
@@ -35,7 +38,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * The AI players in the world, and the {@code /aiplayer} command that makes
@@ -48,7 +50,8 @@ import java.util.regex.Pattern;
  * /aiplayer tell NAME TEXT        a word with it
  * /aiplayer status NAME           goals, plan, what it is doing, how much Claude it has used
  * /aiplayer think NAME true|false Claude on or off
- * /aiplayer pvp NAME true|false   whether it may attack real players (off at first)
+ * /aiplayer pvp NAME provoked     which real players it may attack: any (true), only those who attack it
+ *                                 (false), or those and whoever it fell out with in chat (provoked, at first)
  * /aiplayer lesson [NAME] TEXT    write down what you think of how it plays, with all that was going on
  * /aiplayer do NAME JSON          give it one order by hand, without Claude: {"do":"goto","x":10,"z":5}
  * /aiplayer stop NAME             drop what it is doing
@@ -70,21 +73,31 @@ public final class AiPlayers {
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> tick());
         EntityItemPickupEvent.BUS.addListener((Predicate<EntityItemPickupEvent>) event ->
             event.getEntity() instanceof AiPlayer bot && bot.threwOut(event.getItem())); // true leaves it lying
+        LivingDeathEvent.BUS.addListener((Predicate<LivingDeathEvent>) event -> {
+            if (event.getEntity() instanceof ServerPlayer dead && event.getSource().getEntity() instanceof AiPlayer bot
+                && bot != dead) {
+                bot.agent().hasKilled(dead);
+            }
+            return false;
+        });
         ServerStoppingEvent.BUS.addListener(event -> {
 
             AGENTS.values().forEach(AiAgent::shutDown);
             AGENTS.clear();
             stopServing();
         });
+        // What is said to Jarvis never gets here: he takes it out of chat.
         ServerChatEvent.BUS.addListener((Predicate<ServerChatEvent>) event -> {
-            for (AiAgent agent : AGENTS.values()) {
-                if (Pattern.compile("\\b" + Pattern.quote(agent.name()) + "\\b", Pattern.CASE_INSENSITIVE)
-                        .matcher(event.getRawText()).find()) {
-                    agent.heard(event.getUsername(), event.getRawText());
-                }
-            }
+            heard(event.getPlayer(), event.getRawText());
             return false; // it still goes to everyone
         });
+    }
+
+    /** Everybody hears everything, as in any game; each makes out by itself what is meant for it. */
+    private static void heard(ServerPlayer who, String text) {
+        for (AiAgent agent : AGENTS.values()) {
+            agent.heard(who, text, AGENTS.values().stream().filter(other -> other != agent).map(AiAgent::name).toList());
+        }
     }
 
     private static void tick() {
@@ -114,12 +127,12 @@ public final class AiPlayers {
                 .executes(AiPlayers::spawn)))
             .then(Commands.literal("goal").then(name().then(text("goal").executes(ctx -> {
                 AiAgent agent = agent(ctx);
-                agent.setMission(StringArgumentType.getString(ctx, "goal"));
+                agent.setMission(ctx.getSource().getPlayer(), StringArgumentType.getString(ctx, "goal"));
                 return ok(ctx, agent.name() + " is thinking about it");
             }))))
             .then(Commands.literal("tell").then(name().then(text("message").executes(ctx -> {
                 AiAgent agent = agent(ctx);
-                agent.tell(ctx.getSource().getTextName(), StringArgumentType.getString(ctx, "message"));
+                agent.tell(ctx.getSource().getPlayer(), ctx.getSource().getTextName(), StringArgumentType.getString(ctx, "message"));
                 return ok(ctx, agent.thinking() ? "Told " + agent.name()
                     : agent.name() + " will hear it once it is thinking (/aiplayer goal or think)");
             }))))
@@ -130,14 +143,11 @@ public final class AiPlayers {
                     agent.think(BoolArgumentType.getBool(ctx, "on"));
                     return ok(ctx, agent.name() + (agent.thinking() ? " is thinking" : " has stopped thinking"));
                 }))))
-            .then(Commands.literal("pvp").then(name().then(Commands.argument("on", BoolArgumentType.bool())
-                .executes(ctx -> {
-                    AiAgent agent = agent(ctx);
-                    boolean on = BoolArgumentType.getBool(ctx, "on");
-                    agent.setPvp(on);
-                    return ok(ctx, agent.name() + (on ? " may attack players"
-                        : " may only attack players who attack it"));
-                }))))
+            .then(Commands.literal("pvp").then(name()
+                .then(quarrels("true", AiAgent.Quarrels.ANYONE, " may attack any player"))
+                .then(quarrels("provoked", AiAgent.Quarrels.PROVOKED,
+                    " may attack players who attack it, or whom it has fallen out with"))
+                .then(quarrels("false", AiAgent.Quarrels.NEVER, " may only attack players who attack it"))))
             .then(Commands.literal("human").then(name().then(Commands.argument("on", BoolArgumentType.bool())
                 .executes(ctx -> {
                     boolean on = BoolArgumentType.getBool(ctx, "on");
@@ -170,6 +180,15 @@ public final class AiPlayers {
     private static RequiredArgumentBuilder<CommandSourceStack, String> name() {
         return Commands.argument("name", StringArgumentType.word()).suggests((ctx, builder) ->
             SharedSuggestionProvider.suggest(AGENTS.values().stream().map(AiAgent::name), builder));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> quarrels(String word, AiAgent.Quarrels quarrels,
+                                                                       String means) {
+        return Commands.literal(word).executes(ctx -> {
+            AiAgent agent = agent(ctx);
+            agent.setQuarrels(quarrels);
+            return ok(ctx, agent.name() + means);
+        });
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> text(String what) {
@@ -205,7 +224,7 @@ public final class AiPlayers {
         AGENTS.put(key(name), agent);
         LOGGER.info("Spawned AI player {}", name);
         return ok(ctx, agent.memory().mission().isBlank()
-            ? name + " is here. Tell it what to do with /aiplayer goal " + name + " ..."
+            ? name + " is here. Tell it what to do with /aiplayer goal " + name + " ..., or just talk to it in chat."
             : name + " is back, and remembers: " + agent.memory().mission() + ". /aiplayer think " + name
                 + " true to carry on.");
     }

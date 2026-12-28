@@ -62,6 +62,16 @@ final class Station {
         return nearest(bot, block, Set.of()) != null || Kit.find(bot, stack -> stack.is(block.asItem())) >= 0;
     }
 
+    /** Where the one it uses is; null if it has none yet. */
+    @Nullable BlockPos pos() {
+        return this.pos;
+    }
+
+    /** Whether it put it there itself. */
+    boolean own() {
+        return this.placed;
+    }
+
     String problem() {
         return this.problem;
     }

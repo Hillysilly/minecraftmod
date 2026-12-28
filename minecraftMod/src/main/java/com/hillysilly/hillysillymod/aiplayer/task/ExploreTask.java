@@ -10,15 +10,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import net.minecraft.core.Direction;
-import net.minecraft.core.Registry;
-import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.StructureStart;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,7 +28,7 @@ public final class ExploreTask extends Task {
     private static final int LOOK_EVERY = 20;
     private static final int BLOCKS = 20;
     private static final int SIGHT = 72;
-    private static final int STRUCTURES = 7;
+    private static final int STRUCTURES = 128;
     /** Blocks walked before the next bit is planned. */
     private static final int LEG = 48;
     /** With fewer blocks to build with than this it stops to dig, for this many. */
@@ -86,7 +80,7 @@ public final class ExploreTask extends Task {
         }
         if (this.path == null && this.stockedOn != this.leg && this.shortOfBlocks()) {
             this.stockedOn = this.leg; // once a leg: there may be nothing to dig here
-            this.digging = MineTask.kind(this.bot, new BlockFilter(ROCK), STOCK, 12);
+            this.digging = MineTask.kind(this.bot, false, new BlockFilter(ROCK), STOCK, 12);
             return Status.RUNNING;
         }
         if (this.path == null) {
@@ -145,7 +139,7 @@ public final class ExploreTask extends Task {
             }
         }
         if (this.blocks != null) {
-            List<BlockPos> found = this.blocks.find(this.bot.level(), this.bot.blockPosition(), BLOCKS, 12);
+            List<BlockPos> found = this.bot.agent().sight().find(this.bot, this.blocks, BLOCKS, 12, 1);
             if (!found.isEmpty()) {
                 BlockPos pos = found.getFirst();
                 return BuiltInRegistries.BLOCK.getKey(this.bot.level().getBlockState(pos).getBlock()).getPath()
@@ -156,24 +150,10 @@ public final class ExploreTask extends Task {
     }
 
     private @Nullable String structure() {
-        Registry<Structure> registry = this.bot.level().registryAccess().lookupOrThrow(Registries.STRUCTURE);
-        int cx = SectionPos.blockToSectionCoord(this.bot.getBlockX());
-        int cz = SectionPos.blockToSectionCoord(this.bot.getBlockZ());
-        for (int x = cx - STRUCTURES; x <= cx + STRUCTURES; x++) {
-            for (int z = cz - STRUCTURES; z <= cz + STRUCTURES; z++) {
-                LevelChunk chunk = this.bot.level().getChunkSource().getChunkNow(x, z);
-                if (chunk == null) {
-                    continue;
-                }
-                for (StructureStart start : chunk.getAllStarts().values()) {
-                    Identifier id = start.isValid() ? registry.getKey(start.getStructure()) : null;
-                    if (id != null && this.names.stream().anyMatch(name -> id.getPath().contains(name))) {
-                        return id.getPath() + " around " + start.getBoundingBox().getCenter().toShortString();
-                    }
-                }
-            }
-        }
-        return null;
+        return this.bot.agent().sight().places(this.bot).stream()
+            .filter(place -> this.names.stream().anyMatch(place.name()::contains)
+                && place.box().getCenter().closerThan(this.bot.blockPosition(), STRUCTURES))
+            .findFirst().map(place -> place.name() + " around " + place.box().getCenter().toShortString()).orElse(null);
     }
 
     @Override

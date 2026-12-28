@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -26,7 +27,7 @@ import java.util.TreeSet;
 
 /**
  * What an AI player keeps in mind: what it was asked for, its goals, its plan,
- * notes and scripts. It lives here and not in Claude's conversation, so a
+ * notes and scripts, and what it thinks of the players it met. It lives here and not in Claude's conversation, so a
  * session can be thrown away and started fresh, a death or a restart costs
  * nothing, and both models see the same thing.
  *
@@ -37,6 +38,7 @@ public final class AiMemory {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final int MAX_NOTES = 40;
     private static final int MAX_SCRIPTS = 40;
+    private static final int MAX_PEOPLE = 40;
 
     public static final class Goal {
         String text = "";
@@ -66,13 +68,28 @@ public final class AiMemory {
         }
     }
 
+    /** What it makes of a player, and what for. */
+    public enum Feeling {
+        FRIEND, NEUTRAL, WARY, ENEMY
+    }
+
+    public static final class Opinion {
+        String name = "";
+        Feeling feeling = Feeling.NEUTRAL;
+        String why = "";
+    }
+
     /** What is in the file. */
     private static final class Saved {
         String mission = "";
+        /** The player who gave it that; empty if it came from the console. */
+        String owner = "";
         List<Goal> goals = new ArrayList<>();
         String plan = "";
         Map<String, String> notes = new TreeMap<>();
         Map<String, Script> scripts = new TreeMap<>();
+        /** By name in lower case. */
+        Map<String, Opinion> people = new TreeMap<>();
         @Nullable Home home;
     }
 
@@ -140,6 +157,15 @@ public final class AiMemory {
         return this.saved.mission;
     }
 
+    String owner() {
+        return this.saved.owner;
+    }
+
+    void setOwner(String owner) {
+        this.saved.owner = owner;
+        this.changed();
+    }
+
     void setMission(String mission) {
         this.saved.mission = mission;
         this.saved.goals.clear();
@@ -200,6 +226,32 @@ public final class AiMemory {
         return null;
     }
 
+    Feeling feeling(String player) {
+        Opinion opinion = this.saved.people.get(player.toLowerCase(Locale.ROOT));
+        return opinion == null || opinion.feeling == null ? Feeling.NEUTRAL : opinion.feeling;
+    }
+
+    /** What it thinks of somebody from now on. Null, or what is wrong. */
+    @Nullable String feel(String player, Feeling feeling, String why) {
+        String key = player.toLowerCase(Locale.ROOT);
+        if (this.saved.people.size() >= MAX_PEOPLE && !this.saved.people.containsKey(key)) {
+            // Somebody it has nothing for or against is the least loss.
+            String least = this.saved.people.entrySet().stream()
+                .filter(entry -> entry.getValue().feeling == Feeling.NEUTRAL).map(Map.Entry::getKey).findFirst().orElse(null);
+            if (least == null) {
+                return "you can't keep more than " + MAX_PEOPLE + " people in mind";
+            }
+            this.saved.people.remove(least);
+        }
+        Opinion opinion = new Opinion();
+        opinion.name = player;
+        opinion.feeling = feeling;
+        opinion.why = why;
+        this.saved.people.put(key, opinion);
+        this.changed();
+        return null;
+    }
+
     public @Nullable Script script(String name) {
         return this.saved.scripts.getOrDefault(name, READY_MADE.get(name));
     }
@@ -230,7 +282,8 @@ public final class AiMemory {
     /** All of it as text, the way both models get it. */
     String describe() {
         StringBuilder out = new StringBuilder();
-        out.append("What your owner asked for: ")
+        out.append("What your owner").append(this.saved.owner.isBlank() ? "" : ", " + this.saved.owner + ",")
+            .append(" asked for: ")
             .append(this.saved.mission.isBlank() ? "nothing yet" : this.saved.mission).append('\n');
         out.append("Goals:");
         if (this.saved.goals.isEmpty()) {
@@ -244,6 +297,11 @@ public final class AiMemory {
         if (!this.saved.notes.isEmpty()) {
             out.append("\nNotes:");
             this.saved.notes.forEach((key, text) -> out.append("\n  ").append(key).append(": ").append(text));
+        }
+        if (!this.saved.people.isEmpty()) {
+            out.append("\nWhat you think of people:");
+            this.saved.people.forEach((key, opinion) -> out.append("\n  ").append(opinion.name).append(": ")
+                .append(this.feeling(key).name().toLowerCase(Locale.ROOT)).append(opinion.why.isBlank() ? "" : ", " + opinion.why));
         }
         // Its own come first in every sense: one saved under the name of a ready-made one replaces it.
         Map<String, Script> scripts = new TreeMap<>(READY_MADE);

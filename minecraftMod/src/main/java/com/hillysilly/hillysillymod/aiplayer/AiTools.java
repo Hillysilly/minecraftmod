@@ -10,6 +10,7 @@ import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
 import com.hillysilly.hillysillymod.aiplayer.task.Code;
 import com.hillysilly.hillysillymod.aiplayer.task.Pattern;
 import com.hillysilly.hillysillymod.aiplayer.task.Steps;
+import com.hillysilly.hillysillymod.aiplayer.task.Targets;
 import com.hillysilly.hillysillymod.aiplayer.task.Task;
 import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
 import com.hillysilly.hillysillymod.fakeplayer.FightTactics;
@@ -18,6 +19,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -80,11 +82,12 @@ final class AiTools implements McpServer.ToolBox {
     public JsonArray list() {
         JsonArray tools = new JsonArray();
         tools.add(tool("look", "A fresh world update: state, inventory, creatures, blocks, structures."));
-        tools.add(tool("find_blocks", "Where the nearest blocks of some kinds are. Only finds blocks with a side "
-                + "showing.",
+        tools.add(tool("find_blocks", "Where the nearest blocks of some kinds are, of those you can see from here "
+                + "or have seen before. Nothing behind walls.",
             strings("blocks!", "ids like iron_ore (includes deepslate_iron_ore), or tags like #logs"),
             number("radius", "default 32, at most 48")));
-        tools.add(tool("view_blocks", "A map of every block in a box, one character each, layer by layer. At most "
+        tools.add(tool("view_blocks", "A map of every block in a box, one character each, layer by layer. What you "
+                + "can't see from here and haven't seen says unseen. At most "
                 + VIEW + " blocks along a side; ask for the smallest box that will do.",
             place("x1!"), place("y1!"), place("z1!"), place("x2!"), place("y2!"), place("z2!")));
         tools.add(tool("say", "Say something in chat, to everyone.", text("text!", "one short line")));
@@ -150,8 +153,16 @@ final class AiTools implements McpServer.ToolBox {
             flag("strafe", "circle the target"), flag("shield", "use a shield if you have one"),
             flag("build", "pillar and bridge to reach the target"),
             flag("defend", "hit back by reflex when attacked")));
+        tools.add(tool("ignore_mobs", "Overrule your reflexes about monsters: you walk, mine and smelt on as if they "
+            + "weren't there, neither hitting back, going round them nor running. One that lands a blow counts again.",
+            strings("targets!", "#id, a kind such as zombie, or hostile for all of them"),
+            number("seconds", "how long; default 60, at most 600; 0 to mind them all again")));
         tools.add(tool("set_goal_status", "Mark a goal once it is really done, or blocked.",
             number("goal!", "its number"), text("status!", "active, done, or blocked: why")));
+        tools.add(tool("feel_about", "Make up your mind about a player, over what they said or did. It is kept, and "
+            + "you see it from then on. An enemy you may attack, by name, until you make up or kill them.",
+            text("player!", "their name"), text("feeling!", "friend, neutral, wary or enemy"),
+            text("why!", "what they said or did, in a few words")));
         tools.add(tool("ask_strategist", "Ask for a new plan: the plan is finished, isn't working, or something big "
             + "changed. Carry on with something sensible meanwhile.", text("why!", "what happened")));
     }
@@ -168,10 +179,12 @@ final class AiTools implements McpServer.ToolBox {
             flag("dig", "may change blocks on the way; default true")));
         orders.add(order("follow", "Stay near somebody until told otherwise.",
             text("target!", "a player's name, or #id"), number("distance", "default 3")));
-        orders.add(order("mine_blocks", "Find and mine so many of some kinds of block, whole veins and trees at a "
-                + "time, and pick up the drops.",
+        orders.add(order("mine_blocks", "Mine so many of some kinds of block, whole veins and trees at a "
+                + "time, and pick up the drops. Takes what you can see or have seen. For ores, with none in sight, it "
+                + "goes looking through the caves it can walk into from here, and mines what shows there.",
             strings("blocks!", "ids like iron_ore, or tags like #logs"), number("count", "how many; default 1"),
-            number("radius", "how far to look; default 24, at most 48")));
+            number("radius", "how far to look; default 24, at most 48"),
+            flag("caves", "for ores: go looking through caves; default true")));
         orders.add(order("mine_pattern", "Mine a shape, then pick up the drops. At most " + Pattern.MAX_BLOCKS
                 + " blocks. Shapes: box (x1..z2); tunnel (length, width, height); stairs (to_y, up or down); strip "
                 + "(branch mine: length, branch, spacing); custom (offsets). All but box start where you stand, or at "
@@ -190,8 +203,8 @@ final class AiTools implements McpServer.ToolBox {
             number("count", "how many to kill; default all"), number("radius", "how far to look; default 32, or 96 for a #id")));
         orders.add(order("retreat", "Run from everything that is after you.", number("distance", "default 24")));
         orders.add(order("shelter", "Dig in: finds dry ground close by, digs a hole three deep, closes it overhead and stays "
-                + "until morning (by day: until healed). Safe from everything, and takes nothing but your hands. Order it "
-                + "once, before anything is close, and leave it; any new order ends it."));
+                + "until morning (by day: until healed). With a pickaxe and 10 or more health it uses the night to dig a "
+                + "strip mine from there. Order it once, before anything is close, and leave it; any new order ends it."));
         orders.add(order("place_block", "Put one block down, against something already there.",
             text("block!", "an item you carry, like torch"), place("x!"), place("y!"), place("z!")));
         orders.add(order("use_item", "Right-click with any item, the way a player would: how everything without a "
@@ -213,9 +226,11 @@ final class AiTools implements McpServer.ToolBox {
                 + "if it takes one. If something is missing it says what.",
             text("item!", "an item id, or a kind like planks"), number("count", "how many more to make; default 1")));
         orders.add(order("smelt", "Smelt or cook in a furnace: one nearby, your own, or a new one from 8 cobblestone. "
-                + "Finds fuel in your inventory (coal, charcoal, planks, logs). Takes 10 seconds an item, and waits.",
+                + "Finds fuel in your inventory (coal, charcoal, planks, logs). Takes 10 seconds an item, which you don't "
+                + "stand around for: it is left cooking, and fetched by itself when it is ready and you are near, or when "
+                + "you craft with it.",
             text("item!", "what goes in or what should come out: raw_iron or iron_ingot"),
-            number("count", "default all you have")));
+            number("count", "default all you have"), flag("wait", "stand by until it is done; default false")));
         orders.add(order("open_container", "Open a chest, barrel or anything else that holds things, and move items.",
             place("x!"), place("y!"), place("z!"),
             strings("take", "item ids to take; if you give neither take nor put, everything"),
@@ -296,7 +311,7 @@ final class AiTools implements McpServer.ToolBox {
             case "find_blocks" -> find(bot, arguments);
             case "view_blocks" -> view(bot, arguments);
             case "say" -> {
-                this.agent.say(string(arguments, "text"));
+                this.agent.say(this.role, string(arguments, "text"));
                 yield Result.ok("Said.");
             }
             default -> null;
@@ -419,12 +434,23 @@ final class AiTools implements McpServer.ToolBox {
     private Result act(AiPlayer bot,
  String tool, JsonObject arguments) {
         if (Steps.ALL.contains(tool)) {
+            String offLimits = tool.equals("attack") ? this.offLimits(bot, texts(arguments, "targets")) : null;
+            if (offLimits != null) {
+                return Result.problem(offLimits);
+            }
             JsonObject step = arguments.deepCopy();
             step.addProperty("do", tool);
             boolean queue = arguments.has("queue") && arguments.get("queue").getAsBoolean();
             step.remove("queue");
+            if (tool.equals("smelt") && !step.has("wait")) {
+                step.addProperty("wait", false); // scripts count on having it when the step is over
+            }
             if (step.equals(this.lastOrder) && bot.isDoing(this.lastTask)) {
                 return Result.ok("That is what you are doing already, so it was left to carry on: " + bot.doing());
+            }
+            if (step.equals(this.lastOrder) && this.agent.justFailed(this.lastTask)) {
+                return Result.problem("This very order failed here a moment ago: " + this.lastTask.result()
+                    + ". It would only fail again, so do something about the reason, or something else.");
             }
             Task task = Steps.parse(bot, step);
             if (queue) {
@@ -444,13 +470,64 @@ final class AiTools implements McpServer.ToolBox {
 
             }
             case "set_tactics" -> tactics(bot, arguments);
+            case "ignore_mobs" -> {
+                int seconds = arguments.has("seconds") ? Mth.clamp(arguments.get("seconds").getAsInt(), 0, 600) : 60;
+                List<String> names = texts(arguments, "targets");
+                bot.ignored().order(names.stream().map(Targets::parse).toList(), seconds * 20);
+                bot.heedless();
+                yield Result.ok(seconds == 0 ? "You mind them all again."
+                    : "You ignore " + String.join(", ", names) + " for " + seconds + " s. What you were doing goes on.");
+            }
             case "set_goal_status" -> this.goalStatus(arguments);
+            case "feel_about" -> this.feelAbout(string(arguments, "player"),
+                choice(AiMemory.Feeling.class, string(arguments, "feeling")), string(arguments, "why"));
             case "ask_strategist" -> {
+                if (!this.agent.thinking()) {
+                    if (!this.agent.memory().mission().isBlank()) {
+                        yield Result.problem("Your owner has you resting, so there will be no new plan. Do what takes "
+                            + "only an order or two, or say no.");
+                    }
+                    this.agent.think(true); // nobody gave it anything to do, so it may as well do this
+                }
                 this.agent.askStrategist("The operator asks: " + string(arguments, "why"));
                 yield Result.ok("Asked. A new plan will come with a later update.");
             }
             default -> Result.problem("There is no tool called " + tool + ".");
         };
+    }
+
+    private Result feelAbout(String name, AiMemory.Feeling feeling, String why) {
+        ServerPlayer who = this.agent.server().getPlayerList().getPlayerByName(name);
+        if (who == null || !AiPlayer.isPerson(who)) {
+            return Result.problem("There is no real player called " + name + " here.");
+        }
+        String problem = this.agent.feel(who, feeling, why);
+        if (problem != null || feeling != AiMemory.Feeling.ENEMY) {
+            return orProblem(problem, "You will remember.");
+        }
+        return Result.ok(this.agent.quarrels() == AiAgent.Quarrels.NEVER
+            ? "You will remember. Your owner doesn't let you attack players who haven't hit you, though."
+            : "You will remember. attack [\"" + name + "\"] goes for them, if that is what you want.");
+    }
+
+    /** Why it can't attack one of these, if that is a player it can't; null when there is nothing against it. */
+    private @Nullable String offLimits(AiPlayer bot, List<String> targets) {
+        for (ServerPlayer player : this.agent.server().getPlayerList().getPlayers()) {
+            String name = player.getGameProfile().name();
+            if (!AiPlayer.isPerson(player) || targets.stream().noneMatch(target ->
+                    target.strip().equalsIgnoreCase(name) || target.strip().equals("#" + player.getId()))) {
+                continue;
+            }
+            if (!this.agent.mayFight(player)) {
+                return this.agent.quarrels() == AiAgent.Quarrels.NEVER
+                    ? "Your owner doesn't let you attack players who haven't hit you."
+                    : name + " is not your enemy. Attack a player only over something they said or did: feel_about first.";
+            }
+            if (player.isCreative() || player.isSpectator()) {
+                return name + " is in " + player.gameMode().getName() + " mode, so nothing you do can hurt them.";
+            }
+        }
+        return null;
     }
 
     private Result goalStatus(JsonObject arguments) {
@@ -503,9 +580,9 @@ final class AiTools implements McpServer.ToolBox {
     private static Result find(AiPlayer bot, JsonObject arguments) {
         int radius = arguments.has("radius") ? Mth.clamp(arguments.get("radius").getAsInt(), 1, 48) : 32;
         BlockFilter filter = new BlockFilter(texts(arguments, "blocks"));
-        List<BlockPos> found = filter.find(bot.level(), bot.blockPosition(), radius, Math.min(radius, 32));
+        List<BlockPos> found = bot.agent().sight().findAnywhere(bot, filter, radius, Math.min(radius, 32), 64);
         if (found.isEmpty()) {
-            return Result.ok("No " + filter + " showing within " + radius + " blocks.");
+            return Result.ok("You see no " + filter + " within " + radius + " blocks, and remember none further off.");
         }
         List<String> lines = new ArrayList<>();
         for (BlockPos pos : found.subList(0, Math.min(12, found.size()))) {
@@ -534,6 +611,9 @@ final class AiTools implements McpServer.ToolBox {
         String map = BlockGrid.format(low.getX(), low.getY(), low.getZ(), high.getX(), high.getY(), high.getZ(),
             (x, y, z) -> {
                 BlockState state = level.getBlockState(cursor.set(x, y, z));
+                if (!bot.agent().sight().knows(bot, cursor)) {
+                    return "unseen";
+                }
                 return BlockFilter.flowing(state) ? BlockFilter.name(state)
                     : BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
             });

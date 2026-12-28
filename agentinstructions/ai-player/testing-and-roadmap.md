@@ -182,8 +182,8 @@ In the five-hour try, either model was thinking 25% of the time, and the body st
 ## Not tested
 
 - In a real client or a single-player world: how it looks, its skin, whether it moves smoothly.
-- Mentioning it by name in chat, and pausing while no real player is online.
-- Fighting a real player, and `follow`.
+- Chat and fights with a real person: the tests had stand-ins, who neither run nor hit back. Pausing while no real player
+  is online. `follow`.
 - What happens when your Claude plan runs out of usage.
 - The Deep Sea, and in this mod's own world a fortress and the way to a stronghold.
 - By themselves: resting, hitting while retreating, getting back from an edge, stopping when the floor ahead is gone.
@@ -219,6 +219,19 @@ In the five-hour try, either model was thinking 25% of the time, and the body st
 - **Both models answered the same message.** The strategist is now told that the operator does the
   talking.
 - **Tactics were lost on a respawn,** and it came back in mid-air or under water. Both are fixed.
+
+- **It fought a zombie that couldn't get up to it, for two minutes, and every order waited.** Seen in a real game. In a copy
+  of that world the old code never got back to its ore; now it gives up after 14 seconds and mines on.
+- **It saw through rock,** and dug straight to ore. It knows only what has been in view now, and looks for ore in caves.
+- **It got stuck on a bed, and in running water.** Both are in [pathfinding](pathfinding.md). The jam from the game was not
+  seen again: a bed in a passage two high stopped the old code, and the new one gets by. Climbing out of a shaft
+  with water running down it works, but takes a minute and a half.
+- **It stood by its furnace, and sat out the night.**
+- **A game crashed because the mod was compiled while it ran.** Close the game before `./gradlew build`.
+
+## Not tried since the last changes
+
+`ignore_mobs`, cooking on the side and the cave search have been run by hand, not chosen by Haiku in a long game.
 
 ## Roadmap
 

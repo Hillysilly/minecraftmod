@@ -54,7 +54,8 @@ public final class Steps {
             case "follow" -> new FollowTask(bot, entity(bot, required(step, "target")),
                 number(step, "distance", 3.0, 1.0, 32.0));
             case "mine_pattern" -> MineTask.pattern(bot, pattern(bot, step));
-            case "mine_blocks" -> MineTask.kind(bot, new BlockFilter(strings(step, "blocks")),
+            case "mine_blocks" -> MineTask.kind(bot, !step.has("caves") || step.get("caves").getAsBoolean(),
+                new BlockFilter(strings(step, "blocks")),
                 whole(step, "count", 1, 1, 1024), whole(step, "radius", 24, 1, 48));
             case "collect_items" -> new CollectTask(bot, number(step, "radius", 16.0, 1.0, 48.0),
                 PathOptions.ANYTHING);
@@ -68,7 +69,8 @@ public final class Steps {
             case "place_block" -> new PlaceTask(bot, required(step, "block"), position(bot, step, "x", "y", "z"));
             case "use_item" -> use(bot, step);
             case "craft" -> new CraftTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 1, 1, 640));
-            case "smelt" -> new SmeltTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 0, 0, 640));
+            case "smelt" -> new SmeltTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 0, 0, 640),
+                !step.has("wait") || step.get("wait").getAsBoolean());
             case "open_container" -> new ContainerTask(bot, position(bot, step, "x", "y", "z"), items(step, "take"),
                 items(step, "put"));
             case "enter_portal" -> new PortalTask(bot,

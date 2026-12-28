@@ -158,7 +158,8 @@ final class MobFight {
 
     private List<Mob> gather(Mob target) {
         return this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(LOOK, 12.0, LOOK),
-            mob -> mob.isAlive() && !(mob instanceof EnderDragon) && (mob == target || mob.getTarget() == this.bot
+            mob -> mob.isAlive() && !(mob instanceof EnderDragon) && (mob == target || !this.bot.ignored().has(mob))
+                && (mob == target || mob.getTarget() == this.bot
                 || mob instanceof Enemy && !(mob instanceof NeutralMob) && !(mob instanceof AbstractPiglin)
                     && this.bot.distanceTo(mob) < NOTICED && this.bot.hasLineOfSight(mob)));
     }

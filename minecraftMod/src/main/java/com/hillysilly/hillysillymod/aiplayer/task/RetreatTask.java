@@ -114,7 +114,8 @@ public final class RetreatTask extends Task {
         }
         for (Mob mob : this.bot.level().getEntitiesOfClass(Mob.class,
                 this.bot.getBoundingBox().inflate(this.distance),
-                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this.bot)) {
+                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this.bot
+                    && !this.bot.ignored().has(mob))) {
             threats.add(mob.position());
         }
         return threats;

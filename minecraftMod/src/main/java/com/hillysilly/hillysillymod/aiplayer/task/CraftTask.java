@@ -1,6 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Furnaces;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -23,6 +24,8 @@ public final class CraftTask extends Task {
     private final int count;
     private @Nullable Deque<Recipes.Batch> plan;
     private @Nullable Station table;
+    /** Getting what is still in a furnace, for want of it. */
+    private @Nullable FetchTask fetching;
     private @Nullable String ending;
     private boolean worked;
     private int wait;
@@ -41,6 +44,14 @@ public final class CraftTask extends Task {
             }
             return this.worked ? this.done(this.ending) : this.failed(this.ending);
         }
+        if (this.fetching != null) {
+            if (this.fetching.tick() == Status.RUNNING) {
+                return Status.RUNNING;
+            }
+            this.fetching.stop();
+            this.bot.agent().furnaces().forget(this.fetching.batch().pos()); // never the same one twice
+            this.fetching = null;
+        }
         if (this.plan == null) {
             Recipes.Plan made = Recipes.plan(this.bot, this.wanted.items(), this.count,
                 Station.within(this.bot, Blocks.CRAFTING_TABLE));
@@ -48,6 +59,13 @@ public final class CraftTask extends Task {
                 return this.failed("there is no crafting recipe for " + this.wanted);
             }
             if (!made.possible()) {
+                // Perhaps what is missing is still in a furnace.
+                Furnaces.Batch cooking = this.bot.agent().furnaces().nearest(this.bot, 64.0,
+                    batch -> made.missing().containsKey(batch.what()));
+                if (cooking != null) {
+                    this.fetching = new FetchTask(this.bot, cooking);
+                    return Status.RUNNING;
+                }
                 return this.failed("to craft " + this.count + " " + this.wanted + " it still needs: " + made.lacking());
             }
             this.plan = new ArrayDeque<>(made.batches());
@@ -96,6 +114,9 @@ public final class CraftTask extends Task {
 
     @Override
     public void stop() {
+        if (this.fetching != null) {
+            this.fetching.stop();
+        }
         if (this.bot.containerMenu instanceof CraftingMenu) {
             this.bot.closeContainer();
         }
@@ -104,6 +125,9 @@ public final class CraftTask extends Task {
 
     @Override
     public void resume() {
+        if (this.fetching != null) {
+            this.fetching.resume();
+        }
         if (this.table != null) {
             this.table.resume();
         }
@@ -111,6 +135,7 @@ public final class CraftTask extends Task {
 
     @Override
     public String describe() {
-        return "crafting " + this.count + " " + this.wanted;
+        return "crafting " + this.count + " " + this.wanted
+            + (this.fetching != null ? ", " + this.fetching.describe() + " first" : "");
     }
 }

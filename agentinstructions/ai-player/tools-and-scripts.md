@@ -9,14 +9,16 @@ Every tool each model has, the mining patterns, and how Claude automates a job w
 | Tool | Who | Does |
 | --- | --- | --- |
 | `look` | both | a fresh world update |
-| `find_blocks` | both | nearest blocks of a kind that have a side showing |
-| `view_blocks` | both | a small map of blocks, layer by layer |
+| `find_blocks` | both | nearest blocks of a kind that it sees or has seen |
+| `view_blocks` | both | a small map of blocks, layer by layer; what it has not seen says `unseen` |
 | `say` | both | speaks in chat |
 | `set_goal_status` | both | marks a goal |
 | `set_goals`, `set_plan` | strategist | replaces the goals or the plan |
 | `save_note` | both | remembers a fact (at most 40) |
 | `save_script`, `script_help` | both | saves a script (at most 40); explains the format, or shows a saved one. Only the strategist is offered [code](#code) |
 | `ask_strategist` | operator | asks for a new plan |
+| `feel_about` | operator | what it thinks of a player, and why: [talking](models-and-sessions.md#talking-with-players) |
+| `ignore_mobs` | operator | overrules the reflexes about [monsters that do no harm](fighting-and-reflexes.md#monsters-that-cant-get-here) |
 | `set_tactics` | operator | how it fights: [fighting](fighting-and-reflexes.md) |
 | `stop` | operator | drops the task and the queue |
 | the orders below | operator | start a task, or add it to the queue with `queue` |
@@ -29,7 +31,7 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | --- | --- |
 | `goto` | `x` `z`, or `x` `y` `z`, or `target`; `range` (1), `dig` (true) |
 | `follow` | `target`, `distance` (3) |
-| `mine_blocks` | `blocks`, `count` (1), `radius` (24, at most 48) |
+| `mine_blocks` | `blocks`, `count` (1), `radius` (24, at most 48), `caves` (true) |
 | `mine_pattern` | `pattern` and its arguments, below |
 | `collect_items` | `radius` (16) |
 | `attack` | `targets`, `radius` (32), `count` (0: until none is left) |
@@ -37,7 +39,7 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | `place_block` | `block`, `x` `y` `z` |
 | `use_item` | a right click, [below](#using-items) |
 | `craft` | `item`, `count` (1): makes the in-between items and the crafting table too |
-| `smelt` | `item` (what goes in or what comes out), `count` (all): makes a furnace, finds fuel, waits |
+| `smelt` | `item` (what goes in or what comes out), `count` (all), `wait` (true in a script, false as a tool): makes a furnace, finds fuel; [cooks by itself](#no-standing-around) |
 | `open_container` | `x` `y` `z`, `take`, `put` (neither: take everything) |
 | `enter_portal` (or `goto` onto a portal block) | goes through the nearest lit portal, Nether or End; for the Nether it first wants gold armour, 64 blocks and 8 food, unless `anyway` |
 | `explore` | `find`, `direction`, `distance` (256): one way until it sees a block, creature, structure or biome |
@@ -86,10 +88,30 @@ An order gets a tool of its own only when a click can't express it, as with menu
 At most 4,096 blocks each. Blocks that touch lava are skipped, and the report says how many. Tunnels,
 stairs and strip mines also take the ore they uncover in the walls.
 
+### No standing around
+
+- **Smelting** goes on without it (`Furnaces`). `smelt` fills the furnace and is done; the bot fetches the lot when it is ready and
+  within 24 blocks of its way (64 when idle), and takes its own furnace along. `craft` fetches it first if that is what is
+  missing. A furnace only cooks while somebody is within simulation distance. The update lists what is cooking.
+- **Nights:** in its `shelter`, with a pickaxe, 10 health and some food, it digs a staircase down to y 16 and strip mines there
+  till morning. Below 10 health it digs in again and heals.
+
+### When something goes wrong
+
+- A block that takes twice as long as it should is given up, and that path is not tried the same way again.
+- When something fails twice, the operator hears "HAVING TROUBLE" with the reason at once, while the body tries other ways.
+- Getting nowhere new for 15 seconds, or failing to mine 5 blocks in a row, ends the task. Any failure wakes the operator.
+- The same order again, in the same place, is refused for 30 seconds after it failed.
+
 ### Mining and picking up
 
 - **It goes to where it can see the block.** `mine_blocks` walks to a spot with a clear view of some side of it (leaves
   don't count as in the way). Only if there is none within 14 steps does it mine through what is in front.
+- **It finds ore the way a player does.** It takes what is in sight or was seen before. With none left, `mine_blocks` for
+  an ore walks on into the nearest cave it hasn't looked round, up to 20 places, and mines what shows in the walls.
+  `caves` false turns that off. It never knows of ore inside the rock.
+- **It mines from dry ground only.** In water it first looks for a dry spot, or leaves the block. Stone with water behind it
+  is left alone, and so is such a block in a pattern; ore and wood are not.
 - **It picks up as it goes.** After each block (or ore, in a pattern) it takes what it can see and walk to. After a vein,
   and at the end, it goes for the rest within 10 and 16 blocks, and digs its way to a drop it can't reach.
 - **An order that is cut short** leaves at most what one vein dropped. The next `mine_blocks` nearby picks that up first.

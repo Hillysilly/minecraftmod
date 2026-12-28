@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.PriorityQueue;
+import java.util.Set;
 
 /**
  * A* over the moves a player can make, each costed in ticks: the idea behind
@@ -44,6 +45,13 @@ public final class Pathfinder {
     private static final double DIAGONAL = WALK * 1.4142;
     private static final double JUMP = 4.0;
     private static final double SWIM = 9.0;
+    /** Added for running water: it pushes, off the path as often as not. */
+    private static final double STREAM = 9.0;
+    /** Added for a place it got stuck at before. */
+    private static final double SHUNNED = 150.0;
+    /** Highest it gets up with a jump, and the headroom it takes up beyond a whole two blocks if it stands on more than this. */
+    private static final double LEAP = 1.2;
+    private static final double HEADROOM = 0.2;
     /** How many times longer mining takes in water with nothing underfoot: five for each of the two. */
     public static final double AFLOAT = 25.0;
     private static final double UNDER_WATER = 5.0;
@@ -121,6 +129,7 @@ public final class Pathfinder {
 
     private int furthest = SAFE_FALL;
     private Foes foes = Foes.NONE;
+    private Set<BlockPos> shunned = Set.of();
     private int most = MAX_NODES;
 
     public Pathfinder(Terrain terrain, BlockPos start, Goal goal, PathOptions options, int blocks) {
@@ -140,6 +149,12 @@ public final class Pathfinder {
     /** Has it keep away from these. */
     public Pathfinder avoiding(Foes foes) {
         this.foes = foes;
+        return this;
+    }
+
+    /** Has it go by these places only if there is no other way. */
+    public Pathfinder shunning(Set<BlockPos> places) {
+        this.shunned = places;
         return this;
     }
 
@@ -262,6 +277,12 @@ public final class Pathfinder {
                 }
             }
             node.edge += foes;
+            if (this.terrain.at(node.x, node.y, node.z).flows()) {
+                node.edge += STREAM;
+            }
+            if (!this.shunned.isEmpty() && this.shunned.contains(node.pos())) {
+                node.edge += SHUNNED;
+            }
         }
         return node.edge;
     }
@@ -289,6 +310,9 @@ public final class Pathfinder {
             }
             Cell floor = this.terrain.at(nx, y - 1, nz);
             double clear = this.clear(nx, y, nz, true) + this.clear(nx, y + 1, nz, false);
+            if (Math.max(here.top(), feet.top()) > HEADROOM && !(this.open(nx, y + 2, nz) && this.open(x, y + 2, z))) {
+                clear = NO; // on a bed or a slab it is taller than two blocks
+            }
             if (clear < NO) {
                 if (feet.kind() == Kind.WATER) {
                     this.reach(n, nx, y, nz, Move.SWIM, SWIM + clear);
@@ -303,7 +327,9 @@ public final class Pathfinder {
                     }
                 }
             }
-            if (feet.floor()) {
+            // A bed or a slab on top of a block is out of reach, but for someone standing on another one.
+            double rise = 1.0 + this.terrain.at(nx, y + 1, nz).top() - here.top();
+            if (feet.floor() && rise <= LEAP) {
                 this.reach(n, nx, y + 1, nz, Move.ASCEND, WALK + JUMP + slow + this.clear(x, y + 2, z, false)
                     + this.clear(nx, y + 2, nz, false) + this.clear(nx, y + 1, nz, true));
             }
@@ -313,8 +339,8 @@ public final class Pathfinder {
             int nx = x + corner[0];
             int nz = z + corner[1];
             Kind feet = this.terrain.at(nx, y, nz).kind();
-            boolean stands = feet == Kind.LOW || feet == Kind.OPEN && this.terrain.at(nx, y - 1, nz).floor();
-            if (!wet && stands && this.open(nx, y + 1, nz) && this.passable(nx, y, z) && this.passable(x, y, nz)) {
+            boolean stands = feet == Kind.LOW && this.terrain.at(nx, y, nz).top() <= HEADROOM || feet == Kind.OPEN && this.terrain.at(nx, y - 1, nz).floor();
+            if (!wet && stands && here.top() <= HEADROOM && this.open(nx, y + 1, nz) && this.passable(nx, y, z) && this.passable(x, y, nz)) {
                 this.reach(n, nx, y, nz, Move.DIAGONAL, DIAGONAL);
             }
         }
@@ -334,7 +360,7 @@ public final class Pathfinder {
         if (this.options.mayPlace() && firm) {
             this.reach(n, x, y + 1, z, Move.PILLAR, PILLAR + this.clear(x, y + 2, z, false));
         }
-        if (under.floor() && this.terrain.at(x, y - 2, z).floor()) {
+        if (here.kind() != Kind.LOW && under.floor() && this.terrain.at(x, y - 2, z).floor()) {
             this.reach(n, x, y - 1, z, Move.DIG_DOWN, JUMP + this.mine(x, y - 1, z, under));
         }
     }
