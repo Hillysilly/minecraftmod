@@ -86,6 +86,15 @@ An order gets a tool of its own only when a click can't express it, as with menu
 At most 4,096 blocks each. Blocks that touch lava are skipped, and the report says how many. Tunnels,
 stairs and strip mines also take the ore they uncover in the walls.
 
+### Mining and picking up
+
+- **It goes to where it can see the block.** `mine_blocks` walks to a spot with a clear view of some side of it (leaves
+  don't count as in the way). Only if there is none within 14 steps does it mine through what is in front.
+- **It picks up as it goes.** After each block (or ore, in a pattern) it takes what it can see and walk to. After a vein,
+  and at the end, it goes for the rest within 10 and 16 blocks, and digs its way to a drop it can't reach.
+- **An order that is cut short** leaves at most what one vein dropped. The next `mine_blocks` nearby picks that up first.
+- What it could not get to is in the report, with the place.
+
 ## Scripts
 
 A script is a list of orders that runs without asking Claude in between. It can also use `repeat`,

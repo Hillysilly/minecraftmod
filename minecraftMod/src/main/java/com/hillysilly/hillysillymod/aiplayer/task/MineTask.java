@@ -5,6 +5,7 @@ import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
+import com.hillysilly.hillysillymod.aiplayer.path.Pathfinder;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -31,7 +32,8 @@ import java.util.TreeMap;
 
 /**
  * Mines things: either every block of a {@link Pattern}, or so many of some
- * kind of block, wherever they are around it. Then picks up what dropped.
+ * kind of block, wherever they are around it. What drops is picked up block
+ * by block, and whatever that left at the end of a vein and at the end.
  *
  * <p>It never opens a block with lava against it; those are skipped, and the
  * report says how many.
@@ -40,6 +42,9 @@ public final class MineTask extends Task {
     private static final double REACH = 4.0;
     /** Blocks in a row it can't get to before it gives up. */
     private static final int MAX_MISSES = 12;
+    /** Steps it walks to where it can see a block within reach, rather than mine through what is in between. */
+    private static final int ROUND = 14;
+    private static final int LOOK_ROUND = 1500;
 
     /** Where the next block comes from. */
     private interface Source {
@@ -56,7 +61,17 @@ public final class MineTask extends Task {
     private @Nullable BlockPos target;
     private @Nullable PathFollower path;
     private @Nullable CollectTask collecting;
+    /** Picking up in between. */
+    private @Nullable CollectTask picking;
+    /** Drops not worth going for right away; it looks at them again when the vein is done. */
+    private final Set<Integer> later = new HashSet<>();
+    private @Nullable BlockPos vein;
+    /** Looking for somewhere to see the target from. */
+    private @Nullable Pathfinder around;
+    /** It mines straight at the target now, whatever is in front. */
+    private boolean through;
     private @Nullable String ending;
+    private String unreached = "";
     private int misses;
     private int mined;
     private int lava;
@@ -79,6 +94,13 @@ public final class MineTask extends Task {
         this.hadPickaxe = goodPickaxe(bot);
         this.count = count;
         this.source = new OfKind(kind, radius);
+        // Left over from an order that was cut short.
+        this.picking = new CollectTask(bot, 10.0, PathOptions.WALK_ONLY).atMost(200);
+    }
+
+    /** Whether it is after some kind of block, rather than a shape to dig out whole. */
+    private boolean picky() {
+        return this.source instanceof OfKind;
     }
 
     public static MineTask pattern(AiPlayer bot, Pattern pattern) {
@@ -96,8 +118,18 @@ public final class MineTask extends Task {
                 return Status.RUNNING;
             }
             this.collecting.stop();
+            String picked = this.collecting.result();
             this.collecting = null;
+            int left = picked.indexOf(", could not");
+            this.unreached = left < 0 ? "" : picked.substring(left);
             return this.report();
+        }
+        if (this.picking != null) {
+            if (this.picking.tick() == Status.RUNNING) {
+                return Status.RUNNING;
+            }
+            this.picking = null;
+            this.path = null;
         }
         if (this.target != null && this.gone(this.target)) {
             this.mined++;
@@ -105,7 +137,13 @@ public final class MineTask extends Task {
                 this.ores.merge(this.kind, 1, Integer::sum);
             }
             this.misses = 0;
+            this.vein = this.target;
             this.target = null;
+            this.bot.actions.stopAll();
+            if (this.picky() || isOre(this.kind)) {
+                this.picking = new CollectTask(this.bot, 5.0, PathOptions.WALK_ONLY).atHand(this.later).atMost(100);
+                return Status.RUNNING;
+            }
         }
         if (this.target == null) {
             if (this.count > 0 && this.mined >= this.count) {
@@ -127,6 +165,13 @@ public final class MineTask extends Task {
                 return this.finish("its last pickaxe of stone or better broke; it needs a new one");
             }
             this.path = null;
+            this.around = null;
+            this.through = !this.picky();
+            if (this.picky() && this.vein != null && this.vein.distSqr(this.target) > 9.0) {
+                // Off to somewhere else: first whatever is still lying here.
+                this.vein = null;
+                this.picking = new CollectTask(this.bot, 10.0, PathOptions.ANYTHING).atMost(400);
+            }
             return Status.RUNNING;
         }
         if (Terrain.touchesLava(this.bot.level(), this.target)) {
@@ -134,7 +179,9 @@ public final class MineTask extends Task {
             this.skip(false);
             return Status.RUNNING;
         }
-        if (this.bot.inReach(this.target) && (this.bot.onGround() || this.bot.isInWater())) {
+        boolean settled = this.bot.onGround() || this.bot.isInWater();
+        if (settled && (this.through ? this.bot.inReach(this.target) : this.bot.canHit(this.target))) {
+            this.through = true; // now that it has begun
             if (this.path != null) {
                 this.path.halt();
                 this.path = null;
@@ -147,11 +194,39 @@ public final class MineTask extends Task {
             }
             return Status.RUNNING;
         }
-        if (this.path == null) {
-            this.path = new PathFollower(this.bot, Goal.reach(this.target, REACH), PathOptions.ANYTHING);
+        if (this.path == null && !this.through && settled && this.bot.inReach(this.target)) {
+            return this.lookRound();
         }
-        if (this.path.tick() == PathFollower.Status.FAILED) {
+        if (this.path == null) {
+            this.path = new PathFollower(this.bot, this.through ? Goal.reach(this.target, REACH)
+                : Goal.hits(this.bot.level(), this.target, REACH), PathOptions.ANYTHING);
+        }
+        PathFollower.Status status = this.path.tick();
+        if (status != PathFollower.Status.MOVING && !this.through) {
+            this.through = true; // there is no such place, or it doesn't see it from there after all
+            this.path = null;
+        } else if (status == PathFollower.Status.FAILED) {
             this.skip(true);
+        }
+        return Status.RUNNING;
+    }
+
+    /** In reach, but behind something: a few steps to one side may be all it takes. */
+    private Status lookRound() {
+        Goal goal = Goal.hits(this.bot.level(), this.target, REACH);
+        if (this.around == null) {
+            this.bot.actions.stopAll();
+            this.around = new Pathfinder(new Terrain(this.bot), PathFollower.feet(this.bot), goal,
+                PathOptions.WALK_ONLY, 0).atMost(LOOK_ROUND);
+        }
+        if (this.around.run(LOOK_ROUND / 3)) {
+            Pathfinder.Path found = this.around.path();
+            this.around = null;
+            if (found != null && found.complete() && found.steps().size() <= ROUND) {
+                this.path = new PathFollower(this.bot, goal, PathOptions.WALK_ONLY);
+            } else {
+                this.through = true;
+            }
         }
         return Status.RUNNING;
     }
@@ -187,14 +262,14 @@ public final class MineTask extends Task {
         this.ending = why;
         this.bot.actions.stopAll();
         if (this.mined > 0) {
-            this.collecting = new CollectTask(this.bot, 10.0, PathOptions.WALK_ONLY);
+            this.collecting = new CollectTask(this.bot, 16.0, this.picky() ? PathOptions.ANYTHING : PathOptions.WALK_ONLY);
             return Status.RUNNING;
         }
         return this.report();
     }
 
     private Status report() {
-        String report = "mined " + this.mined + " block(s)";
+        String report = "mined " + this.mined + " block(s)" + this.unreached;
         if (this.source instanceof InPattern && !this.ores.isEmpty()) {
             List<String> parts = new ArrayList<>();
             this.ores.forEach((name, count) -> parts.add(count + " " + name));
@@ -222,6 +297,11 @@ public final class MineTask extends Task {
     @Override
     public void resume() {
         this.path = null;
+        this.around = null;
+        this.through = !this.picky();
+        if (this.picking != null) {
+            this.picking.resume();
+        }
         if (this.collecting != null) {
             this.collecting.resume();
         }

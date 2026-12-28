@@ -52,6 +52,10 @@ Git ignores both. `/aiplayer status NAME` ends with the path. In it are:
 - every tool the two use, and why if it was refused;
 - what else they say, except a plain "ok"; tasks finished and failed, messages, missions and deaths.
 
+**In chat:** `/aiplayer chat NAME true` also shows everyone the instructions as they are given: the strategist's plans,
+goals and scripts in gold, the operator's orders and questions in blue. Long ones are cut at 300 characters, with the
+whole text in the tooltip. Thoughts, looking things up and notes are only in the file. It is off after a restart.
+
 The operator is not asked for its thinking, to keep its turns quick.
 
 ## Security

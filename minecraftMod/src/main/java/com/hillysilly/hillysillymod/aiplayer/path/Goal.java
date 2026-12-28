@@ -1,6 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer.path;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
@@ -76,6 +77,55 @@ public interface Goal {
                 return Math.max(0.0, guess(x, y, z, block) - reach * TICKS_PER_BLOCK);
             }
         };
+    }
+
+    /** Where this block can be mined from without taking anything else out of the way first. */
+    static Goal hits(ServerLevel level, BlockPos block, double reach) {
+        Goal range = reach(block, reach);
+        return new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                return range.reached(x, y, z) && bare(level, new Vec3(x + 0.5, y + 1.62, z + 0.5), block);
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return range.heuristic(x, y, z);
+            }
+        };
+    }
+
+    /** Whether nothing but leaves and the like is between these eyes and some side of this block. */
+    static boolean bare(ServerLevel level, Vec3 eyes, BlockPos block) {
+        Vec3 middle = Vec3.atCenterOf(block);
+        for (Direction side : Direction.values()) {
+            Vec3 out = Vec3.atLowerCornerOf(side.getUnitVec3i());
+            if (eyes.subtract(middle).dot(out) > 0.5 && !level.getBlockState(block.relative(side)).canOcclude()
+                && clear(level, eyes, middle.add(out.scale(0.45)), block)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean clear(ServerLevel level, Vec3 from, Vec3 to, BlockPos block) {
+        Vec3 on = to.subtract(from).normalize().scale(0.05);
+        for (int soft = 0; soft < 40; soft++) {
+            BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE, CollisionContext.empty()));
+            if (hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(block)) {
+                return true;
+            }
+            float strength = level.getBlockState(hit.getBlockPos()).getDestroySpeed(level, hit.getBlockPos());
+            if (strength < 0.0F || strength > 0.3F) {
+                return false;
+            }
+            from = hit.getLocation().add(on);
+            if (from.distanceToSqr(to) < 0.01) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

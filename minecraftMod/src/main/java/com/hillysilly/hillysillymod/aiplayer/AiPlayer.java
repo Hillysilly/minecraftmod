@@ -3,6 +3,7 @@ package com.hillysilly.hillysillymod.aiplayer;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.Footing;
 import com.hillysilly.hillysillymod.aiplayer.path.Pathfinder;
+import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 
 import com.hillysilly.hillysillymod.aiplayer.task.AttackTask;
@@ -909,6 +910,11 @@ public final class AiPlayer extends FakePlayer {
     /** Whether this block's middle is near enough to mine from here. */
     public boolean inReach(BlockPos pos) {
         return this.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= this.blockInteractionRange() - 0.2;
+    }
+
+    /** Whether it could start on this block from here, with nothing to take out of the way first. */
+    public boolean canHit(BlockPos pos) {
+        return this.inReach(pos) && Goal.bare(this.level(), this.getEyePosition(), pos);
     }
 
     /** A real person, rather than any kind of bot. */

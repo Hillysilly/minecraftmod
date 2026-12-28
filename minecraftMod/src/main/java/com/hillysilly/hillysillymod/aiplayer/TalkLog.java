@@ -4,6 +4,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.hillysilly.hillysillymod.Config;
 import com.mojang.logging.LogUtils;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -17,11 +21,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * What an AI player's two models think, tell each other and order, for its
  * owner to read along while it plays: one file a day for each AI player, in
- * {@code aiplayer-logs/}.
+ * {@code aiplayer-logs/}. What they tell each other to do can be shown in chat
+ * as well.
  *
  * <p>Nothing here is told to the models. Server thread only.
  */
@@ -29,8 +35,15 @@ final class TalkLog {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
+    /** Not instructions: looking things up, taking notes, and what is in chat already. */
+    private static final Set<String> QUIET =
+        Set.of("look", "find_blocks", "view_blocks", "script_help", "save_note", "say");
+    /** Longest text in chat. The rest is in the tooltip. */
+    private static final int MAX_SHOWN = 300;
+
     private final AiAgent agent;
     private boolean failed;
+    private boolean inChat;
 
     TalkLog(AiAgent agent) {
         this.agent = agent;
@@ -40,6 +53,11 @@ final class TalkLog {
     Path file() {
         return this.agent.server().getServerDirectory().resolve("aiplayer-logs")
             .resolve(this.agent.name() + "_" + LocalDate.now() + ".md").toAbsolutePath().normalize();
+    }
+
+    /** Whether the plans, questions and orders are shown to everyone in chat as they are given. */
+    void showInChat(boolean on) {
+        this.inChat = on;
     }
 
     /** Something that happened to it, or that somebody told it. */
@@ -66,7 +84,31 @@ final class TalkLog {
             case "ask_strategist" -> who + " asks " + model(AiTools.Role.STRATEGIST);
             default -> who + " uses " + tool;
         };
-        this.write(what, arguments(arguments) + (error ? "\n(refused: " + answer.strip() + ")" : ""));
+        String text = arguments(arguments);
+        this.write(what, text + (error ? "\n(refused: " + answer.strip() + ")" : ""));
+        if (this.inChat && !QUIET.contains(tool)) {
+            // A script is long, and its name says enough.
+            this.show(role, what, tool.equals("save_script") && arguments.has("name")
+                ? value(arguments.get("name")) : text, error ? answer.strip() : "");
+        }
+    }
+
+    private void show(AiTools.Role role, String who, String text, String refused) {
+        String line = text.strip().replaceAll("\\s+", " ");
+        MutableComponent shown = Component.literal(
+            line.length() > MAX_SHOWN ? line.substring(0, MAX_SHOWN) + "..." : line).withStyle(ChatFormatting.GRAY);
+        if (line.length() > MAX_SHOWN) {
+            shown.withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(line))));
+        }
+        MutableComponent message = Component.literal("[" + this.agent.name() + "] ").withStyle(ChatFormatting.DARK_GRAY)
+            .append(Component.literal(who + (line.isEmpty() ? "" : ": "))
+                .withStyle(role == AiTools.Role.STRATEGIST ? ChatFormatting.GOLD : ChatFormatting.AQUA))
+            .append(shown);
+        if (!refused.isEmpty()) {
+            message.append(Component.literal(" (refused)").withStyle(style -> style.withColor(ChatFormatting.RED)
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(refused)))));
+        }
+        this.agent.server().getPlayerList().broadcastSystemMessage(message, false);
     }
 
     /** By the name in the config, which is "sonnet" and "haiku" unless its owner changed it. */

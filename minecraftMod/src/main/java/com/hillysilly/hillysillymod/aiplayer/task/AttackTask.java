@@ -54,6 +54,9 @@ public final class AttackTask extends Task {
     private int killed;
     private boolean reflex;
     private @Nullable CollectTask collecting;
+    private int picked;
+    /** Picking up what one left, before the next. */
+    private @Nullable CollectTask picking;
     private @Nullable DragonFight dragon;
     private @Nullable FlyerFight flyer;
     private @Nullable MobFight mobs;
@@ -93,9 +96,25 @@ public final class AttackTask extends Task {
             this.killed += (int) this.flyer.takeFallen().stream()
                 .filter(mob -> this.targets.stream().anyMatch(wanted -> wanted.test().test(this.bot, mob))).count();
         }
+        if (this.picking != null) {
+            if (this.bot.threat() == null && this.picking.tick() == Status.RUNNING) {
+                return Status.RUNNING;
+            }
+            this.picked += this.picking.collected();
+            this.picking = null;
+            this.path = null;
+        }
         if (this.target != null && !this.target.isAlive()) {
             this.killed++;
+            boolean boss = this.target instanceof EnderDragon;
             this.drop();
+            // The last one's are left to the end, unless this is a reflex, which has no such end.
+            if (!boss && this.pillar == null && this.bot.threat() == null
+                && (this.reflex || this.count <= 0 || this.killed < this.count)) {
+                this.picking = new CollectTask(this.bot, this.reflex ? 8.0 : 12.0, PathOptions.WALK_ONLY)
+                    .atMost(this.reflex ? 100 : 200);
+                return Status.RUNNING;
+            }
         } else if (this.target != null && (this.target.isRemoved() || this.target.level() != this.bot.level()
             || !(this.target instanceof EnderDragon)
                 && this.bot.distanceTo(this.target) > this.radius * 1.5 + 8.0)) {
@@ -256,8 +275,8 @@ public final class AttackTask extends Task {
         if (this.reflex) {
             return this.done(how);
         }
-        this.ending = how;
-        this.collecting = new CollectTask(this.bot, 12.0, PathOptions.WALK_ONLY);
+        this.ending = how + (this.picked > 0 ? "; picked up " + this.picked + " stack(s) on the way" : "");
+        this.collecting = new CollectTask(this.bot, 16.0, PathOptions.WALK_ONLY);
         return Status.RUNNING;
     }
 
@@ -368,6 +387,9 @@ public final class AttackTask extends Task {
         this.fighting = false;
         this.path = null;
         this.firm = null;
+        if (this.picking != null) {
+            this.picking.resume();
+        }
         if (this.collecting != null) {
             this.collecting.resume();
         }

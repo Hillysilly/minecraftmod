@@ -54,7 +54,8 @@ Holding it up all the time it burned, it never got to move with several blazes a
 Beside a drop into lava it first takes the fight to firm ground: 2 blocks from the edge is near enough to go,
 5 against hoglins, ravagers and iron golems, which throw it through the air.
 
-After an ordered fight it picks up what was dropped.
+It picks up what each one dropped before it goes for the next, unless something is after it. That goes for reflex fights
+too, for five seconds at most.
 
 ## Tactics
 

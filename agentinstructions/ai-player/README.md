@@ -57,6 +57,7 @@ level 2 (cheats on).
 | `/aiplayer think NAME true\|false` | starts or stops Claude; the body stays |
 | `/aiplayer pvp NAME true\|false` | lets it attack real players (off by default) |
 | `/aiplayer human NAME true\|false` | moves like a person (on by default) or exactly |
+| `/aiplayer chat NAME true\|false` | shows in chat what the two models tell each other and order (off by default) |
 | `/aiplayer lesson [NAME] TEXT` | writes down what you think of how it plays, with everything that was going on: [lessons](lessons.md) |
 | `/aiplayer do NAME JSON` | gives it one order yourself, without Claude |
 | `/aiplayer stop NAME` | drops its current task and the queue |

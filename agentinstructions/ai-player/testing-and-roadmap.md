@@ -210,6 +210,11 @@ In the five-hour try, either model was thinking 25% of the time, and the body st
 - **Haiku used `wait` to "let the task run",** which replaced the task. `wait` is now only a step in
   scripts.
 - **A bucket would not fill.** The lava was only flowing. It is now called `flowing_lava`.
+- **It left behind what it had mined.** It only picked things up at the end of an order, within 10 blocks of where that
+  was, and never dug for them. A new order in between, such as after a creeper, and they stayed where they lay. Two tries
+  each, before and now: ore at the back of a hole 0 of 4 and 4 of 4 picked up; eight scattered ores with the order given
+  again half way 4 and 8 of 8; two trees 11 and 12 of 12 logs.
+- **It mined through rock to an ore it could have walked round to.** Four ores behind stones cost it 6 to 7 stone, now none.
 - **It picked its own rubbish up again.** What it throws out it now leaves alone for a minute.
 - **Both models answered the same message.** The strategist is now told that the operator does the
   talking.

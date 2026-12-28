@@ -8,6 +8,7 @@ import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import com.hillysilly.hillysillymod.fakeplayer.ActionPack;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -15,17 +16,32 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
-/** Walks over everything lying about nearby. */
+/**
+ * Walks over everything lying about nearby. It waits for what is still falling, and if it may dig, it digs its way to
+ * what lies in a hole it can't reach into.
+ */
 public final class CollectTask extends Task {
     private static final int LIMIT = 1200;
     /** Ticks standing on something that won't be picked up before leaving it. */
     private static final int PATIENCE = 30;
+    /** Ticks a thing is given to come to rest. */
+    private static final int FALLING = 40;
+    /** Further below or above than this is not at hand. */
+    private static final double LEVEL = 2.5;
 
     private final double radius;
     private final PathOptions options;
-    private final Set<Integer> given = new HashSet<>();
+    /** What it can't get to. */
+    private Set<Integer> given = new HashSet<>();
+    private int limit = LIMIT;
+    private boolean atHand;
+    /** On the way to the very block it lies in. */
+    private boolean closer;
+    private BlockPos aimed = BlockPos.ZERO;
     private @Nullable Entity target;
     private @Nullable PathFollower path;
     private int ticks;
@@ -38,6 +54,23 @@ public final class CollectTask extends Task {
         this.options = options;
     }
 
+    /** Gives up after this many ticks. */
+    public CollectTask atMost(int ticks) {
+        this.limit = ticks;
+        return this;
+    }
+
+    /**
+     * Only what it can see and just walk over to, for in between other things.
+     *
+     * @param given what it couldn't get to before, and adds to
+     */
+    public CollectTask atHand(Set<Integer> given) {
+        this.atHand = true;
+        this.given = given;
+        return this;
+    }
+
     @Override
     public Status tick() {
         if (this.target != null && !this.target.isAlive()) {
@@ -45,17 +78,30 @@ public final class CollectTask extends Task {
             this.target = null;
         }
         if (this.target == null) {
-            this.target = this.nearest();
-            if (this.target == null || this.ticks > LIMIT) {
-                return this.done("picked up " + this.collected + " stack(s)");
+            List<Entity> things = this.things();
+            if (things.isEmpty() || ++this.ticks > this.limit) {
+                this.bot.actions.walk(0.0, 0.0, false);
+                return this.done("picked up " + this.collected + " stack(s)" + this.left());
             }
-            this.waited = 0;
-            this.path = new PathFollower(this.bot, Goal.near(this.target.blockPosition(), 1.0), this.options);
+            this.target = things.stream().filter(CollectTask::rests)
+                .min(Comparator.comparingDouble(this.bot::distanceToSqr)).orElse(null);
+            if (this.target == null) {
+                this.bot.actions.walk(0.0, 0.0, false);
+                return Status.RUNNING; // on its way down
+            }
+            this.approach(false);
+        } else if (++this.ticks > this.limit) {
+            this.target = null;
+            return Status.RUNNING;
+        } else if (this.target.blockPosition().distManhattan(this.aimed) > 1) {
+            this.approach(false); // it fell, or a stream took it along
         }
-        this.ticks++;
         PathFollower.Status status = this.path.tick();
-        if (status == PathFollower.Status.FAILED
-            || status == PathFollower.Status.ARRIVED && (++this.waited > PATIENCE || this.deadly())) {
+        boolean stuck = status == PathFollower.Status.FAILED
+            || status == PathFollower.Status.ARRIVED && ++this.waited > PATIENCE;
+        if (stuck && !this.closer && this.options.mayBreak() && !this.deadly()) {
+            this.approach(true);
+        } else if (stuck || status == PathFollower.Status.ARRIVED && this.deadly()) {
             this.given.add(this.target.getId());
             this.target = null;
         } else if (status == PathFollower.Status.ARRIVED) {
@@ -66,19 +112,62 @@ public final class CollectTask extends Task {
         return Status.RUNNING;
     }
 
+    int collected() {
+        return this.collected;
+    }
+
+    private void approach(boolean closer) {
+        this.closer = closer;
+        this.waited = 0;
+        this.aimed = this.target.blockPosition();
+        this.path = new PathFollower(this.bot, Goal.near(this.aimed, closer ? 0.0 : 1.0), this.options);
+    }
+
+    private static boolean rests(Entity thing) {
+        return thing.onGround() || thing.isInWater() || thing.tickCount > FALLING;
+    }
+
+    /** What it had to leave, for the report. */
+    private String left() {
+        if (this.atHand) {
+            return "";
+        }
+        this.given.clear();
+        Set<String> left = new TreeSet<>();
+        this.things().forEach(thing -> {
+            if (thing instanceof ItemEntity item) {
+                left.add(item.getItem().getCount() + " " + ItemFilter.id(item.getItem().getItem())
+                    + " at " + item.blockPosition().toShortString());
+            }
+        });
+        return left.isEmpty() ? "" : ", could not get to " + String.join(" or ", left.stream().limit(4).toList());
+    }
+
     /** The last step is a straight line, not a path, so it isn't taken anywhere near lava. */
     private boolean deadly() {
         return Terrain.lavaBeside(this.bot.level(), this.target.blockPosition())
             || Terrain.lavaBeside(this.bot.level(), PathFollower.feet(this.bot));
     }
 
-    private @Nullable Entity nearest() {
+    private List<Entity> things() {
         return this.bot.level().getEntitiesOfClass(Entity.class, this.bot.getBoundingBox().inflate(this.radius),
                 thing -> thing.isAlive() && !this.given.contains(thing.getId())
+                    && (!this.atHand || this.isAtHand(thing))
                     && (thing instanceof ItemEntity item && this.fits(item) || thing instanceof AbstractArrow arrow
                         && arrow.pickup == AbstractArrow.Pickup.ALLOWED && arrow.getOwner() == this.bot
-                        && arrow.getDeltaMovement().lengthSqr() < 0.01))
-            .stream().min(Comparator.comparingDouble(this.bot::distanceToSqr)).orElse(null);
+                        && arrow.getDeltaMovement().lengthSqr() < 0.01));
+    }
+
+    private boolean isAtHand(Entity thing) {
+        if (!rests(thing)) {
+            return true;
+        }
+        if (Math.abs(thing.getY() - this.bot.getY()) > LEVEL || !this.bot.hasLineOfSight(thing)) {
+            return false;
+        }
+        // Within its grasp already: that takes no walking, only the half second before anything can be picked up.
+        return !(thing instanceof ItemEntity item && item.hasPickUpDelay()
+            && this.bot.getBoundingBox().inflate(0.8, 0.4, 0.8).intersects(thing.getBoundingBox()));
     }
 
     private boolean fits(ItemEntity item) {

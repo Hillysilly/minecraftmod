@@ -145,6 +145,14 @@ public final class AiPlayers {
                     return ok(ctx, StringArgumentType.getString(ctx, "name") + (on ? " moves like a person"
                         : " moves like a machine"));
                 }))))
+            .then(Commands.literal("chat").then(name().then(Commands.argument("on", BoolArgumentType.bool())
+                .executes(ctx -> {
+                    AiAgent agent = agent(ctx);
+                    boolean on = BoolArgumentType.getBool(ctx, "on");
+                    agent.talk().showInChat(on);
+                    return ok(ctx, on ? "What " + agent.name() + "'s models tell each other and order is shown in chat"
+                        : agent.name() + "'s models are quiet again");
+                }))))
             .then(Commands.literal("lesson").then(text("text").executes(AiPlayers::lesson)))
             .then(Commands.literal("do").then(name().then(text("order").executes(AiPlayers::order))))
             .then(Commands.literal("stop").then(name().executes(ctx -> {
