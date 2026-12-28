@@ -6,8 +6,9 @@ What was tried and how it went, what nobody has tried, and what an AI player can
 
 ## Can it beat the game?
 
-**Not yet from nothing**, in this mod or in vanilla. Given iron gear and eyes of ender, it found a stronghold and
-killed the dragon in vanilla: see [below](#vanilla-december-27-2026).
+**Not yet from nothing**, in this mod or in vanilla. The furthest so far is
+[eight blaze rods and five ender pearls brought home](#vanilla-december-28-2026). Given iron gear and eyes of ender, it
+found a stronghold and killed the dragon in vanilla: see [below](#vanilla-december-27-2026).
 
 ### In this mod
 
@@ -66,7 +67,43 @@ What stops it from nothing:
 - **Ordinary monsters**, mostly early in a life or underground. 15 of the 26 deaths of Ada and Ben were to skeletons, zombies,
   spiders, creepers and pillagers.
 - **What a death costs.** Ada took about 40 minutes each time to be back in iron or in the Nether.
-- **Food.** Where there are few animals it starves; it does not farm.
+- **Food.** Where there are few animals it starves. It can farm and breed since December 28, but no run has shown yet whether it does.
+
+### Vanilla, December 28, 2026
+
+Both from nothing, normal difficulty and normal tick rate, four and a half hours. The code was changed and the server
+restarted many times on the way, each time with both put back where they were.
+
+| Player | Deaths | Iron armour | Diamonds | Nether | Got to |
+| --- | --- | --- | --- | --- | --- |
+| Ada | 4: creeper, creeper in a dark cave, piglins, cave without armour | yes | 3 h 02 min | 4 h 06 min | the Nether for five minutes, no fortress |
+| Ben | 2: wither skeletons, blazes at a spawner | yes | 2 h 24 min | 2 h 43 min | a fortress at 3 h 16 min; 8 blaze rods and 5 pearls carried home at 4 h 24 min, then 5 eyes of ender |
+
+Six deaths against 26 the day before, in less time: 4½ hours for two against 7. That was at double tick rate, which
+leaves Claude half as long to think, so not all of the difference is the code.
+
+They had help from outside: Ben was given 32 netherrack when it stood on a pillar over lava without a block (a bug,
+since fixed), was teleported to the forest at the start, was told where its portal really was and that fortresses and
+bastions lie on a grid (now in its prompt), that its things were not gone, and later to go home with the rods. Ada was
+told that its first gear had rotted, where its obsidian was, and that `mine_blocks` walls lava off.
+
+On the second day (Ben alone) it was told more: that its things were waiting after its third death (an enderman), to make 14 eyes,
+to fetch its bed and use it in the stronghold, that the stronghold was right under the place its throws had given and how to dig there,
+where to find string, and which three frames were empty. That last one was read with server commands; since then the
+[update](fighting-and-reflexes.md#what-the-update-points-out) says it.
+
+**The End (Ben, afternoon of the second day).** The portal opened at noon. All ten crystals are broken, the last two by hand,
+one of those at the cost of its life. After about 9¾ hours of play it had 20 deaths, 13 of
+them in the End, some of those on purpose, since there is no food there and a new life was the only healing. The dragon was at about 103 of 200 and can't heal. What cost it most:
+
+- It went back in with empty hands after each death, and the platform there lies buried in the rock: without a pickaxe it is a pit.
+- It broke its own bed beside the portal, to come back on the surface, and came back 2000 blocks away.
+- Haiku broke off good orders because they looked wrong: a way that led away from the goal first, the dragon being in the air.
+
+It was given hints all along, but no items and no teleports that day.
+
+What it still lacked after the first day: 7 more pearls for 12 eyes, the stronghold, the End. Food runs out on long trips in the Nether, and after a death
+Ada still goes back into the same cave without armour.
 
 ### Arenas, in vanilla
 
@@ -75,6 +112,10 @@ What stops it from nothing:
 | 2 endermen, iron sword, no armour | 0 of 3 (pillar 3 high) | 8 of 8 (4 high) |
 | 1 angry enderman 7 blocks off, iron armour, shield | died in the End | 2 of 2 without a scratch; 2 more had no clear end |
 | 4 blazes, iron armour | not measured | 6 of 6 |
+| Piglin brute, iron armour, shield, no boat | not measured | 3 of 3, down to 14, 6 and 12 health |
+| The same with a [boat](fighting-and-reflexes.md#groups-of-monsters) | 3 deaths while the boat went down in front of it, or beside it without reckoning with its speed | 5 of 5, four without a scratch |
+| 1 or 2 endermen, the same gear and a boat | not measured | 4 of 4, without a scratch |
+| Falls of about 10 to 48 blocks onto stone with a water bucket or a boat | not measured, but for one of 12 blocks with neither, which hurt | 6 of 6 unhurt, bucket and boat taken along again |
 | Out of a flooded shaft | 0 of 3 | 3 of 3 |
 | `cast_portal` | 2 of 3 | 6 of 6 |
 
@@ -93,6 +134,17 @@ In vanilla, in a new End each time: iron armour, sword, shield, bow, arrows, foo
 The last two rows of fixes are in the shared code too (the blast, the perch), so the comparison in the last row is fair, but
 two fights each is few. `DragonFight` stays until the code has won more often, and in the mod with its own health scaling, where
 nobody has tried it. Sonnet has not written a script like this by itself in a game yet either.
+
+With the sword alone, no bow, after `DragonFight` was rewritten (December 28; crystals taken away beforehand, or one left to climb for; iron
+armour, shield, about 20 cooked food, no Claude):
+
+| Fight | Result |
+| --- | --- |
+| Standing 2.2 blocks from the head | 200 to 74 in 8 minutes, down to 3 health twice |
+| Standing as far off as the sword reaches, away at landing and takeoff | **dragon dead** in 11 minutes, one life; clouds took it to 2 health once |
+| The same from the top of the last tower | died: it built a bridge at y 95 and was knocked off; now it climbs down first |
+| One crystal by hand, then the dragon, dodging fireballs | 200 to 7.5 in one life, then the server was stopped; the next bot finished it |
+| Running straight out of clouds | **dragon dead** in about 12 minutes, one life, one hit by breath |
 
 ### Monsters on the way
 
@@ -215,7 +267,7 @@ In the five-hour try, either model was thinking 25% of the time, and the body st
   each, before and now: ore at the back of a hole 0 of 4 and 4 of 4 picked up; eight scattered ores with the order given
   again half way 4 and 8 of 8; two trees 11 and 12 of 12 logs.
 - **It mined through rock to an ore it could have walked round to.** Four ores behind stones cost it 6 to 7 stone, now none.
-- **It picked its own rubbish up again.** What it throws out it now leaves alone for a minute.
+- **It picked its own rubbish up again.** What it throws out it now leaves alone for five minutes.
 - **Both models answered the same message.** The strategist is now told that the operator does the
   talking.
 - **Tactics were lost on a respawn,** and it came back in mid-air or under water. Both are fixed.
@@ -229,22 +281,48 @@ In the five-hour try, either model was thinking 25% of the time, and the body st
 - **It stood by its furnace, and sat out the night.**
 - **A game crashed because the mod was compiled while it ran.** Close the game before `./gradlew build`.
 
+From the run of December 28:
+
+- **It shot a peaceful piglin that stood in its way, and all six came.** The path search took every piglin for a
+  monster, gold helmet or not. It cost Ada its diamond sword. Now it walks past.
+- **Lava at head height cost a path nothing.** Ben clipped it on a step up, twice in the same place.
+- **A blaze above came before the wither skeleton in its face.** What is on foot, after it and near now comes first.
+- **It took the word "gone" for "gone".** "Gone after another 300 s of you being near" was read as "it is gone", and
+  Ben gave up five blaze rods. The line starts with STILL THERE now.
+- **With a full pack it left its armour and picked up copper.** It makes room for what matters now.
+- **It threw away its building blocks in the Nether** to make room, and was left on a pillar over lava.
+- **It climbed a tower against an enderman far below it** and stood there for a minute.
+- **Walking to a monster out of sight cancelled its own digging,** every tick.
+- **A furnace it could not reach stopped it for minutes.** It tries another, or makes its own.
+- **Lava beside obsidian or diamonds** stopped it from mining them. It puts blocks against the lava first.
+- **Its record of what it had left behind was lost with a restart.**
+- **A bot that died of its own order crashed the server.** The blast of a crystal it hit ended the order while the order was still
+  running.
+- **Too hurt to hunt.** The rule against going after monsters with little health held for pigs as well, so a hungry bot with half a heart
+  could not get the food it needed to heal.
+- **The cover before a crystal would not go down** when it stood a little off the middle of its block and was in the way itself.
+- **"Need a better tool than it has"** was read as "digging stone by hand is refused". It says now that it is slow and goes on.
+- **It could break its own bed by the End portal.** `mine_blocks` leaves that one alone now.
+- **What it dropped falling off a tower was noted at the height it died at.** The note gives the ground below now.
+- **A walk said only where it was going.** It tells how many steps and blocks are left, and when the way leads away from the goal first.
+
 ## Not tried since the last changes
 
-`ignore_mobs`, cooking on the side and the cave search have been run by hand, not chosen by Haiku in a long game.
+`build_portal`, throwing junk out by itself and walking past piglins have been run by hand, or for a few minutes at the
+end of the long run.
 
 ## Roadmap
 
 0. **Fights, next:** choke points to make a group come one at a time, then luring creepers into other monsters.
 1. **Staying alive between steps.** This is what stands between it and the dragon. Ideas: going to
-   shelter as a reflex at night without armour (it is an order now, `shelter`), farming, not leaving on a long trip while hurt or without food,
+   shelter as a reflex at night without armour (it is an order now, `shelter`), not leaving on a long trip while hurt or without food,
    a bed and a chest of spares early on, and fetching its things after a death with a plan for it.
 2. **`ask` in scripts.** Conditions are there now, as [code](tools-and-scripts.md#code). What is missing is a
    way to stop and put a question to Haiku, with a time limit and an answer to fall back on. It is slow
    and costs a turn, so it is for what the checks can't express.
 3. **Saved scripts as tools.** Scripts are already the layer that lets Claude add abilities without a
    restart. Listing each one as an MCP tool would only make them easier to notice.
-4. **Doors, ladders and boats** in the pathfinder.
+4. **Ladders** in the pathfinder.
 5. **Coming back after a restart** by itself.
 6. **A spawn egg.** It needs a texture and a name from the generator; spawning is by command for now.
 7. **Several AI players sharing one plan.**

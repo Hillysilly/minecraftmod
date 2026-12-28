@@ -42,10 +42,14 @@ public final class PortalTask extends Task {
     private int ticks;
 
     public PortalTask(AiPlayer bot, boolean anyway) {
+        this(bot, anyway, bot.blockPosition());
+    }
+
+    /** @param here where to look for the portal: round itself, or where it was told that it is */
+    PortalTask(AiPlayer bot, boolean anyway, BlockPos here) {
         super(bot);
         this.anyway = anyway;
         this.from = bot.level();
-        BlockPos here = bot.blockPosition();
         for (BlockPos pos : BlockPos.betweenClosed(here.offset(-FAR, -24, -FAR), here.offset(FAR, 24, FAR))) {
             if (isPortal(pos) && !isPortal(pos.below())) {
                 this.portal.add(pos.immutable());
@@ -120,6 +124,16 @@ public final class PortalTask extends Task {
     public Status tick() {
         if (this.bot.level() != this.from) {
             this.bot.actions.stopAll();
+            if (this.bot.level().dimension() == Level.NETHER || this.from.dimension() == Level.NETHER) {
+                // The way back, which is no use guessing at later.
+                BlockPos here = this.bot.blockPosition();
+                String place = this.bot.level().dimension().identifier().getPath();
+                this.bot.agent().memory().note("portal " + place + " " + here.getX() + " " + here.getZ(),
+                    "a lit portal at " + here.toShortString() + " in " + place + "; it leads to "
+                        + this.from.dimension().identifier().getPath()
+                        + (this.portal.isEmpty() ? "" : ", where its other end is at "
+                        + this.portal.iterator().next().toShortString()));
+            }
             return this.done("it is in " + this.bot.level().dimension().identifier().getPath() + " now, at "
                 + this.bot.blockPosition().toShortString());
         }
@@ -131,7 +145,8 @@ public final class PortalTask extends Task {
             List<String> missing = this.missing();
             if (!missing.isEmpty()) {
                 return this.failed("not going to the Nether yet: it has " + String.join(", ", missing)
-                    + ". Get those first, or give \"anyway\": true");
+                    + ". Those who went in like that mostly died within minutes, so get it first: 5 gold ingots make a helmet. "
+                    + "Only if it can't be had anywhere, ask the strategist about going \"anyway\"");
             }
         }
         if (isPortal(this.bot.blockPosition()) || this.there) {

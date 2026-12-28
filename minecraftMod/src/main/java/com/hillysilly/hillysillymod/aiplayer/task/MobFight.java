@@ -18,6 +18,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Witch;
@@ -86,6 +87,7 @@ final class MobFight {
     private int quiet;
     private int leaveUntil;
     private float lastHealth;
+    private boolean engaged;
 
     MobFight(AiPlayer bot) {
         this.bot = bot;
@@ -107,8 +109,10 @@ final class MobFight {
         this.group = this.gather(target);
         this.foe = this.pick(target);
         if (this.foe == null) {
-            this.stop();
-            return false;
+            return this.standDown();
+        }
+        if (this.foe instanceof EnderMan && Math.abs(this.foe.getY() - this.bot.getY()) > EndermanFight.LEVEL) {
+            return this.standDown(); // arrows are no use, and a calm one won't come up: go to it
         }
         this.fought.add(this.foe);
         if (this.foe.getHealth() != this.lastHealth || this.bot.hurtTime > 0) {
@@ -117,9 +121,9 @@ final class MobFight {
         } else if (++this.quiet > STALEMATE) {
             this.quiet = 0;
             this.leaveUntil = this.ticks + 100;
-            this.stop();
-            return false;
+            return this.standDown();
         }
+        this.engaged = true;
         if (this.duel()) {
             return true;
         }
@@ -128,6 +132,15 @@ final class MobFight {
         }
         this.useHands();
         return true;
+    }
+
+    /** Hands off, once: whoever walks over there now may have to dig, and stopping it every tick undoes that. */
+    boolean standDown() {
+        if (this.engaged) {
+            this.engaged = false;
+            this.stop();
+        }
+        return false;
     }
 
     void stop() {

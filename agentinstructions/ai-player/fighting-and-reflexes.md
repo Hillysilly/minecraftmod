@@ -35,21 +35,37 @@ drawn or an arrow on its way, at any distance; hit what is in reach; eat; shoot;
 **Archer by default.** With a bow and arrows it keeps what it shoots at 9 to 20 blocks off, creepers first.
 Without, it fights with a sword. It holds the shield up to archers for 1.5 seconds at most before it shoots back.
 
-**Three fights the brain can't do** have their own code, picked by target:
+**Four fights the brain can't do** have their own code, picked by target:
 
 | Class | Against | How |
 | --- | --- | --- |
-| `DragonFight` | the Ender Dragon | arrows while it flies, sword to the head while it perches, out of its breath, and down from any pillar first |
+| `DragonFight` | the Ender Dragon | arrows while it flies, sword to the head while it perches, and down from any pillar first. It stands in front of the head, as far off as the sword still reaches (head and neck hurt whatever is within a block of them), leaves when the dragon has roared for 1½ seconds, before the breath comes, and keeps out of its way while it lands and takes off. Every hit it takes is in the debug log with the dragon's phase and distance |
 | `FlyerFight` | blazes, ghasts | shield up while a shot is coming or about to, arrows in between, sword for whichever is in reach |
-
+| `CrystalTask` | end crystals, without arrows | climbs up to three blocks beside one, puts a block in between and strikes over it. The blast comes from floor height, so that one block keeps all of it off |
 | `EndermanFight` | endermen | from a pillar four blocks high, where they can't reach it: it looks one in the eye to call it over, then hits its body from above |
 
-The pillar only goes up while every angry enderman is at least 18 blocks off, and only when nothing else is after
+`CrystalTask` runs when `attack` names `end_crystal` and the arrows are used up. It digs the blocks for the climb first, opens cages, and gets
+down between crystals, by its own pillar or with a leap and a boat to land in. In a test it broke all of 5, one of them caged, without a scratch.
+
+For the endermen, the pillar only goes up while every angry enderman is at least 18 blocks off, and only when nothing else is after
 it. If one arrives before it is up, it fights with sword and shield instead, and may climb again once that one has
-teleported off. Three blocks high is not enough: hit, an enderman hops.
+teleported off. Three blocks high is not enough: hit, an enderman hops. Higher than that, on a cliff say, neither can hit
+the other, so it goes down to it. After 8 seconds without a hit it tries it on the ground.
+
+**With a boat in the pack** `BoatTrap` comes before all that, against endermen, wither skeletons, piglin brutes and
+vindicators. A boat takes aboard whatever stands right beside it, and a monster can't get out, nor teleport out. So it goes
+down at the monster's side, a hand's breadth off (on top the game doesn't allow it, and one that walks at a boat steps up
+and over it). Then the bot stands 2.3 to 2.9 blocks off, past the monster's arms, and hits it, and afterwards breaks the
+boat and takes it along. Not while anything else is within 6 blocks, since each try costs it the swing of its sword.
+
+**Badly hurt, it doesn't go after the next one.** In an attack that was ordered, below 45% health and with nothing after it
+within 7 blocks, it eats, digs in and heals to 80% first. If it can't, the order fails and says why.
 
 A blaze burns for 60 ticks before the first of its three shots, so the shield only goes up for the last dozen.
 Holding it up all the time it burned, it never got to move with several blazes about.
+
+Whatever comes on foot is fought first: something that is after it, in sight and within 7 blocks goes before a blaze
+or a ghast. In a fortress it once ran past two wither skeletons to get at a blaze, and they killed it.
 
 Beside a drop into lava it first takes the fight to firm ground: 2 blocks from the edge is near enough to go,
 5 against hoglins, ravagers and iron golems, which throw it through the air.
@@ -100,9 +116,9 @@ These interrupt a task and give it back afterwards:
 - **Retreats** when health falls to `retreat_below`, if that is set. Also when it would be dead before what is after
   it (`outmatched`): with nothing but its fists, or with 8 health or less. With no way out it digs.
 - **Lets go of a fight it can't get at.** After failing to reach something it doesn't hit back for 4 seconds, so
-  that getting away, eating or an order gets its turn.
+  that getting away, eating or an order gets its turn. A creeper within 7 blocks, or anything within 2.5, doesn't wait.
 - **Eats** when food is at 14 or less, or sooner when hurt, since only a full stomach heals (at 17 or less with any
-  scratch, if it has 8 food or more). Raw meat
+  scratch, if it has 8 food or more, and below 17 health with 2 or more: it heals on nothing less than 18 food). Raw meat
   is kept for cooking unless it is starving; rotten flesh is for when it is hurt and has nothing else.
 - **Rests** after a fight: below 10 health, on a full stomach and with nothing after it, it stands still until it is
   at 17 (`RestTask`).
@@ -114,6 +130,9 @@ These interrupt a task and give it back afterwards:
 - **Gets out of lava**, and puts itself out with a water bucket (`EscapeTask`).
 - **Catches itself.** Knocked off an edge with lava or nothing below, it puts a cheap block under its feet
   against whatever is beside it. It needs such a block, and something within a block to place it on.
+- **Breaks its fall** (`Clutch`), when it would cost 4 health or more, or its life. At the last moment it uses the first of
+  these that it carries: a bucket of water (not in the Nether, nor onto what soaks it up), a slime block, a boat to land
+  in, a hay bale. Water and boat it takes along again.
 - **Leaves harmful clouds**, such as dragon's breath (`LeaveCloudTask`). It never eats or rests in one.
 
 - **Leaves a fight to code.** While a script [written as code](tools-and-scripts.md#code) is making moves, it doesn't
@@ -128,6 +147,20 @@ digging out from under a ceiling takes longer than that.
 
 `shelter` is an order (`ShelterTask`), and with a pickaxe [it mines meanwhile](tools-and-scripts.md#no-standing-around): it finds dry, solid ground within reach, digs three down, closes the hole
 overhead and stays until morning, or by day until it is healed. Walled in already, it only waits.
+
+## What the update points out
+
+Claude overlooks what it would have to work out from numbers, so `WorldUpdate` says some things outright:
+
+| Line | When |
+| --- | --- |
+| `NO FOOD` | it carries nothing to eat and is below 18 food; health doesn't come back then |
+| `UNDERGROUND`, and how high the surface is | 8 or more blocks down, in the Overworld |
+| `Could craft now` | tools, armour, buckets and the like that it lacks and has the makings of |
+| `STILL THERE, left where you died` | what lies there, and how long it lasts once it is near; an event says when it is gone, or when it has been there and nothing of value is left. It is in the memory file, so it outlives a restart |
+| `END PORTAL` | once it has seen the frames, from anywhere but the End (`EndFrames`, in the memory file): how many have an eye, which are empty, the pearls and powder that still takes, and whether it has used a bed near by |
+| `Yours, put down or used before` | crafting tables, furnaces, chests and beds it knows of, nearest first |
+| `HAD NO ROOM for` | what `collect_items` left lying because the pack was full |
 
 ## Real players
 

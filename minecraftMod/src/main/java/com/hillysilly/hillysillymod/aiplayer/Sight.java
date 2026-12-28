@@ -4,6 +4,7 @@ import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
@@ -194,6 +195,12 @@ public final class Sight {
         }
     }
 
+    /** The end portal frames it has seen that are this near. */
+    List<BlockPos> frames(AiPlayer bot, double range) {
+        return this.remembered(bot, state -> state.is(Blocks.END_PORTAL_FRAME)).stream()
+            .filter(pos -> pos.closerToCenterThan(bot.position(), range)).toList();
+    }
+
     /** What it remembers of these, nearest first. Forgets what is no longer there. */
     private List<BlockPos> remembered(AiPlayer bot, Predicate<BlockState> wanted) {
         List<BlockPos> found = new ArrayList<>();
@@ -218,7 +225,7 @@ public final class Sight {
         Map<String, List<BlockPos>> veins = new LinkedHashMap<>();
         Map<BlockPos, Integer> sizes = new HashMap<>();
         for (BlockPos pos : this.remembered(bot, this::farNotable)) {
-            if (WorldUpdate.near(bot.blockPosition(), pos)) {
+            if (WorldUpdate.near(bot.blockPosition(), pos) || Terrain.sunk(bot.level(), pos)) {
                 continue;
             }
             List<BlockPos> same = veins.computeIfAbsent(BlockFilter.name(bot.level().getBlockState(pos)),

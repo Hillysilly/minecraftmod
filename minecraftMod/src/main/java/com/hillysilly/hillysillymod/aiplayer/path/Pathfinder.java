@@ -65,6 +65,8 @@ public final class Pathfinder {
     private static final double BRIDGE_DEADLY = 48.0;
     /** Added beside such a drop: one push is enough. */
     private static final double EDGE = 10.0;
+    /** Added where lava is level with its feet or its head to any side: half a step off the middle is in it. */
+    private static final double SCORCH = 40.0;
     private static final double PILLAR = 14.0;
     /** Added to each block mined: turning to it, and the world is better left alone. */
     private static final double BREAK = 4.0;
@@ -273,6 +275,13 @@ public final class Pathfinder {
             for (int[] side : SIDES) {
                 if (this.footing.deadly(node.x + side[0], node.y, node.z + side[1])) {
                     node.edge = EDGE;
+                    break;
+                }
+            }
+            for (int[] side : SIDES) {
+                if (this.terrain.lava(node.x + side[0], node.y, node.z + side[1])
+                    || this.terrain.lava(node.x + side[0], node.y + 1, node.z + side[1])) {
+                    node.edge = SCORCH;
                     break;
                 }
             }

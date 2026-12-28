@@ -39,7 +39,7 @@ path to the most promising place found and searches again from there.
 - A path stays under water for 10 moves at most (80 if it starts out down there). Flooded caves have a
   ceiling, and a breath lasts 15 seconds.
 - Mining takes 5 times as long under water, and 25 times when it is also afloat. The search costs it
-  so, and it stands on the bottom to dig when it can.
+  so, and it stands on the bottom to dig when it can: with a floor under it, it lets itself sink while digging.
 - From dry land it never digs into water. From inside the water it may: that is the way out.
 - Running water pushes. Digging in it, it swims against the stream, or it would drift off the path, and digs from dry
   ground instead when there is any.
@@ -85,8 +85,10 @@ more onto solid ground counts as deadly, like lava or the void.
 
 ## Limits
 
-- It does not open doors, climb ladders or use boats. A goal deep under water fails with "there is no
-  way there".
+- It opens doors and gates that open by hand, and shuts them behind it; iron doors it leaves alone. It does not climb ladders.
+- A goal deep under water fails with "there is no way there": that takes
+  [`dive`](tools-and-scripts.md#boats-horses-and-diving). Boats and horses have a search of their own.
+- Mining that takes longer than 30 seconds a block, such as obsidian with an iron pickaxe, is no way through.
 - Bridging and pillaring need cheap blocks in its inventory.
 - As in Baritone, a search does not account for the blocks its own path will change.
 
@@ -108,7 +110,7 @@ order fails and says who is in the way. Backing off never leads past the monster
 
 **At the end of the way**, within 8 blocks, whatever is there gets killed, or backed away from if it can't win.
 Hit on the way it fights back, except against archers far off: walking on is the best way out of their range.
-Calm endermen and piglins are left alone, and so are monsters that
+Calm endermen are left alone, and so are piglins while it wears gold (hit one, and all of them come), and monsters that
 [can't get here](fighting-and-reflexes.md#monsters-that-cant-get-here).
 
 ## Edges
@@ -116,6 +118,9 @@ Calm endermen and piglins are left alone, and so are monsters that
 A drop into lava or the void is not the same as any other: there is no second try. `Footing` finds them,
 and three things use it. Walking beside one costs extra, bridging over one costs three times as much, and
 a fight that starts within two blocks of one is first moved to firm ground.
+
+Lava level with its feet or head to any side costs four times as much as an edge: the body is 0.6 wide, and a jump
+past a corner brushes it.
 
 **The last word** (`AiPlayer.beforeMoving`). Fighting within two blocks of such a drop, every tick ends with a look at
 where the keys and its momentum are taking it. If that is over the edge, it sneaks back to firm ground instead, and

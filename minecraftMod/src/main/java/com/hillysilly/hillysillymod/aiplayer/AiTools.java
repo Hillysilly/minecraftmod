@@ -16,6 +16,7 @@ import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
 import com.hillysilly.hillysillymod.fakeplayer.FightTactics;
 import com.hillysilly.hillysillymod.jarvis.BlockGrid;
 import com.mojang.logging.LogUtils;
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -181,7 +182,8 @@ final class AiTools implements McpServer.ToolBox {
             text("target!", "a player's name, or #id"), number("distance", "default 3")));
         orders.add(order("mine_blocks", "Mine so many of some kinds of block, whole veins and trees at a "
                 + "time, and pick up the drops. Takes what you can see or have seen. For ores, with none in sight, it "
-                + "goes looking through the caves it can walk into from here, and mines what shows there.",
+                + "goes looking through the caves it can walk into from here, and mines what shows there. For stone, it digs "
+                + "down to it. Lava against ore or obsidian it walls off by itself first, with 8 or more cobblestone.",
             strings("blocks!", "ids like iron_ore, or tags like #logs"), number("count", "how many; default 1"),
             number("radius", "how far to look; default 24, at most 48"),
             flag("caves", "for ores: go looking through caves; default true")));
@@ -199,7 +201,8 @@ final class AiTools implements McpServer.ToolBox {
         orders.add(order("collect_items", "Pick up everything lying around.", number("radius", "default 16")));
         orders.add(order("attack", "Fight through a list of targets, most important kind first. Gets to them, fights "
                 + "with your tactics, uses your best weapon and armour by itself.",
-            strings("targets!", "#id, a kind like zombie, a player's name, or hostile for any monster"),
+            strings("targets!", "#id, a kind like zombie, a player's name, hostile for any monster, or end_crystal: shot, or "
+                + "without arrows broken by hand from behind cover, all by itself"),
             number("count", "how many to kill; default all"), number("radius", "how far to look; default 32, or 96 for a #id")));
         orders.add(order("retreat", "Run from everything that is after you.", number("distance", "default 24")));
         orders.add(order("shelter", "Dig in: finds dry ground close by, digs a hole three deep, closes it overhead and stays "
@@ -245,7 +248,50 @@ final class AiTools implements McpServer.ToolBox {
             text("direction", "north, south, east or west; default the way you face"),
             number("distance", "blocks to go before giving up; default 256")));
         orders.add(order("drop_items", "Throw items away to make room.", text("item!", "an item id"),
-            number("keep", "how many to keep; default 0")));
+            number("keep", "how many to keep; default 0. Of blocks to build with it always keeps 64 in the Nether and 16 elsewhere"),
+            flag("anyway", "even what the way to the dragon needs, such as your only bed; for giving it to somebody")));
+        orders.add(order("trade", "Trade with a villager or wandering trader within 48 blocks: buys one thing, or sells it for "
+                + "emeralds. Asks round until one has it. With neither buy nor sell it reports what the nearest one offers.",
+            text("buy", "what you want: an item id, or an enchantment for its book, such as mending or protection_3"),
+            text("sell", "what you give for emeralds, such as wheat, stick, coal, iron_ingot"),
+            number("count", "how many to buy (default 1) or sell (default all it takes)"),
+            text("villager", "#id, or a trade such as librarian, armorer, cleric, or wandering_trader; default anybody"),
+            number("max_price", "most emeralds for one trade; default 64")));
+        orders.add(order("librarian", "Get a villager to sell the enchanted book you want: puts a lectern down by one without a "
+                + "trade, looks at its offers, takes the lectern away and starts over until one is right, then buys it, so that it stays. "
+                + "Takes a lectern (4 slabs and a bookshelf), a villager without a trade, daylight, and up to 64 emeralds and a book.",
+            strings("books!", "enchantments, with the level it needs at least; any one of them will do: mending, protection_3, "
+                + "unbreaking_3, power_4. One takes about 60 tries of 5 seconds, several are quicker, a high level takes longer"),
+            number("max_price", "settle for no dearer; default 64")));
+        orders.add(order("enchant", "Enchant a tool, weapon, piece of armour (worn or not) or book at an enchanting table, "
+                + "near by or carried. Takes the best offer you have the levels and lapis_lazuli for.",
+            text("item!", "an item id"), number("most", "the highest of the three offers to take, 1 to 3; default 3")));
+        orders.add(order("anvil", "Put enchanted books onto something, or mend it, at an anvil near by or carried. Costs levels.",
+            text("item!", "what to work on, worn or not"),
+            strings("with!", "one after another: enchantments you have a book of (mending, protection), its material "
+                + "(iron_ingot, diamond) to mend it, or the same item to join the two")));
+        orders.add(order("brew", "Brew up to three bottles of a potion at a brewing stand near by, or your own. Crafts and fills what "
+                + "it can by itself and says what is missing. Everything starts with nether_wart. 20 seconds a step.",
+            text("potion!", "fire_resistance (magma_cream), healing (glistering_melon_slice), strength (blaze_powder), slow_falling "
+                + "(phantom_membrane), swiftness (sugar), regeneration (ghast_tear), water_breathing (pufferfish); long_ before "
+                + "the name takes redstone too, strong_ glowstone_dust"),
+            flag("splash", "to throw rather than drink; takes gunpowder"), number("count", "bottles, 1 to 3; default 3")));
+        orders.add(order("farm", "See to a field within 20 blocks: harvest what is ripe, sow it again, and make it bigger by tilling "
+                + "grass or dirt near water. Doesn't wait: come back every 20 minutes. Makes a hoe by itself.",
+            text("crop!", "wheat, carrot, potato, beetroot or nether_wart (on soul_sand, no water)"),
+            number("size", "blocks the field should have, such as 24; default only what is there")));
+        orders.add(order("breed", "Feed grown animals within 32 blocks two by two, so that there are more: food that never runs out.",
+            text("animal!", "cow or sheep (wheat), pig (carrot, potato), chicken (seeds)"),
+            number("pairs", "how many pairs; default 1")));
+        orders.add(order("sail", "Go by boat as near to a place as the water leads, and take the boat along again. The way to cross seas "
+                + "and follow rivers: faster than running, costs no food. Uses a boat you carry or crafts one (5 planks).",
+            number("x!", ""), number("z!", "")));
+        orders.add(order("ride", "Ride a horse, donkey or mule within 48 blocks to a place, twice as fast as running, for long ways over "
+                + "open land. Tames it and saddles it first; takes a saddle (from chests, or 3 leather and an iron_ingot).",
+            number("x!", ""), number("z!", "")));
+        orders.add(order("dive", "Dive for one block under water, up to 20 blocks down (64 with water_breathing): takes everything out of "
+                + "it if it is a chest, mines it otherwise, and comes back up in time, as often as it takes.",
+            number("x!", ""), number("y!", ""), number("z!", "")));
         orders.add(order("equip", "Hold an item, or put on your best armour.",
             text("item!", "an item id, or \"armor\"")));
         orders.add(order("eat", "Eat until full. You also do this by reflex when hungry and safe."));
@@ -589,7 +635,9 @@ final class AiTools implements McpServer.ToolBox {
             lines.add(BlockFilter.name(bot.level().getBlockState(pos)) + " at "
 
                 + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " ("
-                + WorldUpdate.where(bot, Vec3.atBottomCenterOf(pos)) + ")");
+                + WorldUpdate.where(bot, Vec3.atBottomCenterOf(pos)) + ")"
+                + (Terrain.sunk(bot.level(), pos) && BlockFilter.name(bot.level().getBlockState(pos)).endsWith("_ore")
+                    ? " deep under water, leave it" : ""));
         }
         return Result.ok(found.size() + " found, nearest first: " + String.join("; ", lines));
     }

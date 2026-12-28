@@ -1,5 +1,6 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
+import net.minecraft.tags.ItemTags;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -11,6 +12,7 @@ import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -39,7 +41,7 @@ public final class Steps {
     /** Every order there is; each is also a tool of the same name. */
     public static final Set<String> ALL = Set.of("goto", "follow", "mine_pattern", "mine_blocks", "collect_items",
         "attack", "retreat", "shelter", "place_block", "use_item", "craft", "smelt", "open_container", "enter_portal", "explore",
-        "drop_items", "equip", "eat", "wait", "say", "run_script");
+        "drop_items", "equip", "eat", "wait", "say", "run_script", "trade", "librarian", "enchant", "anvil", "brew", "farm", "breed", "sail", "ride", "dive");
 
     private static final int MAX_NESTING = 8;
 
@@ -53,7 +55,7 @@ public final class Steps {
             case "goto" -> go(bot, step);
             case "follow" -> new FollowTask(bot, entity(bot, required(step, "target")),
                 number(step, "distance", 3.0, 1.0, 32.0));
-            case "mine_pattern" -> MineTask.pattern(bot, pattern(bot, step));
+            case "mine_pattern" -> MineTask.pattern(bot, () -> pattern(bot, step));
             case "mine_blocks" -> MineTask.kind(bot, !step.has("caves") || step.get("caves").getAsBoolean(),
                 new BlockFilter(strings(step, "blocks")),
                 whole(step, "count", 1, 1, 1024), whole(step, "radius", 24, 1, 48));
@@ -66,7 +68,8 @@ public final class Steps {
                     1.0, 96.0), whole(step, "count", 0, 0, 1000));
             case "retreat" -> new RetreatTask(bot, number(step, "distance", 24.0, 8.0, 64.0));
             case "shelter" -> new ShelterTask(bot);
-            case "place_block" -> new PlaceTask(bot, required(step, "block"), position(bot, step, "x", "y", "z"));
+            case "place_block" -> isBed(required(step, "block")) ? new BedTask(bot,
+                new ItemFilter(required(step, "block")), position(bot, step, "x", "y", "z")) : new PlaceTask(bot, required(step, "block"), position(bot, step, "x", "y", "z"));
             case "use_item" -> use(bot, step);
             case "craft" -> new CraftTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 1, 1, 640));
             case "smelt" -> new SmeltTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 0, 0, 640),
@@ -77,9 +80,23 @@ public final class Steps {
                 step.has("anyway") && step.get("anyway").getAsBoolean());
             case "explore" -> new ExploreTask(bot, strings(step, "find"), direction(bot, step),
                 whole(step, "distance", 256, 16, 4096));
-            case "drop_items" -> drop(bot, new ItemFilter(required(step, "item")), whole(step, "keep", 0, 0, 2304));
+            case "drop_items" -> drop(bot, new ItemFilter(required(step, "item")), whole(step, "keep", 0, 0, 2304),
+                step.has("anyway") && step.get("anyway").getAsBoolean());
             case "equip" -> equip(bot, required(step, "item"));
             case "eat" -> new EatTask(bot);
+            case "trade" -> new TradeTask(bot, text(step, "villager", ""), filter(step, "buy"), filter(step, "sell"),
+                whole(step, "count", step.has("buy") ? 1 : 0, 0, 640), whole(step, "max_price", 64, 1, 64));
+            case "librarian" -> new LibrarianTask(bot, items(step, "books"), whole(step, "max_price", 64, 1, 64));
+            case "enchant" -> new EnchantTask(bot, new ItemFilter(required(step, "item")), whole(step, "most", 3, 1, 3));
+            case "anvil" -> new AnvilTask(bot, new ItemFilter(required(step, "item")), items(step, "with"));
+            case "brew" -> new BrewTask(bot, required(step, "potion"), step.has("splash") && step.get("splash").getAsBoolean(),
+                whole(step, "count", 3, 1, 3));
+            case "farm" -> new FarmTask(bot, required(step, "crop"), whole(step, "size", 0, 0, 80));
+            case "breed" -> new BreedTask(bot, Targets.parse(required(step, "animal")), whole(step, "pairs", 1, 1, 16));
+            case "sail" -> new SailTask(bot, coordinate(step, "x", bot.getX()), coordinate(step, "z", bot.getZ()));
+            case "ride" -> new RideTask(bot, coordinate(step, "x", bot.getX()), coordinate(step, "z", bot.getZ()));
+            case "dive" -> new DiveTask(bot, position(bot, step, "x", "y", "z"));
+            case "break_crystals" -> new CrystalTask(bot);
             case "wait" -> pause(bot, whole(step, "seconds", 1, 0, 600));
             case "say" -> once(bot, "saying something", () -> {
                 bot.agent().say(required(step, "text"));
@@ -94,7 +111,7 @@ public final class Steps {
 
     // ---- orders with more to them ---------------------------------------------
 
-    /** An end crystal is a thing, not a creature, and hitting one by hand blows up in its face: those get shot. */
+    /** An end crystal is a thing, not a creature, and hitting one by hand blows up in its face: those get shot, or broken from behind cover. */
     private static Task attack(AiPlayer bot, JsonObject step) {
         List<String> targets = strings(step, "targets");
         List<String> others = targets.stream().filter(name -> !name.contains("crystal")).toList();
@@ -108,15 +125,24 @@ public final class Steps {
         shoot.addProperty("item", "bow");
         shoot.addProperty("target", "end_crystal");
         shoot.addProperty("times", 64);
-        if (others.isEmpty()) {
-            return parse(bot, shoot);
-        }
+        // What it has no arrows for, or can't get a shot at, it climbs up to.
         shoot.addProperty("or_continue", true);
+        JsonObject climb = new JsonObject();
+        climb.addProperty("do", "break_crystals");
+        if (!others.isEmpty()) {
+            climb.addProperty("or_continue", true);
+        }
         JsonArray names = new JsonArray();
         others.forEach(names::add);
         living.add("targets", names);
-        JsonArray steps = wrap(shoot);
-        steps.add(living);
+        JsonArray steps = Kit.count(bot, stack -> stack.is(ItemTags.ARROWS)) > 0 ? wrap(shoot) : new JsonArray();
+        steps.add(climb);
+        if (!others.isEmpty()) {
+            steps.add(living);
+        }
+        if (steps.size() == 1) {
+            return new CrystalTask(bot);
+        }
         return new ScriptTask(bot, ScriptTask.UNNAMED, steps, Map.of());
     }
 
@@ -132,7 +158,7 @@ public final class Steps {
         if (step.has("y")) {
             BlockPos to = position(bot, step, "x", "y", "z");
             if (range <= 1.0 && PortalTask.leadsInto(bot, to)) {
-                return new PortalTask(bot, false);
+                return new PortalTask(bot, false, to);
             }
             return new GotoTask(bot, Goal.near(to, range), options, to.toShortString());
         }
@@ -185,6 +211,14 @@ public final class Steps {
             // Level with the horizon would mostly hit the ground it stands on; a little up doesn't.
             direction = Vec3.atLowerCornerOf(way.getUnitVec3i()).add(0.0, way.getAxis().isVertical() ? 0.0 : 0.2, 0.0);
         }
+        if (!item.isEmpty() && !step.has("target") && direction == null && isBed(item)) {
+            BlockPos at = step.has("x") || step.has("y") || step.has("z") ? position(bot, step, "x", "y", "z") : null;
+            boolean there = at != null && bot.level().getBlockState(at).is(BlockTags.BEDS)
+                || step.has("block") && isBed(text(step, "block", ""));
+            if (!there) {
+                return new BedTask(bot, new ItemFilter(item), at);
+            }
+        }
         return new UseItemTask(bot, item.isEmpty() ? null : new ItemFilter(item),
             step.has("x") || step.has("y") || step.has("z") ? position(bot, step, "x", "y", "z") : null,
             step.has("block") ? new BlockFilter(List.of(required(step, "block"))) : null, side,
@@ -192,18 +226,47 @@ public final class Steps {
             (int) (20.0 * number(step, "hold", 0.0, 0.0, 60.0)), whole(step, "times", 1, 1, 100));
     }
 
-    private static Task drop(AiPlayer bot, ItemFilter what, int keep) {
-        return once(bot, "dropping " + what, () -> {
-            int over = Kit.count(bot, what) - keep;
-            while (over > 0) {
-                int slot = Kit.find(bot, what);
-                ItemStack dropped = bot.getInventory().removeItem(slot, over);
-                over -= dropped.getCount();
-                bot.throwOut(dropped);
+    private static boolean isBed(String item) {
+        String name = item.strip().toLowerCase(Locale.ROOT);
+        return name.equals("bed") || name.endsWith("_bed");
+    }
 
+    private static Task drop(AiPlayer bot, ItemFilter what, int keep, boolean anyway) {
+        return new Task(bot) {
+            @Override
+            public Status tick() {
+                int over = Kit.count(bot, what) - keep;
+                int free = anyway ? over : Math.min(over, Kit.count(bot, what) - Kit.needed(bot, what));
+                if (free < over) {
+                    this.drop(Math.max(0, free));
+                    return this.failed("kept " + Kit.count(bot, what) + " " + what + ": it needs that to beat the game. "
+                        + "Drop something else (" + Kit.full(bot) + "), or say anyway: true, as when giving it to somebody");
+                }
+                int spare = Kit.spareBlocks(bot, what);
+                boolean held = spare < over;
+                this.drop(Math.min(over, spare));
+                return this.done(held ? "kept " + Kit.count(bot, what) + ": it needs blocks to bridge and climb with, "
+                    + "and is stranded without them" : "done");
             }
-            return null;
-        });
+
+            @Override
+            public String describe() {
+                return "dropping " + what;
+            }
+
+            private void drop(int over) {
+                while (over > 0) {
+                    ItemStack dropped = bot.getInventory().removeItem(Kit.find(bot, what), over);
+                    over -= dropped.getCount();
+                    bot.throwOut(dropped);
+                }
+            }
+        };
+    }
+
+    private static @Nullable ItemFilter filter(JsonObject step, String key) {
+        String name = text(step, key, "").strip();
+        return name.isEmpty() ? null : new ItemFilter(name);
     }
 
     private static List<ItemFilter> items(JsonObject step, String key) {

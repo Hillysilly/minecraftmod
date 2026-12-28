@@ -7,6 +7,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -63,7 +65,7 @@ public final class Foes {
     public static Foes near(AiPlayer bot) {
         List<Mob> mobs = bot.level().getEntitiesOfClass(Mob.class, bot.getBoundingBox().inflate(RANGE),
             mob -> mob instanceof Enemy && mob.isAlive() && !(mob instanceof EnderDragon) && !bot.ignored().has(mob)
-                && (mob.getTarget() == bot || !(mob instanceof NeutralMob)));
+                && (mob.getTarget() == bot || !(mob instanceof NeutralMob) && !peaceful(bot, mob)));
         if (mobs.isEmpty()) {
             return NONE;
         }
@@ -84,6 +86,11 @@ public final class Foes {
             }
         }
         return foes.isEmpty() ? NONE : new Foes(foes);
+    }
+
+    /** A piglin leaves whoever wears gold alone, until one of them is hit: then they all come. */
+    private static boolean peaceful(AiPlayer bot, Mob mob) {
+        return mob instanceof Piglin && PiglinAi.isWearingSafeArmor(bot);
     }
 
     public boolean isEmpty() {

@@ -33,6 +33,8 @@ import java.util.TreeMap;
  */
 final class Recipes {
     private static final int MAX_DEPTH = 5;
+    /** What {@link #craft} says when what it made has nowhere to go. */
+    static final String FULL = "its inventory is full";
 
     /** The same recipe so many times. */
     static final class Batch {
@@ -257,7 +259,7 @@ final class Recipes {
         int before = Kit.count(bot, stack -> stack.is(made));
         menu.clicked(result.index, 0, ContainerInput.QUICK_MOVE, bot);
         clear(bot, menu, grid);
-        return Kit.count(bot, stack -> stack.is(made)) > before ? null : "its inventory is full";
+        return Kit.count(bot, stack -> stack.is(made)) > before ? null : FULL;
     }
 
     /** Whether this menu slot is one of the 36 of its own inventory, with something in it. */

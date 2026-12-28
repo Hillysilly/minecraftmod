@@ -5,6 +5,7 @@ import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -33,8 +34,8 @@ public final class ExploreTask extends Task {
     private static final int LEG = 48;
     /** With fewer blocks to build with than this it stops to dig, for this many. */
     private static final double CLIMB_TICKS = 5.0;
-    private static final int FEW_BLOCKS = 64;
-    private static final int STOCK = 96;
+    private static final int FEW_BLOCKS = 40;
+    private static final int STOCK = 48;
     private static final List<String> ROCK = List.of("netherrack", "blackstone", "basalt");
 
     private final List<String> names;
@@ -139,9 +140,10 @@ public final class ExploreTask extends Task {
             }
         }
         if (this.blocks != null) {
-            List<BlockPos> found = this.bot.agent().sight().find(this.bot, this.blocks, BLOCKS, 12, 1);
-            if (!found.isEmpty()) {
-                BlockPos pos = found.getFirst();
+            // One at the bottom of a lake is no use to anybody.
+            BlockPos pos = this.bot.agent().sight().find(this.bot, this.blocks, BLOCKS, 12, 16).stream()
+                .filter(at -> !Terrain.sunk(this.bot.level(), at)).findFirst().orElse(null);
+            if (pos != null) {
                 return BuiltInRegistries.BLOCK.getKey(this.bot.level().getBlockState(pos).getBlock()).getPath()
                     + " at " + pos.toShortString();
             }
@@ -209,7 +211,8 @@ public final class ExploreTask extends Task {
     public String describe() {
         List<String> names = new ArrayList<>(this.names);
         return "exploring " + this.direction.getName() + " for " + String.join(" or ", names) + ", " + this.walked()
-            + " of " + this.distance + " blocks" + (this.digging != null ? "; " + this.digging.describe() : "");
+            + " of " + this.distance + " blocks" + (this.digging != null
+            ? "; first getting blocks to bridge lava with (keep them, it goes on by itself after): " + this.digging.describe() : "");
 
     }
 }

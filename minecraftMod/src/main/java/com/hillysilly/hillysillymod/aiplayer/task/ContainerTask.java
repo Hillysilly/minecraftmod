@@ -1,6 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
@@ -30,10 +31,12 @@ public final class ContainerTask extends Task {
     private final PathFollower path;
     private int tries;
     private int open;
+    private final boolean onlyLooks;
 
     /** With {@code take} empty and nothing to put in, it takes everything. */
     public ContainerTask(AiPlayer bot, BlockPos pos, List<ItemFilter> take, List<ItemFilter> put) {
         super(bot);
+        this.onlyLooks = put.isEmpty();
         this.pos = pos;
         this.take = take.isEmpty() ? stack -> put.isEmpty() : stack -> take.stream().anyMatch(f -> f.test(stack));
         this.put = stack -> put.stream().anyMatch(filter -> filter.test(stack));
@@ -44,7 +47,13 @@ public final class ContainerTask extends Task {
     @Override
     public Status tick() {
         AbstractContainerMenu menu = this.menu();
+        String cooking = this.onlyLooks && menu == null ? this.bot.agent().furnaces().cooking(this.bot, this.pos) : null;
+        if (cooking != null) {
+            return this.failed("left it shut, taking things out now would only stop the cooking: " + cooking
+                + ". Order what you want made of it with craft, which waits and fetches it, or do something else");
+        }
         if (menu != null) {
+            this.bot.agent().places().add(this.bot, this.pos, this.bot.level().getBlockState(this.pos));
             return ++this.open < LOOK ? Status.RUNNING : this.move(menu);
         }
         if (this.bot.level().isLoaded(this.pos) && !this.bot.level().getBlockState(this.pos).hasBlockEntity()) {
@@ -71,9 +80,14 @@ public final class ContainerTask extends Task {
         Map<String, Integer> took = new TreeMap<>();
         Map<String, Integer> gave = new TreeMap<>();
         Map<String, Integer> left = new TreeMap<>();
+        boolean noRoom = false;
         for (Slot slot : List.copyOf(menu.slots)) {
             if (!slot.hasItem()) {
                 continue;
+            }
+            if (slot.container != this.bot.getInventory() && this.take.test(slot.getItem())
+                && this.bot.getInventory().getFreeSlot() < 0) {
+                Kit.tidy(this.bot, this.put);
             }
             boolean mine = Recipes.carried(this.bot, slot);
             if (mine ? this.put.test(slot.getItem())
@@ -82,6 +96,7 @@ public final class ContainerTask extends Task {
                 int before = slot.getItem().getCount();
                 menu.clicked(slot.index, 0, ContainerInput.QUICK_MOVE, this.bot);
                 int moved = before - (slot.getItem().is(item) ? slot.getItem().getCount() : 0);
+                noRoom |= !mine && moved < before;
                 if (moved > 0) {
                     (mine ? gave : took).merge(ItemFilter.id(item), moved, Integer::sum);
                 }
@@ -93,7 +108,8 @@ public final class ContainerTask extends Task {
             }
         }
         return this.done("took " + list(took) + (gave.isEmpty() ? "" : "; put in " + list(gave))
-            + "; in it now: " + list(left));
+            + "; in it now: " + list(left)
+            + (noRoom ? "; " + Kit.full(this.bot) + ". Drop some of that and open it again" : ""));
     }
 
     private static String list(Map<String, Integer> things) {

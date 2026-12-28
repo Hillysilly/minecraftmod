@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -38,7 +39,13 @@ public final class Kit {
     /** Blocks nobody will miss, for bridges and pillars. */
     private static final Set<Item> THROWAWAY = Set.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT,
         Items.STONE, Items.DEEPSLATE, Items.NETHERRACK, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF,
-        Items.BLACKSTONE, Items.BASALT, Items.END_STONE, Items.SANDSTONE);
+        Items.BLACKSTONE, Items.BASALT, Items.END_STONE, Items.SANDSTONE, Items.STONE_BRICKS, Items.MOSSY_STONE_BRICKS,
+        Items.CRACKED_STONE_BRICKS, Items.MOSSY_COBBLESTONE);
+
+    private static final Set<Item> JUNK = Set.of(Items.GRAVEL, Items.WHEAT_SEEDS, Items.SPIDER_EYE, Items.POISONOUS_POTATO,
+        Items.POINTED_DRIPSTONE, Items.WARPED_FUNGUS, Items.CRIMSON_FUNGUS, Items.WARPED_ROOTS, Items.CRIMSON_ROOTS,
+        Items.WARPED_NYLIUM, Items.CRIMSON_NYLIUM, Items.WARPED_WART_BLOCK, Items.NETHER_WART_BLOCK, Items.RAIL,
+        Items.INK_SAC, Items.NETHER_SPROUTS, Items.TWISTING_VINES, Items.WEEPING_VINES);
 
     /** Worth going back for, besides gear better than stone. */
     private static final Set<Item> VALUABLE = Set.of(Items.IRON_INGOT, Items.GOLD_INGOT, Items.DIAMOND, Items.OBSIDIAN,
@@ -104,9 +111,23 @@ public final class Kit {
         return count(bot, stack -> THROWAWAY.contains(stack.getItem()));
     }
 
+    /** How many of these it can throw away and still have enough to build its way out with. */
+    public static int spareBlocks(AiPlayer bot, Predicate<ItemStack> what) {
+        if (count(bot, stack -> what.test(stack) && THROWAWAY.contains(stack.getItem())) == 0) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.max(0, throwaways(bot) - (bot.level().dimension() == Level.OVERWORLD ? 16 : 64));
+    }
+
     /** Whether this is rock or dirt, which only ever fills a gap. */
     public static boolean isFiller(String item) {
         return THROWAWAY.stream().anyMatch(filler -> named(item).test(new ItemStack(filler)));
+    }
+
+    /** Some rock or dirt that it carries, by its id. */
+    public static String filler(AiPlayer bot) {
+        int slot = find(bot, stack -> THROWAWAY.contains(stack.getItem()));
+        return slot < 0 ? "cobblestone" : ItemFilter.id(bot.getInventory().getItem(slot).getItem());
     }
 
     public static boolean holdThrowaway(AiPlayer bot) {
@@ -119,8 +140,8 @@ public final class Kit {
         return THROWAWAY.contains(stack.getItem()) && throwaways(bot) >= ENOUGH_ROCK;
     }
 
-    /** Throws out rock it has too much of. False if that made no room. */
-    public static boolean tidy(AiPlayer bot) {
+    /** Throws out rock it has too much of, then what is no use, then odd bits of rock, but not what was asked for. False if that made no room. */
+    public static boolean tidy(AiPlayer bot, Predicate<ItemStack> wanted) {
         for (int slot = Inventory.INVENTORY_SIZE - 1; slot >= 0 && throwaways(bot) > ENOUGH_ROCK; slot--) {
             ItemStack stack = bot.getInventory().getItem(slot);
             if (THROWAWAY.contains(stack.getItem())) {
@@ -128,7 +149,129 @@ public final class Kit {
 
             }
         }
+        if (bot.getInventory().getFreeSlot() < 0) {
+            int slot = find(bot, stack -> isJunk(stack) && !wanted.test(stack));
+            if (slot < 0) {
+                slot = surplusGear(bot, wanted);
+            }
+            if (slot < 0) {
+                slot = smallestRock(bot, wanted);
+            }
+            if (slot >= 0) {
+                bot.throwOut(bot.getInventory().removeItem(slot, Integer.MAX_VALUE));
+            }
+        }
         return bot.getInventory().getFreeSlot() >= 0;
+    }
+
+    // ---- what stays and what may go ------------------------------------------
+
+    /** The way to the dragon goes through these, however many it has. */
+    private static final Set<Item> ALL_NEEDED = Set.of(Items.ENDER_EYE, Items.ENDER_PEARL, Items.BLAZE_ROD, Items.BLAZE_POWDER,
+        Items.DIAMOND, Items.ARROW);
+    /** One of each has to stay. */
+    private static final List<Predicate<ItemStack>> ONE_NEEDED = List.of(stack -> stack.is(ItemTags.BEDS),
+        stack -> stack.is(ItemTags.BOATS), stack -> stack.is(Items.BOW), stack -> stack.is(Items.SHIELD),
+        stack -> stack.is(Items.FLINT_AND_STEEL), stack -> stack.is(Items.BUCKET) || stack.is(Items.WATER_BUCKET),
+        stack -> stack.is(ItemTags.SWORDS), stack -> stack.is(ItemTags.PICKAXES));
+    /** Nothing it can do without a second thought, but not to be offered as rubbish either. */
+    private static final Set<Item> OF_USE = Set.of(Items.COAL, Items.CHARCOAL, Items.STICK, Items.STRING, Items.FLINT,
+        Items.FEATHER, Items.CRAFTING_TABLE, Items.FURNACE, Items.CHEST, Items.TORCH, Items.RAW_IRON, Items.IRON_INGOT,
+        Items.GOLD_INGOT, Items.OBSIDIAN, Items.LAVA_BUCKET);
+
+    /** How many of these must not be thrown away. */
+    public static int needed(AiPlayer bot, Predicate<ItemStack> what) {
+        int needed = count(bot, stack -> what.test(stack) && ALL_NEEDED.contains(stack.getItem()));
+        for (Predicate<ItemStack> kind : ONE_NEEDED) {
+            // Only if what goes is the last of its kind.
+            if (count(bot, stack -> kind.test(stack) && what.test(stack)) > 0
+                && count(bot, stack -> kind.test(stack) && !what.test(stack)) == 0) {
+                needed++;
+            }
+        }
+        return needed;
+    }
+
+    /** That its pack is full, and what in there it could best do without. */
+    public static String full(AiPlayer bot) {
+        Map<String, Integer> idle = new LinkedHashMap<>();
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            boolean food = stack.has(DataComponents.FOOD) && !stack.is(Items.ROTTEN_FLESH);
+            if (!stack.isEmpty() && !stack.isDamageableItem() && !food && !ALL_NEEDED.contains(stack.getItem())
+                && !OF_USE.contains(stack.getItem()) && !THROWAWAY.contains(stack.getItem()) && !stack.is(ItemTags.LOGS)
+                && !stack.is(ItemTags.PLANKS) && ONE_NEEDED.stream().noneMatch(kind -> kind.test(stack))) {
+                idle.merge(ItemFilter.id(stack.getItem()), stack.getCount(), Integer::sum);
+            }
+        }
+        return "its inventory is full" + (idle.isEmpty() ? "" : "; of least use in there: " + idle.entrySet().stream().limit(8)
+            .map(item -> item.getValue() + " " + item.getKey()).collect(Collectors.joining(", ")));
+    }
+
+    /** Comes along with digging and is good for nothing it does. */
+    private static boolean isJunk(ItemStack stack) {
+        return JUNK.contains(stack.getItem()) || stack.is(ItemTags.SAPLINGS);
+    }
+
+    /** The worst of what it has more of than it can use: a third pickaxe, a second sword, armour no better than what it wears. */
+    private static int surplusGear(AiPlayer bot, Predicate<ItemStack> wanted) {
+        int worst = -1;
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (!stack.isDamageableItem() || stack.isEnchanted() || wanted.test(stack)) {
+                continue;
+            }
+            int at = slot;
+            Equippable wearable = stack.get(DataComponents.EQUIPPABLE);
+            boolean surplus;
+            if (wearable != null && wearable.slot().getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
+                boolean onlyGold = stack.is(ItemTags.PIGLIN_SAFE_ARMOR) && !PiglinAi.isWearingSafeArmor(bot)
+                    && !better(bot, slot, other -> other.is(ItemTags.PIGLIN_SAFE_ARMOR), 1);
+                surplus = !onlyGold && armour(stack, wearable.slot()) <= armour(bot.getItemBySlot(wearable.slot()), wearable.slot());
+            } else if (stack.is(ItemTags.PICKAXES)) {
+                surplus = better(bot, slot, other -> other.is(ItemTags.PICKAXES), 2);
+            } else if (stack.is(Items.SHIELD)) {
+                surplus = better(bot, slot, other -> other.is(Items.SHIELD), 1);
+            } else {
+                surplus = List.of(ItemTags.SWORDS, ItemTags.AXES, ItemTags.SHOVELS, ItemTags.HOES).stream()
+                    .anyMatch(tag -> stack.is(tag) && better(bot, at, other -> other.is(tag), 1));
+            }
+            if (surplus && (worst < 0 || left(stack) < left(bot.getInventory().getItem(worst)))) {
+                worst = slot;
+            }
+        }
+        return worst;
+    }
+
+    /** Uses left in this, which goes by what it is made of too. */
+    private static int left(ItemStack stack) {
+        return stack.getMaxDamage() - stack.getDamageValue();
+    }
+
+    /** Whether it carries so many of the kind that will last longer than the one in this slot. */
+    private static boolean better(AiPlayer bot, int slot, Predicate<ItemStack> kind, int enough) {
+        int left = left(bot.getInventory().getItem(slot));
+        int better = 0;
+        for (int other = 0; other < Inventory.INVENTORY_SIZE; other++) {
+            ItemStack stack = bot.getInventory().getItem(other);
+            if (other != slot && kind.test(stack) && (left(stack) > left || left(stack) == left && other < slot)) {
+                better++;
+            }
+        }
+        return better >= enough;
+    }
+
+    /** Eight dirt and five diorite take up two slots; it can do without as long as it has a stack of rock left. */
+    private static int smallestRock(AiPlayer bot, Predicate<ItemStack> wanted) {
+        int smallest = -1;
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (THROWAWAY.contains(stack.getItem()) && !wanted.test(stack) && throwaways(bot) - stack.getCount() >= 64
+                && (smallest < 0 || stack.getCount() < bot.getInventory().getItem(smallest).getCount())) {
+                smallest = slot;
+            }
+        }
+        return smallest;
     }
 
     // ---- finding and holding ---------------------------------------------
@@ -202,7 +345,8 @@ public final class Kit {
     /** Whether the best it has to eat would be a waste to eat raw while it isn't starving. */
     public static boolean betterCooked(AiPlayer bot) {
         int slot = foodSlot(bot);
-        return slot >= 0 && bot.getInventory().getItem(slot).is(RAW) && bot.getFoodData().getFoodLevel() > 6;
+        return slot >= 0 && bot.getInventory().getItem(slot).is(RAW) && bot.getFoodData().getFoodLevel() > 6
+            && bot.getHealth() >= bot.getMaxHealth() * 0.5F; // hurt, it needs it now
     }
 
     /** How filling this is; 0 for what it won't eat of its own accord. */
@@ -220,7 +364,7 @@ public final class Kit {
         Map<String, Integer> found = new LinkedHashMap<>();
         for (int slot = 0; slot < bot.getInventory().getContainerSize(); slot++) {
             ItemStack stack = bot.getInventory().getItem(slot);
-            if (stack.getMaxDamage() > 131 || VALUABLE.contains(stack.getItem())) {
+            if (isGood(stack)) {
                 found.merge(ItemFilter.id(stack.getItem()), stack.getCount(), Integer::sum);
             }
         }
@@ -228,7 +372,26 @@ public final class Kit {
             .collect(Collectors.joining(", "));
     }
 
+    /** Gear better than stone, and what is hard to come by. */
+    public static boolean isGood(ItemStack stack) {
+        return stack.getMaxDamage() > 131 || VALUABLE.contains(stack.getItem());
+    }
+
     // ---- getting ready to fight --------------------------------------------
+
+    /** Takes what does the most damage into its hand; its bare hand if it has nothing. */
+    public static void holdWeapon(AiPlayer bot) {
+        int best = -1;
+        double most = FightBrain.damagePerSecond(ItemStack.EMPTY);
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            double damage = FightBrain.damagePerSecond(bot.getInventory().getItem(slot));
+            if (damage > most) {
+                most = damage;
+                best = slot;
+            }
+        }
+        hold(bot, best);
+    }
 
     /**
      * The fight brain only looks in the hotbar and off hand, so everything it
@@ -295,10 +458,26 @@ public final class Kit {
         }
     }
 
+    /** Takes off the first thing it wears like this, into a free slot. False if there is none, or no room. */
+    public static boolean takeOff(AiPlayer bot, Predicate<ItemStack> what) {
+        int free = bot.getInventory().getFreeSlot();
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (free >= 0 && slot != EquipmentSlot.MAINHAND && !bot.getItemBySlot(slot).isEmpty()
+                && what.test(bot.getItemBySlot(slot))) {
+                ItemStack worn = bot.getItemBySlot(slot).copy();
+                bot.setItemSlot(slot, ItemStack.EMPTY);
+                bot.getInventory().setItem(free, worn);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static double armour(ItemStack stack, EquipmentSlot slot) {
         ItemAttributeModifiers modifiers = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS,
             ItemAttributeModifiers.EMPTY);
+        double enchanted = stack.getEnchantments().entrySet().stream().mapToInt(entry -> entry.getIntValue()).sum();
         return modifiers.compute(Attributes.ARMOR, 0.0, slot)
-            + 0.5 * modifiers.compute(Attributes.ARMOR_TOUGHNESS, 0.0, slot);
+            + 0.5 * modifiers.compute(Attributes.ARMOR_TOUGHNESS, 0.0, slot) + 0.3 * enchanted;
     }
 }

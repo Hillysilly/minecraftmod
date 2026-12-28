@@ -6,6 +6,8 @@ import com.hillysilly.hillysillymod.aiplayer.claude.ClaudeSession;
 import com.hillysilly.hillysillymod.aiplayer.claude.McpServer;
 import com.hillysilly.hillysillymod.aiplayer.task.Task;
 import com.mojang.logging.LogUtils;
+import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -16,9 +18,11 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import org.jspecify.annotations.Nullable;
@@ -78,6 +82,11 @@ public final class AiAgent implements ClaudeSession.Listener {
     private static final int MAX_SAID = 240;
 
     /** One of the two models, and what it still has to be told. */
+    /** Updates in a row spent idle before it is told off, and before its conversation is started fresh. */
+    private static final int NUDGE = 3;
+    private static final int ASLEEP = 9;
+    private int idleUpdates;
+
     private static final class Mind {
         final AiTools.Role role;
         final List<String> events = new ArrayList<>();
@@ -112,6 +121,8 @@ public final class AiAgent implements ClaudeSession.Listener {
     private final McpServer mcp;
     private final String name;
     private final AiMemory memory;
+    private final Places places;
+    private final EndFrames frames;
     private final Mind strategist = new Mind(AiTools.Role.STRATEGIST);
     private final Mind operator = new Mind(AiTools.Role.OPERATOR);
 
@@ -138,6 +149,10 @@ public final class AiAgent implements ClaudeSession.Listener {
     private final Map<String, Float> damage = new TreeMap<>();
     /** Whether home is beside a bed, and lasts only as long as the bed does. */
     private boolean bed;
+    private static final int LEFT_NEAR = 130;
+    /** From this near it sees whether any of it is still there. */
+    private static final double LEFT_SEEN = 6.0;
+    private static final int LEFT_LASTS = 6000;
     private final BlackBox box = new BlackBox(this);
     private final TalkLog talk = new TalkLog(this);
     private final Sight sight = new Sight();
@@ -167,6 +182,8 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.bed = bed;
         this.memory = new AiMemory(server.getWorldPath(LevelResource.ROOT).resolve("aiplayer")
             .resolve(name.toLowerCase(Locale.ROOT) + ".json"));
+        this.places = new Places(this.memory);
+        this.frames = new EndFrames(this.memory);
         this.body = AiPlayer.spawn(server, this, level, pos, yRot);
         this.recallHome();
     }
@@ -186,6 +203,14 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     BlackBox box() {
         return this.box;
+    }
+
+    EndFrames frames() {
+        return this.frames;
+    }
+
+    public Places places() {
+        return this.places;
     }
 
     public Furnaces furnaces() {
@@ -462,17 +487,63 @@ public final class AiAgent implements ClaudeSession.Listener {
     }
 
     /** Items only age in chunks near a player, so what it left far away is still there an hour later. */
-    private String noteLeft(BlockPos where, String left) {
+    private String noteLeft(BlockPos died, String left) {
         ServerLevel level = this.fallen.level();
+        BlockPos where = died; // or the ground below: off a tower the one is a long way from the other
+        while (where.getY() > level.getMinY() && level.isLoaded(where)
+            && level.getBlockState(where.below()).getCollisionShape(level, where.below()).isEmpty()) {
+            where = where.below();
+        }
+        if (where.getY() <= level.getMinY()) {
+            where = died;
+        }
         boolean near = level == this.homeLevel && where.closerToCenterThan(this.home, 8 * 16);
         String key = "dropped at " + where.toShortString();
         String text = left + "; in " + level.dimension().identifier().getPath() + ", dropped there when you died at day time "
             + Math.floorMod(level.getDefaultClockTime(), 24000L) + ". Clear this note once you have been.";
         this.memory.note(key, text);
+        this.memory.leave(new AiMemory.Left(level.dimension().identifier().toString(), where, key, left));
         return "Left lying there: " + left + ". It rots away after five minutes, but only minutes in which you are within "
             + "130 blocks of it" + (near ? ", which you are now, so be quick, if you can get it without dying again."
             : ": you are further away than that, so there is no hurry. Get what you need to make it there alive first, "
                 + "then fetch it; that is quicker than making it all again. It is in the notes.");
+    }
+
+    /** They age only while it is about, as they do in the world, so it can tell when they are gone. */
+    private void ageLeft() {
+        for (AiMemory.Left left : List.copyOf(this.memory.left())) {
+            if (this.server.getTickCount() % 20 == 0 && this.cleared(left)) {
+                this.memory.forget(left);
+                this.memory.note(left.key, "");
+                this.event("Nothing worth having is left at " + left.pos().toShortString()
+                    + ", where you died: you have it back, or it is gone. No need to go there again");
+                continue;
+            }
+            if (this.body.level().dimension().identifier().toString().equals(left.dimension)
+                && left.pos().closerToCenterThan(this.body.position(), LEFT_NEAR) && this.memory.age(left) >= LEFT_LASTS) {
+                this.memory.forget(left);
+                this.memory.note(left.key, "");
+                String event = "What you left at " + left.pos().toShortString() + " when you died there (" + left.what
+                    + ") has rotted away by now, if you did not pick it up. Do not go back for it";
+                this.event(event);
+                this.askStrategist(event);
+            }
+        }
+    }
+
+    /** Standing where it died, it can see that none of it is there any more. */
+    private boolean cleared(AiMemory.Left left) {
+        return this.body.level().dimension().identifier().toString().equals(left.dimension)
+            && left.pos().closerToCenterThan(this.body.position(), LEFT_SEEN)
+            && this.body.level().getEntitiesOfClass(ItemEntity.class, new AABB(left.pos()).inflate(2.0 * LEFT_SEEN),
+                item -> Kit.isGood(item.getItem())).isEmpty();
+    }
+
+    /** What still lies where it died, for the update. */
+    String leftBehind() {
+        return String.join("; ", this.memory.left().stream().map(left -> left.what + " at " + left.pos().toShortString() + " in "
+            + left.dimension.substring(left.dimension.indexOf(':') + 1) + " (" + (LEFT_LASTS - left.age) / 20 + " s left to pick it up once you are within " + LEFT_NEAR
+            + " blocks of it; until then that time stands still)").toList());
     }
 
     /** Wakes the strategist, with something to think about. */
@@ -502,6 +573,9 @@ public final class AiAgent implements ClaudeSession.Listener {
         if (this.body.isAlive() && this.server.getPlayerList().getPlayer(this.body.getUUID()) != this.body) {
             this.shutDown();
             return false;
+        }
+        if (this.body.isAlive()) {
+            this.ageLeft();
         }
         if (!this.thinking && !this.talking || now < this.waitUntil || !this.watched()) {
             return true;
@@ -543,7 +617,12 @@ public final class AiAgent implements ClaudeSession.Listener {
         if (since < (mind.eager ? Math.min(soonest, every) : every)) {
             return;
         }
-        if (mind.session != null && mind.session.turns() >= maxTurns) {
+        if (mind == this.operator) {
+            this.idleUpdates = this.thinking && this.body.idle() && this.memory.planned() ? this.idleUpdates + 1 : 0;
+        }
+        // One that has got into the way of answering "ok" to everything goes on doing so, unless it starts anew.
+        boolean asleep = mind == this.operator && this.idleUpdates > 0 && this.idleUpdates % ASLEEP == 0;
+        if (mind.session != null && (mind.session.turns() >= maxTurns || asleep)) {
             this.forget(mind);
         }
         boolean fresh = mind.session == null;
@@ -578,6 +657,10 @@ public final class AiAgent implements ClaudeSession.Listener {
         }
         out.append(this.conversation.tell(mind.role, mind.toldChat, fresh));
         out.append(WorldUpdate.of(this.body));
+        if (mind.role == AiTools.Role.OPERATOR && this.idleUpdates >= NUDGE) {
+            out.append("YOU HAVE STOOD IDLE FOR ").append(this.idleUpdates).append(" UPDATES, with a plan that is not done. \"ok\" is "
+                + "no answer to that. Give the order for its next step now; if none of it can be done, ask_strategist, and say why.\n");
+        }
         if (fresh && mind.role == AiTools.Role.OPERATOR) {
             out.append("Tactics: ").append(AiTools.describeTactics(this.body)).append('\n');
         }

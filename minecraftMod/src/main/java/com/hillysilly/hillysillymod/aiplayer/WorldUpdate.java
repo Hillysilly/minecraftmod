@@ -1,10 +1,18 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
+import com.hillysilly.hillysillymod.aiplayer.task.TradeTask;
+import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
+import com.hillysilly.hillysillymod.aiplayer.task.CraftTask;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Item;
 import com.hillysilly.hillysillymod.AiOnly;
 import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
 import com.hillysilly.hillysillymod.jarvis.JarvisStatus;
 import com.hillysilly.hillysillymod.ring.Rings;
 
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +25,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -52,6 +61,11 @@ final class WorldUpdate {
     static String of(AiPlayer bot) {
         StringBuilder out = new StringBuilder();
         out.append("You: ").append(JarvisStatus.of(bot)).append('\n');
+        if (bot.getFoodData().getFoodLevel() < 18 && Kit.foodSlot(bot) < 0) {
+            out.append("NO FOOD: you carry nothing to eat").append(bot.getHealth() < bot.getMaxHealth() - 1.0F
+                ? ", and your health does not come back until you have eaten" : "")
+                .append(". Getting some comes before anything else that can wait\n");
+        }
         out.append("Place: ").append(place(bot)).append('\n');
         String activity = bot.activity();
         out.append("Doing: ").append(bot.doing()).append(activity.isEmpty() ? "" : "; right now: " + activity)
@@ -78,11 +92,63 @@ final class WorldUpdate {
         if (!cooking.isEmpty()) {
             out.append("Cooking: ").append(cooking).append('\n');
         }
+        String places = bot.agent().places().describe(bot);
+        if (!places.isEmpty()) {
+            out.append("Yours, put down or used before: ").append(places).append('\n');
+        }
+        String frames = bot.agent().frames().describe(bot);
+        if (!frames.isEmpty()) {
+            out.append("END PORTAL ").append(frames).append("\n");
+        }
+        String left = bot.agent().leftBehind();
+        if (!left.isEmpty()) {
+            out.append("STILL THERE, left where you died: ").append(left).append('\n');
+        }
+        String makes = makes(bot);
+        if (!makes.isEmpty()) {
+            out.append("Could craft now, one of these at a time, from what you carry: ").append(makes).append('\n');
+        }
         String structures = structures(bot);
         if (!structures.isEmpty()) {
             out.append("Structures: ").append(structures).append('\n');
         }
         return out.toString();
+    }
+
+    /** Worth having, and how many of each. */
+    private static final Map<Item, Integer> KIT = new LinkedHashMap<>();
+
+    static {
+        KIT.put(Items.DIAMOND_PICKAXE, 1);
+        KIT.put(Items.IRON_PICKAXE, 1);
+        KIT.put(Items.SHIELD, 1);
+        KIT.put(Items.IRON_SWORD, 1);
+        KIT.put(Items.BUCKET, 2);
+        KIT.put(Items.FLINT_AND_STEEL, 1);
+        KIT.put(Items.IRON_CHESTPLATE, 1);
+        KIT.put(Items.IRON_LEGGINGS, 1);
+        KIT.put(Items.IRON_HELMET, 1);
+        KIT.put(Items.IRON_BOOTS, 1);
+        KIT.put(Items.BOW, 1);
+        KIT.put(Items.ENDER_EYE, 14);
+    }
+
+    /** Claude is bad at noticing that it already has enough. */
+    private static String makes(AiPlayer bot) {
+        List<String> found = new ArrayList<>();
+        KIT.forEach((item, wanted) -> {
+            int has = 0;
+            for (int slot = 0; slot < bot.getInventory().getContainerSize(); slot++) {
+                ItemStack stack = bot.getInventory().getItem(slot);
+                boolean counts = stack.is(item) || item == Items.BUCKET && (stack.is(Items.WATER_BUCKET)
+                    || stack.is(Items.LAVA_BUCKET));
+                has += counts ? stack.getCount() : 0;
+            }
+            if (has < wanted && CraftTask.possible(bot, item)) {
+                found.add(ItemFilter.id(item) + (has > 0 ? " (you have " + has + ")" : ""));
+            }
+        });
+        return String.join(", ", found);
     }
 
     private static String place(AiPlayer bot) {
@@ -100,7 +166,17 @@ final class WorldUpdate {
             time < 12500 ? "day" : time < 13500 ? "dusk" : time < 23000 ? "night" : "dawn", time,
             level.isThundering() ? ", thunderstorm" : level.isRaining() ? ", raining" : "",
             shorten(BuiltInRegistries.BLOCK.getKey(level.getBlockState(bot.getOnPos()).getBlock()).toString()),
-            bot.isInWater() ? ", in water" : level.canSeeSky(pos) ? "" : ", under cover");
+            (bot.isInWater() ? ", in water" : "") + depth(level, pos, bot.isInWater()));
+    }
+
+    /** Whether there is a roof over it, and how far down it is if that is the ground. */
+    private static String depth(ServerLevel level, BlockPos pos, boolean wet) {
+        if (level.canSeeSky(pos)) {
+            return "";
+        }
+        int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
+        return level.dimension() == Level.OVERWORLD && surface - pos.getY() > 7
+            ? ", UNDERGROUND (the surface here is at y=" + surface + ")" : wet ? "" : ", under cover";
     }
 
     private static String creatures(AiPlayer bot) {
@@ -119,12 +195,22 @@ final class WorldUpdate {
                 where(bot, entity.position()), entity.getHealth(), entity.getMaxHealth(),
                 bot.ignored().has(entity) ? ", can't get at you or told to ignore it: you pay it no heed"
                     : entity instanceof Mob mob && mob.getTarget() == bot ? ", AFTER YOU"
-                    : entity instanceof Player player ? outfit(player) : ""));
+                    : entity instanceof Player player ? outfit(player)
+                    : entity instanceof AbstractVillager villager ? trade(villager) : ""));
         }
         if (near.size() > MAX_CREATURES) {
             lines.add("and " + (near.size() - MAX_CREATURES) + " more");
         }
         return String.join("; ", lines);
+    }
+
+    private static String trade(AbstractVillager villager) {
+        String does = TradeTask.profession(villager);
+        return villager.isBaby() ? ", a child" : ", " + switch (does) {
+            case "none" -> "without a trade: a job block makes it take one up";
+            case "nitwit" -> "will never trade";
+            default -> does + (villager instanceof Villager worker ? " level " + worker.getVillagerData().level() : ", trades");
+        } + (villager.isSleeping() ? ", asleep" : "");
     }
 
     /** What there is to see of how a player would do in a fight. */
@@ -200,6 +286,9 @@ final class WorldUpdate {
             String name = names.computeIfAbsent(state, WorldUpdate::ofNote);
             if (name.isEmpty() || !bot.agent().sight().knows(bot, pos)) {
                 continue;
+            }
+            if (name.endsWith("_ore") && Terrain.sunk(level, pos)) {
+                name += " deep under water (leave it)";
             }
             found.merge(name, new Found(pos.immutable(), 1), (a, b) -> new Found(
                 b.nearest.distSqr(from) < a.nearest.distSqr(from) ? b.nearest : a.nearest, a.count + 1));

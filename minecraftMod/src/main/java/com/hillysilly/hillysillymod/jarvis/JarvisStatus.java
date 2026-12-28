@@ -1,5 +1,7 @@
 package com.hillysilly.hillysillymod.jarvis;
 
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -90,9 +92,6 @@ public final class JarvisStatus {
             notes.add(Math.round(100.0 * (stack.getMaxDamage() - stack.getDamageValue()) / stack.getMaxDamage())
                 + "%");
         }
-        if (stack.isEnchanted()) {
-            notes.add("enchanted");
-        }
         if (stack.has(DataComponents.CUSTOM_NAME)) {
             notes.add("named \"" + stack.getHoverName().getString() + "\"");
         }
@@ -102,6 +101,19 @@ public final class JarvisStatus {
 
     private static String name(ItemStack stack) {
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+        return (id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id) + special(stack);
+    }
+
+    /** What its id does not say: " (mending 1)", " (fire_resistance)"; empty for most things. */
+    public static String special(ItemStack stack) {
+        List<String> parts = new ArrayList<>();
+        for (ItemEnchantments enchantments : List.of(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY),
+                stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY))) {
+            enchantments.entrySet().forEach(entry -> parts.add(entry.getKey().unwrapKey()
+                .map(key -> key.identifier().getPath()).orElse("?") + " " + entry.getIntValue()));
+        }
+        stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).potion().flatMap(potion -> potion.unwrapKey())
+            .ifPresent(key -> parts.add(key.identifier().getPath()));
+        return parts.isEmpty() ? "" : " (" + String.join(", ", parts) + ")";
     }
 }

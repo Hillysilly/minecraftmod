@@ -44,7 +44,7 @@ public final class EyeBearings {
         this.bearings.add(now);
         if (crossing != null) {
             return String.format(Locale.ROOT, "this line and an earlier one cross at x=%.0f z=%.0f, %.0f blocks from here: "
-                    + "the stronghold is there, underground. Go there; no more throws are needed",
+                    + "the stronghold is right under that place, anywhere from 20 to 100 blocks down. No more throws are needed: go there, then goto the same x and z with y=0 and dig true, which digs its way down, until stone bricks show",
                 crossing.x, crossing.z, Math.hypot(crossing.x - from.x, crossing.z - from.z));
         }
         return String.format(Locale.ROOT, "one line doesn't say how far. Don't throw again along it: go %.0f blocks to the "

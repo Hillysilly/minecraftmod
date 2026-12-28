@@ -52,12 +52,20 @@ public final class ShelterTask extends Task {
     private Direction ahead = Direction.NORTH;
     /** Digging came to an end, for want of a tool or of room to carry it. Then it does only wait. */
     private boolean workedOut;
+    /** A new pickaxe. */
+    private @Nullable CraftTask making;
     private final List<String> mined = new ArrayList<>();
     /** Where digging came to nothing, for whatever was in the way. */
     private final Set<BlockPos> useless = new HashSet<>();
 
     public ShelterTask(AiPlayer bot) {
         super(bot);
+    }
+
+    /** Never goes to work from there. */
+    ShelterTask onlyRests() {
+        this.workedOut = true;
+        return this;
     }
 
     @Override
@@ -179,6 +187,19 @@ public final class ShelterTask extends Task {
             this.path = null;
             return this.enter(Stage.LOOKING); // digs in afresh, and heals
         }
+        if (this.making != null) {
+            Status made = this.making.tick();
+            if (made == Status.RUNNING) {
+                return Status.RUNNING;
+            }
+            this.making.stop();
+            this.making = null;
+            if (made == Status.FAILED) {
+                this.workedOut = true;
+                this.path = null;
+                return this.enter(Stage.LOOKING);
+            }
+        }
         if (this.work == null) {
             this.work = MineTask.pattern(this.bot, feet.getY() > MINE_AT + 1 ? Pattern.stairs(feet, this.ahead, MINE_AT)
                 : Pattern.strip(feet, this.ahead, GALLERY, 6, 3));
@@ -188,6 +209,12 @@ public final class ShelterTask extends Task {
             return Status.RUNNING;
         }
         this.endShift();
+        if (status == Status.FAILED && this.mined.size() < SHIFTS
+            && !Kit.canHarvest(this.bot, Blocks.STONE.defaultBlockState())) {
+            // Worn out. There is stone all round, and wood for a few more in its pack, with luck.
+            this.making = new CraftTask(this.bot, new ItemFilter("stone_pickaxe"), 1);
+            return Status.RUNNING;
+        }
         if (status == Status.FAILED || this.mined.size() >= SHIFTS || this.bot.getInventory().getFreeSlot() < 0) {
             this.workedOut = true;
             this.path = null;
@@ -259,6 +286,10 @@ public final class ShelterTask extends Task {
     @Override
     public void resume() {
         this.path = null;
+        if (this.making != null) {
+            this.making.resume();
+            return;
+        }
         if (this.work != null) {
             this.work.resume();
             return;
@@ -273,6 +304,9 @@ public final class ShelterTask extends Task {
         }
         if (this.work != null) {
             this.work.stop();
+        }
+        if (this.making != null) {
+            this.making.stop();
         }
         super.stop();
     }

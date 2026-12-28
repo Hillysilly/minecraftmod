@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 /**
  * Walks over everything lying about nearby. It waits for what is still falling, and if it may dig, it digs its way to
@@ -78,13 +79,17 @@ public final class CollectTask extends Task {
             this.target = null;
         }
         if (this.target == null) {
+            if (this.bot.getInventory().getFreeSlot() < 0 && this.lying().anyMatch(CollectTask::good)) {
+                Kit.tidy(this.bot, stack -> false);
+            }
             List<Entity> things = this.things();
             if (things.isEmpty() || ++this.ticks > this.limit) {
                 this.bot.actions.walk(0.0, 0.0, false);
                 return this.done("picked up " + this.collected + " stack(s)" + this.left());
             }
             this.target = things.stream().filter(CollectTask::rests)
-                .min(Comparator.comparingDouble(this.bot::distanceToSqr)).orElse(null);
+                .min(Comparator.comparing((Entity thing) -> !(thing instanceof ItemEntity item && good(item)))
+                    .thenComparingDouble(this.bot::distanceToSqr)).orElse(null);
             if (this.target == null) {
                 this.bot.actions.walk(0.0, 0.0, false);
                 return Status.RUNNING; // on its way down
@@ -99,7 +104,9 @@ public final class CollectTask extends Task {
         PathFollower.Status status = this.path.tick();
         boolean stuck = status == PathFollower.Status.FAILED
             || status == PathFollower.Status.ARRIVED && ++this.waited > PATIENCE;
-        if (stuck && !this.closer && this.options.mayBreak() && !this.deadly()) {
+        if (stuck && this.target instanceof ItemEntity item && !this.fits(item)) {
+            this.target = null; // something it walked over took the last slot: make room again
+        } else if (stuck && !this.closer && this.options.mayBreak() && !this.deadly()) {
             this.approach(true);
         } else if (stuck || status == PathFollower.Status.ARRIVED && this.deadly()) {
             this.given.add(this.target.getId());
@@ -123,6 +130,18 @@ public final class CollectTask extends Task {
         this.path = new PathFollower(this.bot, Goal.near(this.aimed, closer ? 0.0 : 1.0), this.options);
     }
 
+    /** What it goes for first, before the slots are full of rubble. */
+    private static boolean good(ItemEntity item) {
+        return Kit.isGood(item.getItem());
+    }
+
+    /** All that lies about, whether it has room for it or not, but for what it threw out. */
+    private Stream<ItemEntity> lying() {
+        return this.bot.level().getEntitiesOfClass(ItemEntity.class, this.bot.getBoundingBox().inflate(this.radius),
+            item -> item.isAlive() && !this.given.contains(item.getId()) && !this.bot.threwOut(item)
+                && !Kit.isSurplus(this.bot, item.getItem())).stream();
+    }
+
     private static boolean rests(Entity thing) {
         return thing.onGround() || thing.isInWater() || thing.tickCount > FALLING;
     }
@@ -140,7 +159,12 @@ public final class CollectTask extends Task {
                     + " at " + item.blockPosition().toShortString());
             }
         });
-        return left.isEmpty() ? "" : ", could not get to " + String.join(" or ", left.stream().limit(4).toList());
+        String unreached = left.isEmpty() ? "" : ", could not get to " + String.join(" or ", left.stream().limit(4).toList());
+        List<String> over = this.bot.getInventory().getFreeSlot() >= 0 ? List.of() : this.lying()
+            .filter(item -> !this.fits(item)).sorted(Comparator.comparing(item -> !good(item)))
+            .map(item -> ItemFilter.id(item.getItem().getItem())).distinct().limit(8).toList();
+        return unreached + (over.isEmpty() ? "" : ", HAD NO ROOM for " + String.join(", ", over)
+            + ": " + Kit.full(this.bot) + ". Drop some of that and collect_items again");
     }
 
     /** The last step is a straight line, not a path, so it isn't taken anywhere near lava. */

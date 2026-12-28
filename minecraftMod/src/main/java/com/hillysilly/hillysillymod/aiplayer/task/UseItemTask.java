@@ -1,5 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.BlockTags;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
@@ -30,6 +32,7 @@ import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EndPortalFrameBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -594,6 +597,15 @@ public final class UseItemTask extends Task {
                 return ++this.tries > TRIES ? this.failed("something is in the way of it, or there is nothing beside "
                     + "that space to click on") : Status.RUNNING;
             }
+            if (held.is(Items.ENDER_EYE)) {
+                // On a full frame the click does nothing, and beside one it throws the eye away.
+                BlockState frame = this.bot.level().getBlockState(this.pos);
+                if (frame.is(Blocks.END_PORTAL_FRAME) && (frame.getValue(EndPortalFrameBlock.HAS_EYE)
+                    || !hit.getBlockPos().equals(this.pos))) {
+                    return this.failed((frame.getValue(EndPortalFrameBlock.HAS_EYE) ? "that frame has an eye already"
+                        : "something is in front of that frame") + "; " + emptyFrames(this.bot.level(), this.pos));
+                }
+            }
             did = actions.click(hit.getBlockPos(), hit.getDirection(), hit.getLocation());
         } else {
             if (this.direction != null) {
@@ -699,6 +711,15 @@ public final class UseItemTask extends Task {
         }
         if (this.slept) {
             this.seen.add("and is up again");
+            BlockState bed = this.pos == null ? null : this.bot.level().getBlockState(this.pos);
+            if (bed != null && bed.is(BlockTags.BEDS)) {
+                this.bot.agent().places().add(this.bot, this.pos, bed);
+                String kind = BuiltInRegistries.BLOCK.getKey(bed.getBlock()).getPath();
+                if (Kit.count(this.bot, stack -> stack.is(ItemTags.BEDS)) == 0) {
+                    this.seen.add("THE BED STILL STANDS HERE and you carry no other: mine_blocks " + kind
+                        + " takes it along, unless this is where you want to come back");
+                }
+            }
         }
         boolean dead = this.target != null && !this.target.isAlive();
         if (dead) {
@@ -743,6 +764,9 @@ public final class UseItemTask extends Task {
             if (now != this.blockBefore) {
                 this.seen.add("the block at " + this.pos.toShortString() + " went from " + describe(this.blockBefore)
                     + " to " + describe(now));
+                if (now.is(Blocks.END_PORTAL_FRAME)) {
+                    this.seen.add(emptyFrames(this.bot.level(), this.pos));
+                }
             }
         }
         ItemStack now = this.bot.getMainHandItem();
@@ -798,6 +822,23 @@ public final class UseItemTask extends Task {
             this.thrownAt.y < this.thrownHighest - 1.5 || went.y < 0.0
                 ? String.format(Locale.ROOT, "came down, to y=%.0f", this.thrownAt.y)
                 : String.format(Locale.ROOT, "was still up at y=%.0f", this.thrownAt.y)) + bearing;
+    }
+
+    /** Which frames of the end portal round here still lack an eye, in words. */
+    private static String emptyFrames(ServerLevel level, BlockPos near) {
+        List<String> empty = new ArrayList<>();
+        int all = 0;
+        for (BlockPos pos : BlockPos.betweenClosed(near.offset(-5, 0, -5), near.offset(5, 0, 5))) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(Blocks.END_PORTAL_FRAME)) {
+                all++;
+                if (!state.getValue(EndPortalFrameBlock.HAS_EYE)) {
+                    empty.add(pos.getX() + " " + pos.getY() + " " + pos.getZ());
+                }
+            }
+        }
+        return empty.isEmpty() ? "all " + all + " frames have their eye"
+            : empty.size() + " of the " + all + " frames still have none: " + String.join(", ", empty);
     }
 
     private static String describe(BlockState state) {

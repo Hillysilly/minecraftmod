@@ -1,22 +1,28 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
+import com.mojang.logging.LogUtils;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
-import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
 import net.minecraft.core.BlockPos;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -26,17 +32,36 @@ import java.util.List;
  * damage of anywhere else) when it sits down. Out of its breath either way.
  */
 final class DragonFight {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final double REACH = 3.0;
     /** How far from the middle it waits for the dragon to come down. */
-    private static final double WAIT = 9.0;
-    /** Below this health it keeps out of breath even if that means giving up a hit. */
-    private static final float CAREFUL = 13.0F;
+    private static final double WAIT = 14.0;
+    /**
+     * How far in front of its head it stands: head and neck hurt whatever comes within a block of them, and the wings push off
+     * whatever is beside the body. Right ahead, a step from the head, neither does, and the sword still reaches.
+     */
+    private static final double NEAREST = 2.2;
+    private static final double FARTHEST = 2.8;
+    private static final double TOUCHES = 1.2;
+    /** Where the breath falls, seen from the head, how far one stays off its middle, and the ticks of roaring before it. */
+    private static final double BREATH = 2.5;
+    private static final double OFF = 7.0;
+    private static final int ROAR = 30;
+    /** It lands and takes off head first, through whatever stands there. */
+    private static final double SWEEP = 6.0;
+    /** How far off a fireball is dodged. */
+    private static final double FIREBALL = 48.0;
 
     private final AiPlayer bot;
     private final EnderDragon dragon;
     private @Nullable PathFollower path;
-    private @Nullable PathFollower down;
+    private @Nullable CrystalTask down;
+    private int nextDown;
 
+    private @Nullable Vec3 fled;
+    private float health;
+    private int roaring;
+    private boolean shutIn;
     private BlockPos aimed = BlockPos.ZERO;
     private @Nullable UseItemTask shot;
     private int cooldown;
@@ -46,15 +71,39 @@ final class DragonFight {
         this.dragon = dragon;
     }
 
+    /** What hurt it, and where the dragon was then: the only way to tell afterwards what went wrong. */
+    private void note() {
+        float health = this.bot.getHealth();
+        if (health < this.health) {
+            Vec3 head = this.dragon.head.position();
+            LOGGER.debug("{}: dragon fight: {} to {} health by {}, phase {}, {} from its head, {} from its middle, {} cloud(s)",
+                this.bot.getScoreboardName(), this.health, health,
+                this.bot.getLastDamageSource() == null ? "?" : this.bot.getLastDamageSource().getMsgId(),
+                this.dragon.getPhaseManager().getCurrentPhase().getPhase(),
+                String.format("%.1f", head.distanceTo(this.bot.position())),
+                String.format("%.1f", this.dragon.position().distanceTo(this.bot.position())), this.breath().size());
+        }
+        this.health = health;
+    }
+
     void tick() {
+        this.note();
         List<Vec3> breath = this.breath();
-        // Its head within reach is worth a burn; an arrow can be shot from anywhere.
-        if (!breath.isEmpty() && (this.bot.getHealth() < CAREFUL
-            || !this.dragon.getPhaseManager().getCurrentPhase().isSitting())) {
+        this.roaring = this.dragon.getPhaseManager().getCurrentPhase().getPhase() == EnderDragonPhase.SITTING_ATTACKING
+            ? this.roaring + 1 : 0;
+        if (this.roaring > ROAR || this.dragon.getPhaseManager().getCurrentPhase().getPhase() == EnderDragonPhase.SITTING_FLAMING) {
+            breath = new ArrayList<>(breath);
+            breath.add(this.ahead(BREATH)); // it is about to be there
+        } else if (this.passing()) {
+            breath = new ArrayList<>(breath);
+            breath.add(this.ahead(BREATH));
+        }
+        if (!breath.isEmpty()) {
             this.endShot();
-            this.walk(Goal.away(breath, 7.0), this.bot.blockPosition());
+            this.leave(breath);
             return;
         }
+        this.fled = null;
         if (this.comeDown()) {
             return;
         }
@@ -66,39 +115,51 @@ final class DragonFight {
         }
     }
 
+    private boolean passing() {
+        EnderDragonPhase<?> phase = this.dragon.getPhaseManager().getCurrentPhase().getPhase();
+        return (phase == EnderDragonPhase.TAKEOFF || phase == EnderDragonPhase.LANDING)
+            && this.dragon.head.position().distanceTo(this.bot.position()) < SWEEP;
+    }
+
     /** Off whatever it shot the crystals from: up there one flap of a wing is a deadly fall. True until it is down. */
     private boolean comeDown() {
         BlockPos middle = this.ground(this.dragon.getFightOrigin().getX(), this.dragon.getFightOrigin().getZ());
-        if (this.down == null && this.bot.getY() > middle.getY() + 5.0) {
+        if (this.down == null && this.bot.getY() > middle.getY() + 5.0 && this.bot.tickCount >= this.nextDown) {
             this.endShot();
             this.path = null;
-            Goal near = Goal.near(middle, WAIT);
-            this.down = new PathFollower(this.bot, new Goal() {
-                @Override
-                public boolean reached(int x, int y, int z) {
-                    return y <= middle.getY() + 1;
-                }
-
-                @Override
-                public double heuristic(int x, int y, int z) {
-                    return near.heuristic(x, y, z);
-                }
-            }, PathOptions.ANYTHING).bold();
+            this.down = CrystalTask.getDown(this.bot);
         }
-        if (this.down != null && this.down.tick() != PathFollower.Status.MOVING) {
+        if (this.down != null && this.down.tick() != Task.Status.RUNNING) {
+            this.down.stop();
             this.down = null;
+            this.nextDown = this.bot.tickCount + 200;
         }
         return this.down != null;
     }
 
     void stop() {
         this.endShot();
+        if (this.down != null) {
+            this.down.stop();
+            this.down = null;
+        }
         this.bot.actions.stopAll();
     }
 
-    /** The clouds it is in or about to be in. */
+    /** The clouds it is in or about to be in, and where the fireballs on their way to it will leave the next ones. */
     private List<Vec3> breath() {
-        return LeaveCloudTask.clouds(this.bot);
+        List<Vec3> all = new ArrayList<>(LeaveCloudTask.clouds(this.bot));
+        for (DragonFireball ball : this.bot.level().getEntitiesOfClass(DragonFireball.class,
+            this.bot.getBoundingBox().inflate(FIREBALL))) {
+            Vec3 flight = ball.getDeltaMovement();
+            if (flight.y < -0.01) {
+                Vec3 lands = ball.position().add(flight.scale((this.bot.getY() - ball.getY()) / flight.y));
+                if (lands.distanceTo(this.bot.position()) < OFF) {
+                    all.add(lands);
+                }
+            }
+        }
+        return all;
     }
 
     private void strike() {
@@ -119,12 +180,97 @@ final class DragonFight {
             this.bot.actions.hit(part);
         }
         Vec3 head = this.dragon.head.position();
-        BlockPos under = this.ground(head.x, head.z);
-        if (this.dragon.head.getBoundingBox().distanceToSqr(eyes) > (REACH - 0.5) * (REACH - 0.5)) {
-            this.walk(Goal.near(under, 1.0), under);
-        } else {
-            this.bot.actions.setForward(0.0F);
+        AABB body = this.bot.getBoundingBox();
+        if (body.intersects(this.dragon.head.getBoundingBox().inflate(TOUCHES))
+            || body.intersects(this.dragon.getSubEntities()[1].getBoundingBox().inflate(TOUCHES))) {
+            Vec3 off = this.bot.position().subtract(head);
+            this.bot.actions.walk(off.x, off.z, true);
+            return;
         }
+        // As far off as the sword still reaches: the higher its head, the nearer.
+        double up = Math.max(0.0, this.dragon.head.getBoundingBox().minY - eyes.y);
+        double flat = Math.sqrt(Math.max(0.0, (REACH - 0.2) * (REACH - 0.2) - up * up)) + this.dragon.head.getBbWidth() / 2.0;
+        Vec3 stand = this.ahead(Math.clamp(flat, NEAREST, FARTHEST));
+        Vec3 to = stand.subtract(this.bot.position());
+        if (to.horizontalDistance() > 4.0) {
+            BlockPos there = this.ground(stand.x, stand.z);
+            this.walk(Goal.near(there, 1.5), there);
+        } else if (to.horizontalDistance() > 0.25) {
+            this.path = null;
+            this.bot.actions.walk(to.x, to.z, false);
+        } else {
+            this.path = null;
+            this.bot.actions.walk(0.0, 0.0, false);
+        }
+    }
+
+    /** So far in front of its head, the way it faces. */
+    private Vec3 ahead(double far) {
+        Vec3 head = this.dragon.head.position();
+        Vec3 faces = new Vec3(head.x - this.dragon.getX(), 0.0, head.z - this.dragon.getZ()).normalize();
+        return head.add(faces.scale(far));
+    }
+
+    /** Straight out of the breath, on the shortest way that isn't past the dragon. */
+    private void leave(List<Vec3> breath) {
+        Vec3 near = breath.stream().min(Comparator.comparingDouble(this.bot::distanceToSqr)).orElseThrow();
+        Vec3 off = this.bot.position().subtract(near);
+        if (off.horizontalDistance() > OFF) {
+            this.bot.actions.walk(0.0, 0.0, false);
+            return;
+        }
+        Vec3 way = this.straightOut(breath);
+        if (way != null) {
+            this.path = null;
+            this.fled = way;
+            this.bot.actions.walk(way.x, way.z, true);
+            return;
+        }
+        this.walk(Goal.away(breath, OFF), this.bot.blockPosition());
+    }
+
+    /**
+     * The direction with open ground that leads farthest from all of it. A cloud takes one second to begin, which is enough for
+     * running out of it at once and not enough for looking for a path first.
+     */
+    private @Nullable Vec3 straightOut(List<Vec3> breath) {
+        Vec3 here = this.bot.position();
+        Vec3 best = null;
+        double most = off(breath, here) + 1.5;
+        for (int turn = 0; turn < 16; turn++) {
+            Vec3 way = new Vec3(Math.cos(turn * Math.PI / 8.0), 0.0, Math.sin(turn * Math.PI / 8.0));
+            BlockPos at = this.bot.blockPosition();
+            int far = 0;
+            while (far < 7) {
+                Vec3 next = here.add(way.scale(far + 1));
+                BlockPos step = BlockPos.containing(next.x, at.getY(), next.z);
+                if (!this.open(step)) {
+                    step = step.below();
+                    if (!this.open(step)) {
+                        break;
+                    }
+                }
+                at = step;
+                far++;
+            }
+            double gains = off(breath, here.add(way.scale(far))) + (this.fled == null ? 0.0 : this.fled.dot(way)); // no dithering
+            if (gains > most) {
+                most = gains;
+                best = way;
+            }
+        }
+        return best;
+    }
+
+    private static double off(List<Vec3> breath, Vec3 at) {
+        return breath.stream().mapToDouble(cloud -> cloud.subtract(at).horizontalDistance()).min().orElse(OFF);
+    }
+
+    /** Room to stand, on something to stand on. */
+    private boolean open(BlockPos feet) {
+        Level level = this.bot.level();
+        return level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir()
+            && level.getBlockState(feet.below()).isCollisionShapeFullBlock(level, feet.below());
     }
 
     /** An arrow at it, over and over. False without a bow, arrows or a view of it. */
@@ -156,7 +302,7 @@ final class DragonFight {
 
     private void wait(List<Vec3> breath) {
         if (!breath.isEmpty()) {
-            this.walk(Goal.away(breath, 7.0), this.bot.blockPosition());
+            this.leave(breath);
             return;
         }
         BlockPos middle = this.ground(this.dragon.getFightOrigin().getX(), this.dragon.getFightOrigin().getZ());
@@ -178,23 +324,16 @@ final class DragonFight {
     private void walk(Goal goal, BlockPos to) {
         if (this.path == null || to.distSqr(this.aimed) > 4.0) {
             this.aimed = to;
-            this.path = new PathFollower(this.bot, goal, PathOptions.WALK_ONLY).bold();
+            this.path = new PathFollower(this.bot, goal, this.shutIn ? PathOptions.ANYTHING : PathOptions.WALK_ONLY).bold();
         }
-        if (this.path.tick() != PathFollower.Status.MOVING) {
+        PathFollower.Status status = this.path.tick();
+        if (status != PathFollower.Status.MOVING) {
+            this.shutIn = status == PathFollower.Status.FAILED && !this.shutIn; // out of the hole it hid in, say
             this.path = null;
         }
     }
 
     static void holdSword(AiPlayer bot) {
-        int best = -1;
-        double most = FightBrain.damagePerSecond(ItemStack.EMPTY);
-        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
-            double damage = FightBrain.damagePerSecond(bot.getInventory().getItem(slot));
-            if (damage > most) {
-                most = damage;
-                best = slot;
-            }
-        }
-        Kit.hold(bot, best);
+        Kit.holdWeapon(bot);
     }
 }

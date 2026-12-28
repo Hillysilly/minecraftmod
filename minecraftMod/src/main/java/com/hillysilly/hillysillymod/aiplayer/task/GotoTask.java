@@ -38,6 +38,7 @@ public final class GotoTask extends Task {
 
     @Override
     public String describe() {
-        return "going to " + this.where;
+        String progress = this.path.progress();
+        return "going to " + this.where + (progress.isEmpty() ? "" : " (" + progress + ")");
     }
 }

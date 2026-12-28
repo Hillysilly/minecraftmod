@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.Blocks;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -47,6 +48,10 @@ public final class SmeltTask extends Task {
     private int smelted;
     private @Nullable CraftTask making;
     private @Nullable Station furnace;
+    /** Furnaces with something else in them. */
+    private Set<BlockPos> busy = Set.of();
+    private @Nullable FetchTask fetching;
+    private boolean ownNow;
     private @Nullable String ending;
     private boolean worked;
     private int ticks;
@@ -87,17 +92,41 @@ public final class SmeltTask extends Task {
                 return status;
             }
             this.making.stop();
-            if (status == Status.FAILED) {
+            if (status == Status.FAILED && !this.busy.isEmpty()) {
+                // No stone for a second one: then after what is in the first.
+                Furnaces.Batch first = this.bot.agent().furnaces().nearest(this.bot, 12.0, batch -> true);
+                if (first != null) {
+                    this.fetching = new FetchTask(this.bot, first, false);
+                }
+                this.busy = Set.of();
+            } else if (status == Status.FAILED) {
                 return this.failed("it has no furnace, and could not make one: " + this.making.result());
             }
             this.making = null;
         }
+        if (this.fetching != null) {
+            if (this.fetching.tick() == Status.RUNNING) {
+                return Status.RUNNING;
+            }
+            this.fetching.stop();
+            this.fetching = null;
+        }
         if (this.furnace == null) {
-            this.furnace = new Station(this.bot, Blocks.FURNACE, FurnaceMenu.class);
+            this.furnace = new Station(this.bot, Blocks.FURNACE, FurnaceMenu.class).avoiding(this.busy);
         }
         return switch (this.furnace.tick()) {
             case GOING -> Status.RUNNING;
-            case FAILED -> this.failed(this.furnace.problem());
+            case FAILED -> {
+                if (this.ownNow || Kit.find(this.bot, stack -> stack.is(Items.FURNACE)) >= 0) {
+                    yield this.failed(this.furnace.problem());
+                }
+                // Those near by can't be got at, so one of its own.
+                this.ownNow = true;
+                this.busy = this.furnace.given();
+                this.furnace = null;
+                this.making = new CraftTask(this.bot, new ItemFilter("furnace"), 1);
+                yield Status.RUNNING;
+            }
             case OPEN -> this.smelt((AbstractFurnaceMenu) this.bot.containerMenu);
         };
     }
@@ -121,7 +150,8 @@ public final class SmeltTask extends Task {
                     int have = Kit.count(this.bot, any -> any.is(this.input));
                     this.count = this.asked > 0 ? Math.min(this.asked, have) : have;
                     this.left = this.count;
-                    if (!Station.within(this.bot, Blocks.FURNACE)) {
+                    this.busy = this.bot.agent().furnaces().busyWithOther(this.bot, ItemFilter.id(this.output));
+                    if (!Station.within(this.bot, Blocks.FURNACE, this.busy)) {
                         this.making = new CraftTask(this.bot, new ItemFilter("furnace"), 1);
                     }
                     return null;
@@ -141,7 +171,7 @@ public final class SmeltTask extends Task {
             int made = out.getItem().is(this.output) ? out.getItem().getCount() : 0;
             menu.clicked(out.index, 0, ContainerInput.QUICK_MOVE, this.bot);
             if (out.hasItem()) {
-                return this.end(false, "its inventory is full");
+                return this.end(false, Kit.full(this.bot));
             }
             this.smelted += made;
         }
@@ -241,6 +271,9 @@ public final class SmeltTask extends Task {
 
     @Override
     public void stop() {
+        if (this.fetching != null) {
+            this.fetching.stop();
+        }
         if (this.making != null) {
             this.making.stop();
         }
@@ -262,6 +295,9 @@ public final class SmeltTask extends Task {
 
     @Override
     public void resume() {
+        if (this.fetching != null) {
+            this.fetching.resume();
+        }
         if (this.making != null) {
             this.making.resume();
         }

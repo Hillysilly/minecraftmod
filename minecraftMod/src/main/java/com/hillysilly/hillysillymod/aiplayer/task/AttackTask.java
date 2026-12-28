@@ -11,6 +11,8 @@ import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.monster.EnderMan;
@@ -20,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -69,15 +72,27 @@ public final class AttackTask extends Task {
     private @Nullable DragonFight dragon;
     private @Nullable FlyerFight flyer;
     private @Nullable MobFight mobs;
+    /** How near something on foot has to be to come before a blaze. */
+    private static final double WALKERS = 7.0;
     private @Nullable EndermanFight pillar;
     private int nextPillar;
     private String ending = "";
+    /** Of full health: at less than this it stops to recover, and goes on from that. */
+    private static final float HURT = 0.45F;
+    private static final float WELL = 0.8F;
+    private static final double ALONE = 7.0;
+    private static final double CLOSE = 4.0;
+    private final BoatTrap boats;
+    private @Nullable Task resting;
+    private int nextRest;
+    private boolean hopeless;
 
     public AttackTask(AiPlayer bot, List<Targets> targets, double radius, int count) {
         super(bot);
         this.targets = targets;
         this.radius = radius;
         this.count = count;
+        this.boats = new BoatTrap(bot);
     }
 
     /** Just this one. */
@@ -104,6 +119,9 @@ public final class AttackTask extends Task {
         if (this.flyer != null) {
             this.killed += (int) this.flyer.takeFallen().stream()
                 .filter(mob -> this.targets.stream().anyMatch(wanted -> wanted.test().test(this.bot, mob))).count();
+        }
+        if (this.boats.packsUp()) {
+            return Status.RUNNING;
         }
         if (this.picking != null) {
             if (this.bot.threat() == null && this.picking.tick() == Status.RUNNING) {
@@ -136,6 +154,14 @@ public final class AttackTask extends Task {
         if (this.count > 0 && this.killed >= this.count) {
             return this.spoils("killed " + this.killed);
         }
+        if (this.recovers()) {
+            return Status.RUNNING;
+        }
+        if (this.hopeless) {
+            return this.failed("stopped with " + Math.round(this.bot.getHealth()) + " health left, too hurt to go after more of them, and with "
+                + this.bot.getFoodData().getFoodLevel() + " food it doesn't heal: eat first (18 or more), then go on"
+                + (this.killed > 0 ? "; killed " + this.killed : ""));
+        }
         if (this.target == null) {
             this.target = this.next();
             if (this.target == null) {
@@ -162,6 +188,21 @@ public final class AttackTask extends Task {
             return Status.RUNNING;
         }
         if (FlyerFight.suits(this.target)) {
+            Mob walker = this.walker();
+            if (walker != null) {
+                if (this.flyer != null) {
+                    this.flyer.stop();
+                }
+                if (this.mobs == null) {
+                    Kit.readyForFight(this.bot);
+                    this.mobs = new MobFight(this.bot);
+                }
+                if (this.mobs.tick(walker)) {
+                    return Status.RUNNING;
+                }
+            } else if (this.mobs != null) {
+                this.mobs.standDown();
+            }
             if (this.flyer == null) {
                 Kit.readyForFight(this.bot);
                 this.flyer = new FlyerFight(this.bot, this.target);
@@ -177,6 +218,16 @@ public final class AttackTask extends Task {
             return Status.RUNNING;
         }
         if (this.findFooting()) {
+            return Status.RUNNING;
+        }
+        if (this.target instanceof Mob mob && this.boats.tick(mob)) {
+            this.endPillar();
+            if (this.mobs != null) {
+                this.mobs.standDown();
+            }
+            this.path = null;
+            this.fighting = false;
+            this.vain = 0;
             return Status.RUNNING;
         }
         if (this.fightEnderman()) {
@@ -198,6 +249,59 @@ public final class AttackTask extends Task {
             this.lastHealth = this.target.getHealth();
         }
         return this.fighting ? this.fight() : this.approach();
+    }
+
+    /**
+     * Badly hurt and with nobody near, going after the next one is how it
+     * dies. Eats, digs in and heals first. Only for orders: whoever comes for
+     * it by itself has to be dealt with as it is.
+     */
+    private boolean recovers() {
+        if (this.resting != null) {
+            boolean over = this.resting.tick() != Status.RUNNING;
+            boolean well = this.bot.getHealth() >= this.bot.getMaxHealth() * WELL;
+            if (!over && !well && (this.resting instanceof ShelterTask || !this.close(CLOSE))) {
+                return true;
+            }
+            boolean ate = this.resting instanceof EatTask;
+            this.resting.stop();
+            this.resting = null;
+            this.path = null;
+            if (this.close(CLOSE)) {
+                this.nextRest = this.bot.tickCount + 100;
+            } else if (!well && ate && this.bot.getFoodData().getFoodLevel() >= 18) {
+                this.resting = new ShelterTask(this.bot).onlyRests();
+                return true;
+            } else if (!well) {
+                this.nextRest = this.bot.tickCount + 200;
+                this.hopeless = this.bot.getHealth() < this.bot.getMaxHealth() * HURT;
+            }
+            return false;
+        }
+        if (this.reflex || this.target instanceof EnderDragon || this.bot.tickCount < this.nextRest
+            || this.bot.getHealth() >= this.bot.getMaxHealth() * HURT || this.close(ALONE) || !this.bot.onGround()
+            || this.bot.level().dimension() == net.minecraft.world.level.Level.END
+            || this.prey(this.target != null ? this.target : this.next())) {
+            return false;
+        }
+        this.endPillar();
+        this.bot.stopFighting();
+        if (this.mobs != null) {
+            this.mobs.standDown();
+        }
+        this.resting = this.bot.getFoodData().getFoodLevel() < 20 ? new EatTask(this.bot) : new ShelterTask(this.bot).onlyRests();
+        return true;
+    }
+
+    /** An animal that can't hurt it: what it needs most when it is hurt and has nothing to eat. */
+    private boolean prey(@Nullable LivingEntity entity) {
+        return entity instanceof Animal && entity.getAttribute(Attributes.ATTACK_DAMAGE) == null;
+    }
+
+    /** Whether something is after it within so many blocks. */
+    private boolean close(double range) {
+        return !this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(range),
+            mob -> mob.isAlive() && mob.getTarget() == this.bot).isEmpty();
     }
 
     /** Whether the fight is getting anywhere: something in between may let them see each other and no more. */
@@ -255,6 +359,14 @@ public final class AttackTask extends Task {
             this.pillar.stop();
             this.pillar = null;
         }
+    }
+
+    /** Something on foot that is after it and nearly there, which comes before whatever is in the air. */
+    private @Nullable Mob walker() {
+        return this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(WALKERS, 3.0, WALKERS),
+                mob -> mob.isAlive() && mob.getTarget() == this.bot && MobFight.suits(this.bot, mob)
+                    && this.bot.hasLineOfSight(mob))
+            .stream().min(Comparator.comparingDouble(this.bot::distanceToSqr)).orElse(null);
     }
 
     /** Monsters are fought all together, whichever of them it was sent for. False when none can be got at from here. */
@@ -388,6 +500,11 @@ public final class AttackTask extends Task {
     public void stop() {
         this.endPillar();
         this.endDragon();
+        this.boats.stop();
+        if (this.resting != null) {
+            this.resting.stop();
+            this.resting = null;
+        }
         super.stop();
     }
 
@@ -440,6 +557,8 @@ public final class AttackTask extends Task {
         return "attacking " + this.names() + (this.target == null ? "" : String.format(java.util.Locale.ROOT,
             " (now %s, %.0f health, %.0f blocks away)", this.target.getDisplayName().getString(),
             this.target.getHealth(), this.bot.distanceTo(this.target)))
+            + (this.target instanceof EnderDragon boss && !boss.getPhaseManager().getCurrentPhase().isSitting()
+                ? "; it is in the air, and this order waits near the middle for it to land, a minute or two each time: leave it running" : "")
             + (this.killed > 0 ? ", " + this.killed + " killed" : "");
     }
 }

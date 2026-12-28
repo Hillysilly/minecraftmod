@@ -1,5 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import com.hillysilly.hillysillymod.aiplayer.task.RideTask;
+import com.hillysilly.hillysillymod.aiplayer.task.SailTask;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.Footing;
 import com.hillysilly.hillysillymod.aiplayer.path.Pathfinder;
@@ -18,6 +20,7 @@ import com.hillysilly.hillysillymod.aiplayer.task.ExploreTask;
 import com.hillysilly.hillysillymod.aiplayer.task.FetchTask;
 import com.hillysilly.hillysillymod.aiplayer.task.GotoTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
+import com.hillysilly.hillysillymod.aiplayer.task.CraftTask;
 import com.hillysilly.hillysillymod.aiplayer.task.MineTask;
 import com.hillysilly.hillysillymod.aiplayer.task.LeaveCloudTask;
 
@@ -102,11 +105,12 @@ public final class AiPlayer extends FakePlayer {
     /** Near the end of its way, a monster this near has to be dealt with. */
     private static final double THERE = 8.0;
     /** Ticks it leaves alone what it threw out. */
-    private static final int LEFT_ALONE = 1200;
+    private static final int LEFT_ALONE = 6000;
     /** Eats at this much food or less when nothing is after it. */
     private static final int HUNGRY = 14;
     /** Below this health it eats all it can: only a full stomach heals. */
     private static final float HURT = 14.0F;
+    private static final float WOUNDED = 17.0F;
 
     final AiAgent agent;
 
@@ -276,12 +280,17 @@ public final class AiPlayer extends FakePlayer {
             this.agent.sight().tick(this);
             if (this.tickCount % 20 == 10) {
                 this.agent.furnaces().tick(this);
+                this.agent.frames().tick(this);
             }
             this.reflexes();
             if (!this.stepsBack()) {
                 this.runTasks();
             }
+            if (!this.isAlive() || this.isRemoved()) {
+                return;
+            }
             this.catchItself();
+            this.clutch.tick();
             if (this.idle() && this.brain() == null && !this.isSleeping() && this.actions.isHuman()) {
                 this.gaze.tick();
             }
@@ -290,6 +299,8 @@ public final class AiPlayer extends FakePlayer {
         super.tick();
         this.avertEyes();
     }
+
+    private final Clutch clutch = new Clutch(this);
 
     private int stareUntil;
 
@@ -332,7 +343,11 @@ public final class AiPlayer extends FakePlayer {
 
     private void runTasks() {
         if (this.reflex != null) {
-            Task.Status status = this.reflex.tick();
+            Task now = this.reflex;
+            Task.Status status = now.step();
+            if (this.reflex != now) {
+                return; // it died of what it did, and everything is over already
+            }
             if (status != Task.Status.RUNNING) {
                 this.agent.event("Reflex over: " + this.reflex.describe() + ": " + this.reflex.result());
                 if (this.reflex instanceof RetreatTask) {
@@ -356,11 +371,11 @@ public final class AiPlayer extends FakePlayer {
         if (this.task == null || this.tickCount < this.startAt) {
             return;
         }
-        Task.Status status = this.task.tick();
-        if (status == Task.Status.RUNNING) {
+        Task over = this.task;
+        Task.Status status = over.step();
+        if (status == Task.Status.RUNNING || this.task != over) { // the latter: it died of what it did, a blast of its own say
             return;
         }
-        Task over = this.task;
         over.stop();
         this.task = this.queue.poll();
         this.startAt = this.tickCount + this.pause(3, 10);
@@ -405,6 +420,17 @@ public final class AiPlayer extends FakePlayer {
             return;
         }
         this.ignored.tick();
+        if (this.reflex == null && (this.task instanceof SailTask sail && sail.aboard()
+            || this.task instanceof RideTask ride && ride.aboard())) {
+            return; // nothing gets away from trouble faster
+        }
+        if (this.tickCount % 40 == 0 && this.brain() == null) {
+            Kit.wearBest(this); // what it just picked up; and in the Nether gold, before a piglin sees it without
+            if (this.getInventory().getFreeSlot() < 0 && this.containerMenu == this.inventoryMenu
+                && !(this.task instanceof MineTask) && !(this.task instanceof CraftTask)) {
+                Kit.tidy(this, stack -> false); // those two see to it themselves, and know what they are after
+            }
+        }
         if (EscapeTask.needed(this) && !(this.reflex instanceof EscapeTask)) {
             this.react(new EscapeTask(this));
             return;
@@ -442,7 +468,8 @@ public final class AiPlayer extends FakePlayer {
         if (threat != null && !running && this.tickCount >= this.standUntil
             && (this.getHealth() <= this.retreatBelow || this.outmatched())) {
             this.react(new RetreatTask(this, 24.0));
-        } else if (threat != null && this.defend && !running && !this.fighting() && this.tickCount >= this.hitBackAt
+        } else if (threat != null && this.defend && !running && !this.fighting()
+            && (this.tickCount >= this.hitBackAt || this.pressing(threat))
             && this.agent.mayFight(threat) && this.hasNoticed(threat)) {
             this.react(AttackTask.against(this, threat));
         } else if (threat == null && !cloud && this.reflex == null && !this.isSleeping() && this.wantsToEat()
@@ -541,6 +568,9 @@ public final class AiPlayer extends FakePlayer {
         if (this.getHealth() < HURT) {
             return 19;
         }
+        if (this.getHealth() < WOUNDED && Kit.count(this, stack -> stack.has(DataComponents.FOOD)) >= 2) {
+            return 17; // it doesn't heal on less
+        }
         return this.getHealth() < this.getMaxHealth() - 1.0F
             && Kit.count(this, stack -> stack.has(DataComponents.FOOD)) >= 8 ? 17 : HUNGRY;
     }
@@ -552,6 +582,11 @@ public final class AiPlayer extends FakePlayer {
     /** What it is hitting at the moment on its way to the block it is digging, or that block. */
     public @Nullable BlockPos digFront() {
         return this.digFront;
+    }
+
+    /** Whether this one can't be left for later, though it couldn't be got at a moment ago. */
+    private boolean pressing(LivingEntity threat) {
+        return this.distanceTo(threat) < (threat instanceof Creeper ? 7.0F : 2.5F);
     }
 
     private boolean hasNoticed(LivingEntity threat) {

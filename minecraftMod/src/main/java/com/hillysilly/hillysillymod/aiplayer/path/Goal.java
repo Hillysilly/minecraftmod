@@ -145,6 +145,22 @@ public interface Goal {
         };
     }
 
+    /** The same, but only where there is something to stand on, under water too. */
+    static Goal footing(ServerLevel level, Goal goal) {
+        return new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                BlockPos floor = new BlockPos(x, y - 1, z);
+                return goal.reached(x, y, z) && level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP);
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return goal.heuristic(x, y, z);
+            }
+        };
+    }
+
     /**
      * Where a point can be seen from, no further than {@code reach} from the
      * eyes: what a click on it needs. {@code block} is what the point belongs

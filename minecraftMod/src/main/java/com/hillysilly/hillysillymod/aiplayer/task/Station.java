@@ -27,7 +27,7 @@ import java.util.Set;
 /**
  * Gets an AI player in front of an open crafting table or furnace: one
  * already nearby, or else one it carries, which it puts down and takes along
- * again afterwards.
+ * again afterwards, or else one it remembers from before ({@code Places}).
  */
 final class Station {
     enum Status {
@@ -49,6 +49,7 @@ final class Station {
     private boolean moved;
     private boolean placed;
     private int tries;
+    private boolean unopened;
     private String problem = "";
 
     Station(AiPlayer bot, Block block, Class<? extends AbstractContainerMenu> menu) {
@@ -59,7 +60,23 @@ final class Station {
 
     /** Whether there is one to use: near enough, or carried. */
     static boolean within(AiPlayer bot, Block block) {
-        return nearest(bot, block, Set.of()) != null || Kit.find(bot, stack -> stack.is(block.asItem())) >= 0;
+        return within(bot, block, Set.of());
+    }
+
+    static boolean within(AiPlayer bot, Block block, Set<BlockPos> leaveAlone) {
+        return nearest(bot, block, leaveAlone) != null || Kit.find(bot, stack -> stack.is(block.asItem())) >= 0
+            || bot.agent().places().nearest(bot, block, leaveAlone) != null;
+    }
+
+    /** Those it could not get at, or was told to leave alone. */
+    Set<BlockPos> given() {
+        return Set.copyOf(this.given);
+    }
+
+    /** Not these ones. */
+    Station avoiding(Set<BlockPos> others) {
+        this.given.addAll(others);
+        return this;
     }
 
     /** Where the one it uses is; null if it has none yet. */
@@ -79,6 +96,9 @@ final class Station {
     /** Until its menu is open. */
     Status tick() {
         if (this.menu.isInstance(this.bot.containerMenu)) {
+            if (this.pos != null) {
+                this.bot.agent().places().add(this.bot, this.pos, this.bot.level().getBlockState(this.pos));
+            }
             return Status.OPEN;
         }
         if (this.pos != null && !this.bot.level().getBlockState(this.pos).is(this.block)) {
@@ -88,13 +108,17 @@ final class Station {
         if (this.pos == null) {
             this.pos = nearest(this.bot, this.block, this.given);
             this.path = null;
+            if (this.pos == null && Kit.find(this.bot, stack -> stack.is(this.block.asItem())) < 0) {
+                this.pos = this.bot.agent().places().nearest(this.bot, this.block, this.given); // one it remembers
+            }
             if (this.pos == null) {
                 return this.place();
             }
         }
         if (this.path == null) {
             this.path = new PathFollower(this.bot, Goal.sees(this.bot.level(), this.pos,
-                Vec3.atCenterOf(this.pos), 4.0), PathOptions.WALK_ONLY);
+                Vec3.atCenterOf(this.pos), 4.0),
+                this.pos.closerThan(this.bot.blockPosition(), NEARBY + 5.0) ? PathOptions.WALK_ONLY : PathOptions.ANYTHING);
         }
         switch (this.path.tick()) {
             case MOVING -> {
@@ -106,9 +130,21 @@ final class Station {
             }
             case ARRIVED -> {
                 if (++this.tries > TRIES) {
-                    return this.fail("it can't open the " + this.name());
+                    if (this.unopened) {
+                        return this.fail("it can't open the " + this.name());
+                    }
+                    this.unopened = true; // another one, then, or its own
+                    this.tries = 0;
+                    this.given.add(this.pos);
+                    this.pos = null;
+                    this.placed = false;
+                    return Status.GOING;
                 }
-                click(this.bot, this.pos);
+                if (!click(this.bot, this.pos) && this.tries < TRIES) {
+                    this.bot.edgeToCentre(); // it is from the middle of the block that it can be seen
+                } else {
+                    this.bot.actions.stopAll();
+                }
             }
         }
         return Status.GOING;
@@ -247,7 +283,7 @@ final class Station {
     }
 
     /** Somewhere close by with a floor and nothing in it, that it can see; null if there is none. */
-    private static @Nullable BlockPos spot(AiPlayer bot) {
+    static @Nullable BlockPos spot(AiPlayer bot) {
         ServerLevel level = bot.level();
         BlockPos feet = PathFollower.feet(bot);
         BlockPos best = null;

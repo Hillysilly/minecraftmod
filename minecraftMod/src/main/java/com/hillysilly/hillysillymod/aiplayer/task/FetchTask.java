@@ -17,6 +17,7 @@ public final class FetchTask extends Task {
 
     private final Furnaces.Batch batch;
     private final PathFollower path;
+    private final boolean pack;
     private boolean there;
     private @Nullable ContainerTask taking;
     private @Nullable CollectTask collecting;
@@ -25,7 +26,13 @@ public final class FetchTask extends Task {
     private int waited;
 
     public FetchTask(AiPlayer bot, Furnaces.Batch batch) {
+        this(bot, batch, true);
+    }
+
+    /** @param pack whether to take the furnace along, should it be its own */
+    FetchTask(AiPlayer bot, Furnaces.Batch batch, boolean pack) {
         super(bot);
+        this.pack = pack;
         this.batch = batch;
         this.path = new PathFollower(bot, Goal.near(batch.pos(), 3.0), PathOptions.ANYTHING);
     }
@@ -37,7 +44,7 @@ public final class FetchTask extends Task {
         }
         if (this.taken) {
             BlockState state = this.bot.level().getBlockState(this.batch.pos());
-            if (this.batch.own() && state.getBlock() instanceof AbstractFurnaceBlock && this.bot.inReach(this.batch.pos())
+            if (this.pack && this.batch.own() && state.getBlock() instanceof AbstractFurnaceBlock && this.bot.inReach(this.batch.pos())
                 && this.bot.dig(this.batch.pos())) {
                 return Status.RUNNING;
             }

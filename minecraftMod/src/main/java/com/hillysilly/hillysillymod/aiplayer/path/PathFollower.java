@@ -1,5 +1,11 @@
 package com.hillysilly.hillysillymod.aiplayer.path;
 
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.ClipContext;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Step.Move;
@@ -109,6 +115,9 @@ public final class PathFollower {
     private final Set<BlockPos> shunned = new HashSet<>();
     private final Set<BlockPos> been = new HashSet<>();
     private int nowhere;
+    /** The door it opened last, and ticks it has stood before one. */
+    private @Nullable BlockPos opened;
+    private int doorTicks;
 
     public PathFollower(AiPlayer bot, Goal goal, PathOptions options) {
         this.bot = bot;
@@ -219,6 +228,34 @@ public final class PathFollower {
     }
 
     /** Why it failed. */
+    /**
+     * How far along it is, for whoever watches the coordinates and wonders: the way often leads away from the goal first, and
+     * digging by hand looks like standing still.
+     */
+    public String progress() {
+        int left = this.steps.size() - this.index;
+        if (left <= 0) {
+            return "";
+        }
+        BlockPos here = feet(this.bot);
+        BlockPos end = this.steps.get(this.steps.size() - 1).to();
+        int digs = 0;
+        BlockPos away = null;
+        for (int i = this.index; i < this.steps.size(); i++) {
+            Step step = this.steps.get(i);
+            for (BlockPos pos : step.clearance()) {
+                BlockState state = this.bot.level().getBlockState(pos);
+                digs += state.blocksMotion() && !Terrain.shutByHand(state) ? 1 : 0;
+            }
+            if (step.to().distSqr(end) > here.distSqr(end) + 100.0 && (away == null || step.to().distSqr(end) > away.distSqr(end))) {
+                away = step.to();
+            }
+        }
+        return left + " steps to go" + (digs > 0 ? ", " + digs + " blocks of them to dig" : "")
+            + (away == null ? "" : ", on a worked-out way that leads away from the goal first, round by " + away.toShortString()
+                + ": that is right, let it go on");
+    }
+
     public String problem() {
         return this.problem;
     }
@@ -272,10 +309,66 @@ public final class PathFollower {
             this.again("it left the path");
         } else if (++this.moveTicks > MOVE_LIMIT) {
             this.again("it got stuck at " + feet.toShortString());
-        } else {
+        } else if (!this.doors(feet)) {
             this.play(step, feet);
         }
         return Status.MOVING;
+    }
+
+    // ---- doors ---------------------------------------------------------------
+
+    /** Opens the next door or gate on the way, and shuts the last one behind it. True while it stands before one. */
+    private boolean doors(BlockPos feet) {
+        if (this.opened != null && !this.opened.closerToCenterThan(this.bot.position(), 1.7)) {
+            BlockPos behind = this.opened;
+            this.opened = null;
+            if (this.bot.level().getBlockState(behind).getOptionalValue(BlockStateProperties.OPEN).orElse(false)
+                && this.bot.level().getEntities(this.bot, new AABB(behind).inflate(0.5)).isEmpty()) {
+                this.push(behind);
+            }
+        }
+        BlockPos from = this.index > 0 ? this.steps.get(this.index - 1).to() : feet;
+        for (int i = this.index; i < Math.min(this.steps.size(), this.index + 3); i++) {
+            BlockPos to = this.steps.get(i).to();
+            for (BlockPos pos : List.of(from, to)) {
+                BlockState state = this.bot.level().getBlockState(pos);
+                if (Terrain.shutByHand(state) && pos.closerToCenterThan(this.bot.getEyePosition(), 3.0) && shut(state, from, to)) {
+                    if (this.doorTicks++ % 6 == 0) {
+                        this.push(pos);
+                        this.opened = pos;
+                    }
+                    if (shut(this.bot.level().getBlockState(pos), from, to)) {
+                        this.halt();
+                        return this.doorTicks < MOVE_LIMIT; // past that it counts as being stuck
+                    }
+                }
+            }
+            from = to;
+        }
+        this.doorTicks = 0;
+        return false;
+    }
+
+    /** Whether this door, as it stands, is across the way from one block to the other. */
+    private static boolean shut(BlockState state, BlockPos from, BlockPos to) {
+        boolean open = state.getValue(BlockStateProperties.OPEN);
+        if (state.getBlock() instanceof FenceGateBlock) {
+            return !open;
+        }
+        boolean along = state.getValue(BlockStateProperties.HORIZONTAL_FACING).getAxis() == Direction.Axis.X
+            ? from.getX() != to.getX() : from.getZ() != to.getZ();
+        return along != open;
+    }
+
+    private void push(BlockPos door) {
+        Vec3 eyes = this.bot.getEyePosition();
+        BlockState state = this.bot.level().getBlockState(door);
+        Vec3 middle = state.getShape(this.bot.level(), door).bounds().getCenter().add(Vec3.atLowerCornerOf(door));
+        BlockHitResult hit = this.bot.level().clip(new ClipContext(eyes, middle, ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE, this.bot));
+        if (hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(door) || hit.getBlockPos().equals(door.above())) {
+            this.bot.actions.click(hit.getBlockPos(), hit.getDirection(), hit.getLocation());
+        }
     }
 
     /** Lets go of the keys it holds. */
@@ -645,7 +738,9 @@ public final class PathFollower {
                 }
                 pack.setForward(0.0F);
                 pack.setSprinting(false);
-                if (wet && !onGround) {
+                BlockPos floor = step.from().below();
+                if (wet && !onGround && !this.bot.level().getBlockState(floor).isFaceSturdy(this.bot.level(), floor,
+                        Direction.UP)) {
                     this.swimUp();
                 } else {
                     pack.stop(ActionPack.Type.JUMP); // five times as fast with something underfoot

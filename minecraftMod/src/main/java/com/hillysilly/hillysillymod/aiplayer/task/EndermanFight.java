@@ -32,9 +32,11 @@ public final class EndermanFight {
     /** Near enough to be hitting it. */
     private static final double UPON_IT = 4.0;
     private static final double REACH = 3.0;
+    /** Further up or down than this it hardly ever finds its way over, so there is no use in a pillar. */
+    static final double LEVEL = 3.5;
     private static final int TRIES = 4;
     /** Ticks up there without anybody being hurt before it goes about it another way. */
-    private static final int PATIENCE = 400;
+    private static final int PATIENCE = 160;
 
     private final AiPlayer bot;
     private @Nullable BlockPos base;
@@ -52,7 +54,8 @@ public final class EndermanFight {
     public static boolean suits(AiPlayer bot, @Nullable LivingEntity target) {
         return target instanceof EnderMan enderman && Kit.throwaways(bot) > HEIGHT && !bot.isInWater()
             && (enderman.getTarget() == bot || bot.distanceTo(enderman) < CALLING && bot.hasLineOfSight(enderman))
-            && onlyEndermen(bot) && (nearestAngry(bot) > HEAD_START || perched(bot, PathFollower.feet(bot)));
+            && onlyEndermen(bot) && !tooHigh(bot, PathFollower.feet(bot))
+            && (Math.abs(enderman.getY() - bot.getY()) <= LEVEL || perched(bot, PathFollower.feet(bot))) && (nearestAngry(bot) > HEAD_START || perched(bot, PathFollower.feet(bot)));
     }
 
     private static double nearestAngry(AiPlayer bot) {
@@ -83,6 +86,9 @@ public final class EndermanFight {
             }
             this.tries++;
             this.base = PathFollower.feet(this.bot);
+            if (tooHigh(this.bot, this.base)) {
+                return false; // on a cliff, say: neither can hit the other from here
+            }
             if (perched(this.bot, this.base)) {
                 this.base = this.base.below(HEIGHT); // out of reach here already
             } else {
@@ -151,6 +157,21 @@ public final class EndermanFight {
         for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-2, -HEIGHT, -2), feet.offset(2, 1, 2))) {
             boolean own = pos.getX() == feet.getX() && pos.getZ() == feet.getZ();
             if (!own && terrain.at(pos.getX(), pos.getY(), pos.getZ()).floor()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Out of their reach, but with nothing for them to stand on where the sword gets down to either. */
+    private static boolean tooHigh(AiPlayer bot, BlockPos feet) {
+        if (!perched(bot, feet)) {
+            return false;
+        }
+        Terrain terrain = new Terrain(bot);
+        int ground = feet.getY() - HEIGHT - 1;
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-2, -HEIGHT - 1, -2), feet.offset(2, -HEIGHT - 1, 2))) {
+            if (terrain.at(pos.getX(), ground, pos.getZ()).floor()) {
                 return false;
             }
         }

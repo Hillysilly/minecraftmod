@@ -1,5 +1,8 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
+import java.util.List;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Furnaces;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
@@ -26,6 +29,9 @@ public final class CraftTask extends Task {
     private @Nullable Station table;
     /** Getting what is still in a furnace, for want of it. */
     private @Nullable FetchTask fetching;
+    private boolean noTable;
+    /** Whether what is in the furnace is all it was asked for. */
+    private boolean only;
     private @Nullable String ending;
     private boolean worked;
     private int wait;
@@ -34,6 +40,12 @@ public final class CraftTask extends Task {
         super(bot);
         this.wanted = wanted;
         this.count = count;
+    }
+
+    /** Whether it has what one of these takes, a crafting table counting as something it can always make. */
+    public static boolean possible(AiPlayer bot, Item item) {
+        Recipes.Plan plan = Recipes.plan(bot, List.of(item), 1, true);
+        return !plan.batches().isEmpty() && plan.possible();
     }
 
     @Override
@@ -51,10 +63,21 @@ public final class CraftTask extends Task {
             this.fetching.stop();
             this.bot.agent().furnaces().forget(this.fetching.batch().pos()); // never the same one twice
             this.fetching = null;
+            if (this.only) {
+                return this.done("fetched it from the furnace");
+            }
         }
         if (this.plan == null) {
+            // The very thing it wants may be cooking: cooked food has no recipe, and an ingot has one from nuggets.
+            Furnaces.Batch done = this.bot.agent().furnaces().nearest(this.bot, 64.0,
+                batch -> this.wanted.items().stream().anyMatch(item -> ItemFilter.id(item).equals(batch.what())));
+            if (done != null) {
+                this.only = true;
+                this.fetching = new FetchTask(this.bot, done);
+                return Status.RUNNING;
+            }
             Recipes.Plan made = Recipes.plan(this.bot, this.wanted.items(), this.count,
-                Station.within(this.bot, Blocks.CRAFTING_TABLE));
+                !this.noTable && Station.within(this.bot, Blocks.CRAFTING_TABLE));
             if (made.batches().isEmpty()) {
                 return this.failed("there is no crafting recipe for " + this.wanted);
             }
@@ -83,7 +106,15 @@ public final class CraftTask extends Task {
             if (this.table == null) {
                 this.table = new Station(this.bot, Blocks.CRAFTING_TABLE, CraftingMenu.class);
             }
-            return this.table.tick() == Station.Status.FAILED ? this.failed(this.table.problem()) : Status.RUNNING;
+            if (this.table.tick() != Station.Status.FAILED) {
+                return Status.RUNNING;
+            }
+            if (this.noTable) {
+                return this.failed(this.table.problem());
+            }
+            this.noTable = true; // the one near by can't be got at, so it makes one of its own
+            this.plan = null;
+            return Status.RUNNING;
         }
         if (menu == null) {
             if (this.bot.containerMenu != this.bot.inventoryMenu) {
@@ -94,6 +125,9 @@ public final class CraftTask extends Task {
         this.bot.actions.stopAll();
         for (int i = 0; i < LOT && batch.left > 0; i++) {
             String problem = Recipes.craft(this.bot, menu, batch.recipe);
+            if (Recipes.FULL.equals(problem) && Kit.tidy(this.bot, this::needed)) {
+                return Status.RUNNING; // threw some junk out, so there is room now
+            }
             if (problem != null) {
                 return this.end(false, "making " + ItemFilter.id(batch.result) + ": " + problem);
             }
@@ -104,6 +138,12 @@ public final class CraftTask extends Task {
         }
         this.wait = PACE;
         return Status.RUNNING;
+    }
+
+    /** Whether what is still to be made takes some of this. */
+    private boolean needed(ItemStack stack) {
+        return this.plan != null && this.plan.stream().anyMatch(batch -> batch.recipe.placementInfo().ingredients()
+            .stream().anyMatch(ingredient -> ingredient.test(stack)));
     }
 
     private Status end(boolean worked, String how) {

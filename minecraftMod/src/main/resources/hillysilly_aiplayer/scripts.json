@@ -1,10 +1,43 @@
 {
+  "build_portal": {
+    "description": "Builds and lights a nether portal from 10 obsidian it carries. Also needs flint_and_steel, a pickaxe and 24 cobblestone. It clears its own room in the 3 blocks to the south (z+) of where you start it; start it on solid ground, not in water, with no lava within 6 blocks.",
+    "steps": [
+      {"do":"mine_pattern","pattern":"box","x1":"^-1","y1":"^0","z1":"^1","x2":"^2","y2":"^4","z2":"^3","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^0","y":"^-1","z":"^1","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^1","y":"^-1","z":"^1","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^-1","y":"^-1","z":"^1","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^2","y":"^-1","z":"^1","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^0","y":"^-1","z":"^2","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^1","y":"^-1","z":"^2","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^-1","y":"^-1","z":"^2","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^2","y":"^-1","z":"^2","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^0","y":"^-1","z":"^3","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^1","y":"^-1","z":"^3","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^-1","y":"^-1","z":"^3","or_continue":true},
+      {"do":"place_block","block":"cobblestone","x":"^2","y":"^-1","z":"^3","or_continue":true},
+      {"do":"place_block","block":"obsidian","x":"^0","y":"^0","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^1","y":"^0","z":"^3"},
+      {"do":"place_block","block":"cobblestone","x":"^-1","y":"^0","z":"^3"},
+      {"do":"place_block","block":"cobblestone","x":"^2","y":"^0","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^-1","y":"^1","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^2","y":"^1","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^-1","y":"^2","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^2","y":"^2","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^-1","y":"^3","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^2","y":"^3","z":"^3"},
+      {"do":"place_block","block":"cobblestone","x":"^-1","y":"^4","z":"^3"},
+      {"do":"place_block","block":"cobblestone","x":"^2","y":"^4","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^0","y":"^4","z":"^3"},
+      {"do":"place_block","block":"obsidian","x":"^1","y":"^4","z":"^3"},
+      {"do":"use_item","item":"flint_and_steel","x":"^0","y":"^1","z":"^3"}
+    ]
+  },
   "dragon": {
     "description": "Fights the ender dragon to the end, crystals first. Start it anywhere on the island in the End, with a bow, 64 or more arrows, a sword, armour, food and two stacks of blocks. Change it if it goes wrong; attack [\"ender_dragon\"] is the other way to do it.",
     "code": "whenever (in_cloud()) leave_cloud();\nwhenever (health() < 8 && has(\"golden_apple\")) eat(\"golden_apple\");\n// endermen, mostly\nwhenever (threat()) fight(threat());\nwhenever (health() < 13 && exists(\"ender_dragon\")) { keep_away(\"ender_dragon\", 24); eat(); wait(4); }\nwhenever (food() < 18 && flying(\"ender_dragon\")) eat();\n\n// Crystals first, those it can see from the ground. Up on a ledge the dragon knocks you off, and that is a deadly fall.\nlet stop = 0;\nwhile (stop < 5 && exists(\"end_crystal\", 96)) {\n  if (stop == 0) goto(x: 0, z: 0, range: 12);\n  else if (stop == 1) goto(x: 38, z: 0, range: 5);\n  else if (stop == 2) goto(x: 0, z: 38, range: 5);\n  else if (stop == 3) goto(x: -38, z: 0, range: 5);\n  else goto(x: 0, z: -38, range: 5);\n  let shots = 0;\n  let ok = true;\n  while (ok && shots < 10 && has(\"arrow\") > 24) {\n    if (health() < 14) { eat(); wait(3); }\n    ok = shoot(\"end_crystal\", climb: false);\n    shots += 1;\n  }\n  stop += 1;\n}\n\n// The rest have to be climbed for, so only in good health.\nlet misses = 0;\nwhile (misses < 3 && has(\"arrow\") > 12 && exists(\"end_crystal\", 96)) {\n  if (health() < 18) { eat(); wait(5); continue; }\n  let shot = shoot(\"end_crystal\");\n  if (shot) misses = 0; else misses += 1;\n}\nsay(count(\"end_crystal\", 96) + \" crystals left, now the dragon\");\n\nwhile (exists(\"ender_dragon\")) {\n  if (y() > 72) {\n    // still up where it shot from, and one blow from the dragon is a deadly fall\n    goto(x: 12, y: 64, z: 0, range: 6);\n  } else if (landed(\"ender_dragon\")) {\n    hit(\"ender_dragon\");\n  } else if (distance(0, 65, 0) > 20) {\n    goto(x: 0, z: 0, range: 10);\n  } else if (has(\"arrow\") && can_see(\"ender_dragon\") && distance(\"ender_dragon\") < 60) {\n    shoot(\"ender_dragon\");\n  } else {\n    wait();\n  }\n}\ndone(\"the dragon is dead\");\n"
   },
   "cast_portal": {
-    "description": "Builds and lights a nether portal without diamonds, by casting obsidian from lava. Needs 2 buckets (1 filled with water), flint_and_steel, a pickaxe, 70 cobblestone, and a lava pool with 10 or more source blocks within 25 blocks. It clears its own room and lays its own floor in the 4 blocks to the south (z+) of where you start it, so start it on any solid block, not in water, with the lava not right there but near. Takes about 3 minutes. If it fails, move a few blocks and run it again.",
+    "description": "Builds and lights a nether portal without diamonds, by casting obsidian from lava. Needs 2 buckets (1 filled with water), flint_and_steel, a pickaxe, 70 cobblestone, and a lava pool with 10 or more source blocks within 25 blocks. It clears its own room and lays its own floor in the 4 blocks to the south (z+) of where you start it, so start it on any solid block, not in water, 8 to 20 blocks from the lava: any nearer, and the water runs into the pool and turns it to obsidian. Should that happen, mine the obsidian with a diamond pickaxe if you have one, and use build_portal. Takes about 3 minutes. If it fails, move a few blocks and run it again.",
     "steps": [
       {"do":"mine_pattern","pattern":"box","x1":"^-1","y1":"^0","z1":"^1","x2":"^2","y2":"^5","z2":"^4","or_continue":true},
       {"do":"place_block","block":"cobblestone","x":"^0","y":"^-1","z":"^1","or_continue":true},

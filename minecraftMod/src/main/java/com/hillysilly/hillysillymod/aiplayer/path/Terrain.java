@@ -13,9 +13,12 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.MagmaBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -61,6 +64,8 @@ public final class Terrain {
         }
     }
 
+    /** Ticks of mining that are no way through: obsidian without a diamond pickaxe. */
+    private static final double ENDLESS = 600.0;
     private static final Cell UNKNOWN = new Cell(Kind.UNKNOWN, false, Double.POSITIVE_INFINITY, false);
     private static final Cell DANGER = new Cell(Kind.DANGER, false, Double.POSITIVE_INFINITY, false);
     private static final Cell WATER = new Cell(Kind.WATER, false, Double.POSITIVE_INFINITY, false);
@@ -127,6 +132,9 @@ public final class Terrain {
         if (shape.isEmpty()) {
             return state.getFluidState().isEmpty() ? OPEN : state.getFluidState().isSource() ? WATER : STREAM;
         }
+        if (shutByHand(state)) {
+            return OPEN; // PathFollower sees to it that it is
+        }
         double breakCost = this.breakCost(state, pos);
         boolean falls = state.getBlock() instanceof FallingBlock;
         AABB box = shape.bounds();
@@ -137,6 +145,12 @@ public final class Terrain {
         // Fences are a block and a half: in the way, and nothing to stand on.
         boolean floor = wide && box.maxY <= 1.0 && box.maxY > 0.8 && !burns(state);
         return new Cell(Kind.SOLID, floor, breakCost, falls);
+    }
+
+    /** A door or gate that anybody can open. */
+    static boolean shutByHand(BlockState state) {
+        return state.getBlock() instanceof DoorBlock door && door.type().canOpenByHand()
+            || state.getBlock() instanceof FenceGateBlock;
     }
 
     private static boolean harmful(BlockState state) {
@@ -157,7 +171,8 @@ public final class Terrain {
         if (hardness < 0.0F || this.hopeless.contains(pos) || state.hasBlockEntity() || state.is(BlockTags.DOORS) || state.is(BlockTags.BEDS)) {
             return Double.POSITIVE_INFINITY;
         }
-        return this.breakCosts.computeIfAbsent(state, key -> Kit.breakTicks(this.bot, key, hardness));
+        double ticks = this.breakCosts.computeIfAbsent(state, key -> Kit.breakTicks(this.bot, key, hardness));
+        return ticks > ENDLESS ? Double.POSITIVE_INFINITY : ticks;
     }
 
     /** Whether there is lava against any side of this block, so that mining it lets some out or opens a way in. */
@@ -171,6 +186,8 @@ public final class Terrain {
     }
 
     /** Whether mining this block would let water in. */
+    private static final int SHALLOW = 3;
+
     public static boolean touchesWater(ServerLevel level, BlockPos pos) {
         for (Direction side : Direction.values()) {
             if (side != Direction.DOWN && level.getFluidState(pos.relative(side)).is(FluidTags.WATER)) {
@@ -178,6 +195,34 @@ public final class Terrain {
             }
         }
         return false;
+    }
+
+    /** Whether what is above this is still water no deeper than a short dive, with air on top. */
+    public static boolean inShallows(ServerLevel level, BlockPos pos) {
+        for (int up = 1; up <= SHALLOW + 1; up++) {
+            BlockPos above = pos.above(up);
+            FluidState fluid = level.getFluidState(above);
+            if (fluid.isEmpty()) {
+                return up > 1 && level.getBlockState(above).isAir();
+            }
+            if (!fluid.is(FluidTags.WATER) || !fluid.isSource()) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Whether it is water, too deep to work in, that this can be got at from, and nothing else. */
+    public static boolean sunk(ServerLevel level, BlockPos pos) {
+        if (!touchesWater(level, pos) || inShallows(level, pos)) {
+            return false;
+        }
+        for (Direction side : Direction.values()) {
+            if (level.getBlockState(pos.relative(side)).isAir()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether there is lava close enough to this block, level with it or just below, to step or slip into. */
@@ -202,7 +247,7 @@ public final class Terrain {
             || this.lava(x, y, z + 1) || this.lava(x, y, z - 1);
     }
 
-    private boolean lava(int x, int y, int z) {
+    boolean lava(int x, int y, int z) {
         return this.at(x, y, z).kind() == Kind.DANGER
             && this.level.getFluidState(new BlockPos(x, y, z)).is(FluidTags.LAVA);
     }

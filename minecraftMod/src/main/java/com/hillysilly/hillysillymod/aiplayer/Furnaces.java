@@ -8,7 +8,9 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -45,7 +47,7 @@ public final class Furnaces {
         String describe(AiPlayer bot) {
             AbstractFurnaceBlockEntity furnace = this.furnace(bot);
             String how = furnace == null ? "too far away to tell how far along, and it only cooks while you are about"
-                : this.ready(bot) ? "ready" : "ready in " + furnace.getItem(0).getCount() * SECONDS_EACH + " s";
+                : this.ready(bot) ? "ready" : "ready in " + furnace.getItem(0).getCount() * SECONDS_EACH + " s, cooking as it should, no need to look";
             return this.count + " " + this.what + " in the furnace at " + this.pos.getX() + " " + this.pos.getY() + " "
                 + this.pos.getZ() + ", " + how;
         }
@@ -65,6 +67,28 @@ public final class Furnaces {
         this.batches.removeIf(batch -> batch.pos().equals(pos));
         this.told.removeIf(batch -> batch.pos().equals(pos));
         return own;
+    }
+
+    /** What is still cooking in this one, in words; null when there is nothing to wait for. */
+    public @Nullable String cooking(AiPlayer bot, BlockPos pos) {
+        for (Batch batch : this.batches) {
+            if (batch.dimension() == bot.level().dimension() && batch.pos().equals(pos) && batch.furnace(bot) != null
+                && !batch.ready(bot)) {
+                return batch.describe(bot);
+            }
+        }
+        return null;
+    }
+
+    /** The furnaces that have something other than this cooking. Putting more in would throw that out. */
+    public Set<BlockPos> busyWithOther(AiPlayer bot, String what) {
+        Set<BlockPos> busy = new HashSet<>();
+        for (Batch batch : this.batches) {
+            if (batch.dimension() == bot.level().dimension() && !batch.what().equals(what) && !batch.ready(bot)) {
+                busy.add(batch.pos());
+            }
+        }
+        return busy;
     }
 
     /** The nearest of these in this dimension within so many blocks. */

@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -39,6 +40,7 @@ public final class AiMemory {
     private static final int MAX_NOTES = 40;
     private static final int MAX_SCRIPTS = 40;
     private static final int MAX_PEOPLE = 40;
+    private static final int MAX_PLACES = 60;
 
     public static final class Goal {
         String text = "";
@@ -91,6 +93,122 @@ public final class AiMemory {
         /** By name in lower case. */
         Map<String, Opinion> people = new TreeMap<>();
         @Nullable Home home;
+        List<Left> left = new ArrayList<>();
+        /** Oldest first. */
+        List<Place> places = new ArrayList<>();
+        /** Of the end portal: see {@link EndFrames}. */
+        List<Place> frames = new ArrayList<>();
+    }
+
+    /** A crafting table, furnace, chest or bed that it put down or used: see {@link Places}. */
+    static final class Place {
+        String dimension = "";
+        int x;
+        int y;
+        int z;
+        String what = "";
+
+        Place() {
+        }
+
+        Place(String dimension, BlockPos pos, String what) {
+            this.dimension = dimension;
+            this.x = pos.getX();
+            this.y = pos.getY();
+            this.z = pos.getZ();
+            this.what = what;
+        }
+
+        BlockPos pos() {
+            return new BlockPos(this.x, this.y, this.z);
+        }
+    }
+
+    List<Place> frames() {
+        return this.saved.frames;
+    }
+
+    void frame(Place frame) {
+        for (Place known : this.saved.frames) {
+            if (known.dimension.equals(frame.dimension) && known.pos().equals(frame.pos())) {
+                if (!known.what.equals(frame.what)) {
+                    known.what = frame.what;
+                    this.save();
+                }
+                return;
+            }
+        }
+        // Another stronghold: only the one it was at last counts.
+        this.saved.frames.removeIf(known -> !known.dimension.equals(frame.dimension) || !known.pos().closerThan(frame.pos(), 32.0));
+        this.saved.frames.add(frame);
+        this.save();
+    }
+
+    List<Place> places() {
+        return this.saved.places;
+    }
+
+    void place(Place place) {
+        for (Place known : this.saved.places) {
+            if (known.dimension.equals(place.dimension) && known.pos().equals(place.pos()) && known.what.equals(place.what)) {
+                return;
+            }
+        }
+        this.saved.places.removeIf(known -> known.dimension.equals(place.dimension) && known.pos().equals(place.pos()));
+        if (this.saved.places.size() >= MAX_PLACES) {
+            this.saved.places.remove(0);
+        }
+        this.saved.places.add(place);
+        this.save(); // every update lists them anyway
+    }
+
+    /** What it dropped where it died, and for how many ticks it has been near since: only then does it rot. */
+    static final class Left {
+        String dimension = "";
+        int x;
+        int y;
+        int z;
+        String key = "";
+        String what = "";
+        int age;
+
+        Left() {
+        }
+
+        Left(String dimension, BlockPos pos, String key, String what) {
+            this.dimension = dimension;
+            this.x = pos.getX();
+            this.y = pos.getY();
+            this.z = pos.getZ();
+            this.key = key;
+            this.what = what;
+        }
+
+        BlockPos pos() {
+            return new BlockPos(this.x, this.y, this.z);
+        }
+    }
+
+    List<Left> left() {
+        return this.saved.left;
+    }
+
+    void leave(Left left) {
+        this.saved.left.add(left);
+        this.changed();
+    }
+
+    void forget(Left left) {
+        this.saved.left.remove(left);
+        this.changed();
+    }
+
+    /** A tick near it. Saved now and then, for the server may stop. */
+    int age(Left left) {
+        if (++left.age % 200 == 0) {
+            this.save(); // nothing the models need telling
+        }
+        return left.age;
     }
 
     /** Where it comes back to life. */
@@ -140,6 +258,10 @@ public final class AiMemory {
 
     private void changed() {
         this.revision++;
+        this.save();
+    }
+
+    private void save() {
         try {
             Files.createDirectories(this.file.getParent());
             Files.writeString(this.file, GSON.toJson(this.saved));
@@ -214,7 +336,7 @@ public final class AiMemory {
     }
 
     /** An empty note forgets it. Null, or what is wrong. */
-    @Nullable String note(String key, String text) {
+    public @Nullable String note(String key, String text) {
         if (text.isBlank()) {
             this.saved.notes.remove(key);
         } else if (this.saved.notes.size() >= MAX_NOTES && !this.saved.notes.containsKey(key)) {

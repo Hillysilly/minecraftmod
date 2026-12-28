@@ -26,6 +26,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.ServerChatEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import org.jspecify.annotations.Nullable;
@@ -73,6 +74,12 @@ public final class AiPlayers {
         TickEvent.ServerTickEvent.Post.BUS.addListener(event -> tick());
         EntityItemPickupEvent.BUS.addListener((Predicate<EntityItemPickupEvent>) event ->
             event.getEntity() instanceof AiPlayer bot && bot.threwOut(event.getItem())); // true leaves it lying
+        BlockEvent.EntityPlaceEvent.BUS.addListener((Predicate<BlockEvent.EntityPlaceEvent>) event -> {
+            if (event.getEntity() instanceof AiPlayer bot && bot.agent() != null) {
+                bot.agent().places().add(bot, event.getPos(), event.getPlacedBlock());
+            }
+            return false;
+        });
         LivingDeathEvent.BUS.addListener((Predicate<LivingDeathEvent>) event -> {
             if (event.getEntity() instanceof ServerPlayer dead && event.getSource().getEntity() instanceof AiPlayer bot
                 && bot != dead) {

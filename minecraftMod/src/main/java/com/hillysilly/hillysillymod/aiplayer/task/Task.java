@@ -2,7 +2,9 @@ package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
+import com.mojang.logging.LogUtils;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * One thing an AI player has been told to do, played out tick by tick on its
@@ -14,6 +16,8 @@ public abstract class Task {
         RUNNING, DONE, FAILED
     }
 
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     protected final AiPlayer bot;
     private String result = "";
 
@@ -23,6 +27,17 @@ public abstract class Task {
 
     /** One tick, before the player's own. Not called again once it answers DONE or FAILED. */
     public abstract Status tick();
+
+    /** The same, except that a bug in it fails this order rather than stopping the whole game. */
+    public final Status step() {
+        try {
+            return this.tick();
+        } catch (RuntimeException e) {
+            LOGGER.error("{} broke {}", this.bot.getScoreboardName(), this.getClass().getSimpleName(), e);
+            return this.failed("that broke, by a bug in the game rather than anything you did (" + e.getMessage()
+                + "); go about it another way");
+        }
+    }
 
     /** What it is doing, with progress, in a few words. */
     public abstract String describe();
