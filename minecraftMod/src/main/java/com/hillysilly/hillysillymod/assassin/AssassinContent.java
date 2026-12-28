@@ -69,6 +69,8 @@ public final class AssassinContent {
 
     public static void register(BusGroup modBusGroup) {
         ITEMS.register(modBusGroup);
-        Assassins.register();
+        if (!com.hillysilly.hillysillymod.AiOnly.ON) {
+            Assassins.register();
+        }
     }
 }

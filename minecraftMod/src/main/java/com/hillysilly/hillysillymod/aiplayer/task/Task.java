@@ -1,6 +1,8 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One thing an AI player has been told to do, played out tick by tick on its
@@ -24,6 +26,11 @@ public abstract class Task {
 
     /** What it is doing, with progress, in a few words. */
     public abstract String describe();
+
+    /** The way it is walking, when all it is doing is getting somewhere; null otherwise. */
+    public @Nullable PathFollower travel() {
+        return null;
+    }
 
     /** How it went, once it is over. */
     public final String result() {

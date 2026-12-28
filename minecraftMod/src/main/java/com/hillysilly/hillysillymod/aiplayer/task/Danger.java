@@ -53,7 +53,7 @@ public final class Danger {
     }
 
     /** Whether it fights from a distance: by what it holds, so a skeleton with a sword doesn't count. */
-    static boolean shoots(Mob mob) {
+    public static boolean shoots(Mob mob) {
         return mob.getMainHandItem().getItem() instanceof ProjectileWeaponItem
             || mob.getMainHandItem().getItem() instanceof TridentItem;
     }

@@ -528,6 +528,11 @@ public class FightBrain {
         return true;
     }
 
+    /** Whether it is pillaring or bridging, which takes it to the edge on purpose. */
+    public boolean builds() {
+        return this.build != Build.NONE;
+    }
+
     /**
      * Sneak to the edge toward the target and place the next block against
      * the side of the one it stands on, then step onto it.

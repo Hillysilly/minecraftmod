@@ -27,8 +27,13 @@ public final class GotoTask extends Task {
     }
 
     @Override
+    public PathFollower travel() {
+        return this.path;
+    }
+
+    @Override
     public void resume() {
-        this.path.replan();
+        this.path.restart();
     }
 
     @Override

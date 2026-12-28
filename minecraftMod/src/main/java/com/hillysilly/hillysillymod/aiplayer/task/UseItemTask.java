@@ -14,17 +14,22 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.EnderpearlItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SnowballItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -68,7 +73,12 @@ public final class UseItemTask extends Task {
     private static final int WATCH = 8;
     /** Ticks it follows something thrown for. */
     private static final int FOLLOW = 100;
+    /** An eye of ender is up for 80 ticks before it drops or breaks. */
+    private static final int EYE_FLIES = 110;
+    /** Ticks it may spend getting it back. */
+    private static final int FETCH = 400;
     private static final int TRIES = 10;
+    private static final int CENTRING = 20;
     private static final int SEARCH = 32;
     /** How many blocks of a kind it tries to get to. */
     private static final int CANDIDATES = 12;
@@ -85,7 +95,7 @@ public final class UseItemTask extends Task {
     }
 
     private enum Stage {
-        APPROACH, USE, HOLD, WATCH
+        APPROACH, USE, HOLD, WATCH, FETCH
     }
 
     private final @Nullable ItemFilter item;
@@ -114,6 +124,8 @@ public final class UseItemTask extends Task {
     private float healthBefore;
     private int newestEntity;
     private @Nullable Entity thrown;
+    /** Picking an eye of ender up again. */
+    private @Nullable CollectTask fetching;
     private Vec3 thrownFrom = Vec3.ZERO;
     private Vec3 thrownAt = Vec3.ZERO;
     private double thrownHighest;
@@ -123,6 +135,8 @@ public final class UseItemTask extends Task {
     private final Set<Integer> given = new HashSet<>();
     private String problem = "";
     private int wasted;
+    /** Whether it may dig its way to a block of the kind, there being none it can walk to. */
+    private boolean digging;
     /** Whether it has tried building itself a place to shoot this target from. */
     private boolean perched;
 
@@ -157,6 +171,7 @@ public final class UseItemTask extends Task {
             case USE -> this.use();
             case HOLD -> this.hold();
             case WATCH -> this.watch();
+            case FETCH -> this.fetch();
         };
     }
 
@@ -170,6 +185,10 @@ public final class UseItemTask extends Task {
     private Status approach() {
         if (this.item != null && !this.item.test(this.bot.getMainHandItem())
             && Kit.find(this.bot, this.item) < 0) {
+            Item full = this.alreadyFull();
+            if (full != null) {
+                return this.done("it has a " + ItemFilter.id(full) + " already");
+            }
             return this.used > 0 ? this.finish("it has no " + this.item + " left")
                 : this.failed("it has no " + this.item);
         }
@@ -180,6 +199,11 @@ public final class UseItemTask extends Task {
                     : this.problem);
         }
         if (this.kind != null && !this.settle()) {
+            if (this.used == 0 && !this.digging) {
+                this.digging = true;
+                this.others = null;
+                return Status.RUNNING;
+            }
             return this.used > 0 ? this.finish("no more " + this.kind + " it can get to")
                 : this.failed("there is no " + this.kind + " it can get to within " + SEARCH
                     + " blocks (of water and lava, only source blocks will do, not flowing)");
@@ -195,7 +219,7 @@ public final class UseItemTask extends Task {
         }
         if (this.path == null) {
             this.path = new PathFollower(this.bot, this.pos != null ? this.clickable() : this.near(),
-                PathOptions.WALK_ONLY);
+                this.digging ? PathOptions.ANYTHING : PathOptions.WALK_ONLY);
         }
         return switch (this.path.tick()) {
             case MOVING -> Status.RUNNING;
@@ -241,6 +265,16 @@ public final class UseItemTask extends Task {
                 yield Status.RUNNING;
             }
         };
+    }
+
+    /** What it was sent to fill a bucket with, if it carries a bucket of that. */
+    private @Nullable Item alreadyFull() {
+        if (this.used > 0 || this.kind == null || !this.item.items().contains(Items.BUCKET)) {
+            return null;
+        }
+        Item full = this.kind.matches(Blocks.LAVA.defaultBlockState()) ? Items.LAVA_BUCKET
+            : this.kind.matches(Blocks.WATER.defaultBlockState()) ? Items.WATER_BUCKET : null;
+        return full != null && Kit.find(this.bot, stack -> stack.is(full)) >= 0 ? full : null;
     }
 
     /** Makes sure there is a block of the kind to go for: the nearest, then the next one if that can't be got to. */
@@ -312,10 +346,12 @@ public final class UseItemTask extends Task {
         ServerLevel level = this.bot.level();
         Vec3 point = this.target.getBoundingBox().getCenter();
         Goal range = Goal.near(this.aimed, SHOOTING);
+        double least = blast(this.target);
         return new Goal() {
             @Override
             public boolean reached(int x, int y, int z) {
-                return range.reached(x, y, z) && clear(level, new Vec3(x + 0.5, y + 1.62, z + 0.5), point);
+                return range.reached(x, y, z) && point.distanceToSqr(x + 0.5, y + 1.0, z + 0.5) >= least * least
+                    && clear(level, new Vec3(x + 0.5, y + 1.62, z + 0.5), point);
             }
 
             @Override
@@ -323,6 +359,11 @@ public final class UseItemTask extends Task {
                 return range.heuristic(x, y, z);
             }
         };
+    }
+
+    /** How far off to be when this is hit: a crystal goes up with twice the force of a creeper. */
+    static double blast(Entity target) {
+        return target instanceof EndCrystal ? 13.0 : 0.0;
     }
 
     /**
@@ -338,11 +379,14 @@ public final class UseItemTask extends Task {
         double least = Double.MAX_VALUE;
         for (int turn = 0; turn < 24; turn++) {
             double angle = turn * Math.PI / 12.0;
-            for (int out = 12; out <= SHOOTING; out += 4) {
+            for (int out = 14; out <= SHOOTING; out += 4) {
                 int x = Mth.floor(point.x + Math.cos(angle) * out);
                 int z = Mth.floor(point.z + Math.sin(angle) * out);
                 if (!level.isLoaded(new BlockPos(x, 0, z))) {
                     continue;
+                }
+                if (level.dimension() == Level.END && Math.hypot(x, z) < 26.0) {
+                    continue; // the dragon comes down to the middle, and would knock it off
                 }
                 BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
                 if (ground.getY() <= level.getMinY() || Math.abs(ground.getY() - this.bot.getY()) > 12.0) {
@@ -537,8 +581,16 @@ public final class UseItemTask extends Task {
                 }
             }
             if (hit == null) {
+                if (this.ticks < CENTRING && this.bot.edgeToCentre()) {
+                    return Status.RUNNING; // it was from the middle of the block that this looked possible
+                }
                 this.path = null;
                 this.go(Stage.APPROACH);
+                if (this.kind != null && this.tries >= TRIES / 3) {
+                    this.tries = 0;
+                    this.pos = null; // the next one, then
+                    return Status.RUNNING;
+                }
                 return ++this.tries > TRIES ? this.failed("something is in the way of it, or there is nothing beside "
                     + "that space to click on") : Status.RUNNING;
             }
@@ -631,12 +683,20 @@ public final class UseItemTask extends Task {
             this.thrownAt = this.thrown.position();
             this.thrownHighest = Math.max(this.thrownHighest, this.thrownAt.y);
         }
+        boolean eye = this.thrown instanceof EyeOfEnder;
+        if (eye && this.thrown.isAlive() && this.ticks < EYE_FLIES) {
+            return Status.RUNNING; // to see where it drops
+        }
         if (flying && this.target == null || this.ticks < WATCH
             || flying && this.target.isAlive() && this.unhurt() && this.ticks < 3 * WATCH) {
             return Status.RUNNING;
         }
         this.used++;
         this.observe();
+        if (eye) {
+            this.go(Stage.FETCH);
+            return Status.RUNNING;
+        }
         if (this.slept) {
             this.seen.add("and is up again");
         }
@@ -657,6 +717,22 @@ public final class UseItemTask extends Task {
         return Status.RUNNING;
     }
 
+    /** Four eyes out of five drop to the ground whole, and there are none to spare. */
+    private Status fetch() {
+        if (this.fetching == null) {
+            this.fetching = new CollectTask(this.bot, 20.0, PathOptions.WALK_ONLY);
+        }
+        if (this.ticks < 5 || this.ticks < FETCH && this.fetching.tick() == Status.RUNNING) {
+            return Status.RUNNING;
+        }
+        this.fetching.stop();
+        this.fetching = null;
+        this.bot.actions.stopAll();
+        int left = this.bot.getInventory().countItem(Items.ENDER_EYE);
+        this.seen.add(left + " eyes of ender left");
+        return this.finish("");
+    }
+
     private boolean unhurt() {
         return !(this.target instanceof LivingEntity living) || living.getHealth() >= this.healthBefore;
     }
@@ -675,6 +751,11 @@ public final class UseItemTask extends Task {
         } else if (now.getCount() != this.heldBefore.getCount()) {
             this.seen.add("used " + (this.heldBefore.getCount() - now.getCount()) + ", " + now.getCount()
                 + " left in hand");
+        }
+        if (this.pos != null && this.blockBefore != null && this.blockBefore.is(Blocks.END_PORTAL_FRAME)
+            && !BlockPos.betweenClosedStream(this.pos.offset(-4, 0, -4), this.pos.offset(4, 0, 4))
+                .filter(pos -> this.bot.level().getBlockState(pos).is(Blocks.END_PORTAL)).toList().isEmpty()) {
+            this.seen.add("the End portal is open; the order enter_portal goes through it");
         }
         if (this.target instanceof LivingEntity living && living.isAlive()
             && living.getHealth() != this.healthBefore) {
@@ -704,13 +785,19 @@ public final class UseItemTask extends Task {
         if (flat < 1.0) {
             return "a " + name + " is there now, or went straight " + (went.y > 0 ? "up" : "down");
         }
+        String bearing = "";
+        if (thrown instanceof EyeOfEnder) {
+            boolean under = flat < 11.0 && this.thrownAt.y < this.thrownFrom.y;
+            bearing = under ? "; it went down, so the stronghold is right below here"
+                : "; " + this.bot.bearings().add(this.thrownFrom, went);
+        }
         return String.format(Locale.ROOT, "a %s flew from x=%.1f z=%.1f %.1f blocks in direction dx=%.4f dz=%.4f "
                 + "(500 blocks that way is x=%.0f z=%.0f) and %s", name, this.thrownFrom.x, this.thrownFrom.z, flat,
             went.x / flat, went.z / flat, this.thrownFrom.x + 500.0 * went.x / flat,
             this.thrownFrom.z + 500.0 * went.z / flat,
             this.thrownAt.y < this.thrownHighest - 1.5 || went.y < 0.0
                 ? String.format(Locale.ROOT, "came down, to y=%.0f", this.thrownAt.y)
-                : String.format(Locale.ROOT, "was still up at y=%.0f", this.thrownAt.y));
+                : String.format(Locale.ROOT, "was still up at y=%.0f", this.thrownAt.y)) + bearing;
     }
 
     private static String describe(BlockState state) {

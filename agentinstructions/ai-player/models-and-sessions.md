@@ -40,6 +40,20 @@ memory is in the mod.
 
 `/aiplayer remove`, the server stopping, and `think false` all end the processes.
 
+## Reading along
+
+`TalkLog` writes what the two say as it happens, one file a day for each AI player:
+`aiplayer-logs/NAME_DATE.md` in the game folder (`minecraftMod/run/`, or `minecraftMod/run-vanilla/` with `-Pvanilla`).
+Git ignores both. `/aiplayer status NAME` ends with the path. In it are:
+
+- what the strategist thinks: a summary, asked for with `--thinking-display summarized`, since Claude Code leaves
+  thinking blank otherwise. An older Claude Code that does not know the option will not start; update it;
+- the plan and goals it gives the operator, and what the operator asks it;
+- every tool the two use, and why if it was refused;
+- what else they say, except a plain "ok"; tasks finished and failed, messages, missions and deaths.
+
+The operator is not asked for its thinking, to keep its turns quick.
+
 ## Security
 
 - Claude gets no built-in tools (`--tools ""`), only this server's (`--strict-mcp-config`).

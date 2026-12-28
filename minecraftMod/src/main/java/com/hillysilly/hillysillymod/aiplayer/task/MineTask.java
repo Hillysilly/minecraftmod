@@ -62,6 +62,7 @@ public final class MineTask extends Task {
     private int lava;
     private int noTool;
     private int sunken;
+    private int footing;
     /** What the block being mined is, and the ores got so far. */
     private String kind = "";
     private final Map<String, Integer> ores = new TreeMap<>();
@@ -138,7 +139,10 @@ public final class MineTask extends Task {
                 this.path.halt();
                 this.path = null;
             }
-            if (!this.bot.dig(this.target)) {
+            if (this.bot.holdsItUp(this.target)) {
+                this.footing++;
+                this.skip(false);
+            } else if (!this.bot.dig(this.target)) {
                 this.skip(true);
             }
             return Status.RUNNING;
@@ -198,6 +202,9 @@ public final class MineTask extends Task {
         }
         if (this.lava > 0) {
             report += ", left " + this.lava + " with lava against them";
+        }
+        if (this.footing > 0) {
+            report += ", left " + this.footing + " it was standing on, with a deadly drop, lava or a portal below";
         }
         if (this.noTool > 0) {
             report += this.source instanceof InPattern

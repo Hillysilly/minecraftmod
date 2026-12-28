@@ -121,8 +121,25 @@ public final class HillysillyMod {
 
         FMLCommonSetupEvent.getBus(modBusGroup).addListener(this::commonSetup);
 
-        // Armour past vanilla's 20-point ceiling only matters because of this
-        ExtendedArmor.register();
+        // Everything that changes vanilla is left out when only the AI
+        // players are wanted; see AiOnly.
+        if (AiOnly.ON) {
+            LOGGER.info("Vanilla world: only the AI players of this mod are in use");
+            AiOnly.register();
+        } else {
+            // Armour past vanilla's 20-point ceiling only matters because of this
+            ExtendedArmor.register();
+
+            // Components are gathered lazily, but the first item can be built very
+            // early, so this has to be listening before anything else happens.
+            VanillaOverrides.register();
+
+            // Exploration rings: mobs get (ring + 1)^2 times the health the
+            // further from 0,0 they first appear.
+            com.hillysilly.hillysillymod.ring.RingHealth.register();
+            // ...and nights get longer.
+            com.hillysilly.hillysillymod.ring.RingNight.register();
+        }
 
         // Set bonuses and the rest hang off these; what they do is decided by
         // the ore definitions, which have already been read by now.
@@ -151,10 +168,6 @@ public final class HillysillyMod {
         TurtleRitual.register();
         ShellingTooltip.register();
 
-        // Components are gathered lazily, but the first item can be built very
-        // early, so this has to be listening before anything else happens.
-        VanillaOverrides.register();
-
         // Chat that starts with "jarvis" goes to Claude, through a bridge
         // script that only runs on this machine; without it, Jarvis is offline.
         com.hillysilly.hillysillymod.jarvis.Jarvis.register();
@@ -162,12 +175,6 @@ public final class HillysillyMod {
         // Super Saiyan and the rest: which form each player is in, and
         // telling everyone who can see them.
         com.hillysilly.hillysillymod.transform.Transformation.register();
-
-        // Exploration rings: mobs get (ring + 1)^2 times the health the
-        // further from 0,0 they first appear.
-        com.hillysilly.hillysillymod.ring.RingHealth.register();
-        // ...and nights get longer.
-        com.hillysilly.hillysillymod.ring.RingNight.register();
 
         // /player: Carpet's fake players - server-side players with no
         // client, driven by commands, that fight and build by the real rules.
@@ -203,8 +210,10 @@ public final class HillysillyMod {
     private void commonSetup(final FMLCommonSetupEvent event) {
         // Config has loaded by now, and no entity has resolved its attributes
         // yet, so this is the moment to lift the vanilla armour ceilings.
-        AttributeCaps.apply(Config.armorCap, Config.armorToughnessCap,
-            Config.attackDamageCap, Config.maxHealthCap);
+        if (!AiOnly.ON) {
+            AttributeCaps.apply(Config.armorCap, Config.armorToughnessCap,
+                Config.attackDamageCap, Config.maxHealthCap);
+        }
 
         // Both halves of the ability contract, checked while the game is still
         // starting: the catalog against what is implemented, and then which

@@ -11,7 +11,11 @@ import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Ravager;
+import net.minecraft.world.entity.monster.hoglin.HoglinBase;
 
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +57,8 @@ public final class AttackTask extends Task {
     private @Nullable DragonFight dragon;
     private @Nullable FlyerFight flyer;
     private @Nullable MobFight mobs;
+    private @Nullable EndermanFight pillar;
+    private int nextPillar;
     private String ending = "";
 
     public AttackTask(AiPlayer bot, List<Targets> targets, double radius, int count) {
@@ -83,6 +89,10 @@ public final class AttackTask extends Task {
                 }
             }
         }
+        if (this.flyer != null) {
+            this.killed += (int) this.flyer.takeFallen().stream()
+                .filter(mob -> this.targets.stream().anyMatch(wanted -> wanted.test().test(this.bot, mob))).count();
+        }
         if (this.target != null && !this.target.isAlive()) {
             this.killed++;
             this.drop();
@@ -103,6 +113,9 @@ public final class AttackTask extends Task {
                 return this.killed > 0 ? this.spoils("killed " + this.killed + "; " + none)
                     : this.failed(this.given.isEmpty() ? none : "could not get to any " + this.names());
             }
+        }
+        if (!(this.target instanceof EnderMan)) {
+            this.endPillar(); // the next enderman can be called over to the same one
         }
         if (this.target instanceof EnderDragon boss) {
             if (this.dragon == null) {
@@ -126,6 +139,11 @@ public final class AttackTask extends Task {
         if (this.findFooting()) {
             return Status.RUNNING;
         }
+        if (this.fightEnderman()) {
+            this.path = null;
+            this.fighting = false;
+            return Status.RUNNING;
+        }
         if (this.fightMobs()) {
             this.path = null;
             this.fighting = false;
@@ -134,15 +152,49 @@ public final class AttackTask extends Task {
         if (this.path == null) {
             Kit.readyForFight(this.bot);
             this.aimed = this.target.blockPosition();
-            this.path = new PathFollower(this.bot, Goal.near(this.aimed, 2.0), PathOptions.ANYTHING);
+            this.path = new PathFollower(this.bot, Goal.near(this.aimed, 2.0), PathOptions.ANYTHING).bold();
             this.lastHealth = this.target.getHealth();
         }
         return this.fighting ? this.fight() : this.approach();
     }
 
+    /** Whether this one is on its list. */
+    public boolean wants(LivingEntity entity) {
+        return this.targets.stream().anyMatch(wanted -> wanted.matches(this.bot, entity));
+    }
+
     /** Whether it is fighting whatever comes, so that there is no need to break off to hit back. */
     public boolean takesOnAll() {
-        return this.mobs != null && MobFight.suits(this.bot, this.target);
+        return this.pillar != null || this.mobs != null && MobFight.suits(this.bot, this.target);
+    }
+
+    /** Endermen are fought from a pillar, as long as they are all there is. */
+    private boolean fightEnderman() {
+        if (this.pillar == null && (this.bot.tickCount < this.nextPillar || !EndermanFight.suits(this.bot, this.target))) {
+            return false;
+        }
+        if (this.pillar == null) {
+            Kit.readyForFight(this.bot);
+            this.bot.stopFighting();
+            if (this.mobs != null) {
+                this.mobs.stop();
+            }
+            this.pillar = new EndermanFight(this.bot);
+        }
+        if (this.pillar.tick((EnderMan) this.target)) {
+            return true;
+        }
+        // Hit, it often teleports off, and then there may be time to climb after all.
+        this.nextPillar = this.bot.tickCount + (this.pillar.caught() ? 20 : 300);
+        this.endPillar();
+        return false;
+    }
+
+    private void endPillar() {
+        if (this.pillar != null) {
+            this.pillar.stop();
+            this.pillar = null;
+        }
     }
 
     /** Monsters are fought all together, whichever of them it was sent for. False when none can be got at from here. */
@@ -177,22 +229,30 @@ public final class AttackTask extends Task {
         this.nextFooting = this.bot.tickCount + 40;
         Footing footing = new Footing(new Terrain(this.bot));
         BlockPos feet = PathFollower.feet(this.bot);
-        if (!footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), 2)) {
+        // These toss it through the air; anything else only shoves.
+        boolean tossed = !this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(16.0),
+            mob -> (mob instanceof HoglinBase || mob instanceof Ravager || mob instanceof IronGolem)
+                && mob.getTarget() == this.bot).isEmpty();
+        if (!footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), tossed ? 5 : 2)) {
             return false;
         }
-        BlockPos spot = footing.firmGround(feet, this.target.blockPosition(), 12, 3);
+        BlockPos spot = tossed ? footing.firmGround(feet, this.target.blockPosition(), 16, 6) : null;
+        if (spot == null && footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), 2)) {
+            spot = footing.firmGround(feet, this.target.blockPosition(), 12, 3);
+        }
         if (spot == null) {
             return false;
         }
         this.bot.stopFighting();
         this.fighting = false;
-        this.firm = new PathFollower(this.bot, Goal.near(spot, 1.0), PathOptions.WALK_ONLY);
+        this.firm = new PathFollower(this.bot, Goal.near(spot, 1.0), PathOptions.WALK_ONLY).bold();
         this.firmUntil = this.bot.tickCount + 100;
         return true;
     }
 
     /** Over, but for what they dropped. Not after a mere reflex: there is something else to get back to. */
     private Status spoils(String how) {
+        this.endPillar();
         if (this.reflex) {
             return this.done(how);
         }
@@ -267,6 +327,7 @@ public final class AttackTask extends Task {
 
     @Override
     public void stop() {
+        this.endPillar();
         this.endDragon();
         super.stop();
     }

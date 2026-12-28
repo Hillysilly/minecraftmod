@@ -1,0 +1,19 @@
+{
+  "pack": {
+    "description": "Hillysilly AI players in a vanilla world",
+    "max_format": 107,
+    "min_format": [
+      107,
+      1
+    ]
+  },
+  "filter": {
+    "block": [
+      { "namespace": "^(hillysillymod|forge)$", "path": "^recipe/" },
+      { "namespace": "^(hillysillymod|forge)$", "path": "^advancement/" },
+      { "namespace": "^(hillysillymod|forge)$", "path": "^loot_modifiers/" },
+      { "namespace": "^(hillysillymod|forge)$", "path": "^forge/biome_modifier/" },
+      { "namespace": "^(hillysillymod|forge)$", "path": "^worldgen/structure_set/" }
+    ]
+  }
+}

@@ -48,6 +48,9 @@ public final class ClaudeSession {
         /** Claude has finished with the last message. */
         void turnOver(ClaudeSession session, Turn turn);
 
+        /** A summary of what Claude has just thought, in the middle of a turn. */
+        void thought(ClaudeSession session, String text);
+
         /** The process is gone without being asked to go. */
         void ended(ClaudeSession session, String why);
     }
@@ -55,9 +58,10 @@ public final class ClaudeSession {
     /**
      * @param model  an alias ({@code haiku}) or a full model id
      * @param effort how hard it thinks: low, medium, high...
+     * @param showThinking whether {@link Listener#thought} is to be told what it thinks
      */
     public record Settings(String label, String model, String effort, String systemPrompt, String mcpUrl,
-                           String token, String claudePath) {
+                           String token, String claudePath, boolean showThinking) {
     }
 
     private final Settings settings;
@@ -88,13 +92,17 @@ public final class ClaudeSession {
         Path config = this.folder.resolve("mcp.json");
         Files.writeString(config, this.mcpConfig());
 
-        ProcessBuilder builder = new ProcessBuilder(executable(this.settings.claudePath), "-p",
+        List<String> command = new ArrayList<>(List.of(executable(this.settings.claudePath), "-p",
             "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
             "--model", this.settings.model, "--effort", this.settings.effort,
             "--tools", "", "--strict-mcp-config", "--mcp-config", config.toString(),
             "--allowedTools", "mcp__" + SERVER,
             "--setting-sources", "", "--no-session-persistence",
-            "--system-prompt-file", prompt.toString());
+            "--system-prompt-file", prompt.toString()));
+        if (this.settings.showThinking) {
+            command.addAll(List.of("--thinking-display", "summarized")); // else thinking comes out blank
+        }
+        ProcessBuilder builder = new ProcessBuilder(command);
         builder.directory(this.folder.toFile());
         builder.redirectError(this.folder.resolve("errors.log").toFile());
         // Set when the game itself was started from Claude Code, and not meant for this one.
@@ -253,6 +261,7 @@ public final class ClaudeSession {
             }
         } else if (type.equals("assistant")) {
             LOGGER.debug("{}: {}", this.settings.label, event.getAsJsonObject("message").get("content"));
+            this.thoughts(event.getAsJsonObject("message").get("content"));
         } else if (type.equals("result")) {
             String text = event.has("result") ? event.get("result").getAsString()
                 : event.has("subtype") ? event.get("subtype").getAsString() : "";
@@ -269,6 +278,23 @@ public final class ClaudeSession {
                 this.busy = false;
                 this.listener.turnOver(this, turn);
             });
+        }
+    }
+
+    private void thoughts(@Nullable JsonElement content) {
+        if (content == null || !content.isJsonArray()) {
+            return;
+        }
+        for (JsonElement block : content.getAsJsonArray()) {
+            JsonObject part = block.getAsJsonObject();
+            if (part.has("thinking") && !part.get("thinking").getAsString().isBlank()) {
+                String text = part.get("thinking").getAsString();
+                this.owner.execute(() -> {
+                    if (!this.closed) {
+                        this.listener.thought(this, text);
+                    }
+                });
+            }
         }
     }
 

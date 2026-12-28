@@ -6,7 +6,12 @@ What was tried and how it went, what nobody has tried, and what an AI player can
 
 ## Can it beat the game?
 
-**Not yet.** In one five-hour try it got into the Nether twice, by itself and from nothing, and no
+**Not yet from nothing**, in this mod or in vanilla. Given iron gear and eyes of ender, it found a stronghold and
+killed the dragon in vanilla: see [below](#vanilla-december-27-2026).
+
+### In this mod
+
+In one five-hour try it got into the Nether twice, by itself and from nothing, and no
 further. It died ten times: twice by drowning, twice in the Nether's lava, and six times to monsters in
 the Overworld, often at night just after losing its gear. The code was changed and the server restarted
 nine times during the try, and it was told in chat about `cast_portal` and that animals were back (a
@@ -29,6 +34,84 @@ to a fortress and a stronghold are still untried.
 | Filling the End portal | not reached | yes |
 | Ender Dragon | not reached | yes: all ten crystals, then the dragon in about 3½ minutes |
 
+### Vanilla, December 27, 2026
+
+With [`-Pvanilla`](vanilla-world.md), at double tick rate, so Claude had half the usual time to think. The code was
+changed and the servers restarted many times on the way.
+
+| Player | Start | Real time | Deaths | Got to |
+| --- | --- | --- | --- | --- |
+| Ada | nothing | about 4 hours | 10 | the Nether several times, a fortress, 9 blaze rods; lost those in lava |
+| Ben | nothing | about 3 hours | 16 | the Nether, a fortress, 1 ender pearl |
+| Cal | **given** iron armour, sword, shield, bow, 128 arrows, 16 eyes, food | 1 hour | 4 | found the stronghold, opened the portal, killed the dragon |
+
+These were not clean runs. Ada's notes were edited by hand once, to tell it where its dropped things lay. Cal was
+given back 7 eyes that a bug had used up, and after each death it was put back in the End with new gear.
+
+Cal's five tries at the dragon, with what each one led to:
+
+| Try | Ended | Fixed after it |
+| --- | --- | --- |
+| 1 | enderman, after 3 minutes | `attack` on a crystal shoots it; steps back from an edge |
+| 2 | enderman, after 20 seconds, still building its pillar | climbs only with time to spare, else fights |
+| 3 | endermen; all crystals gone, dragon at 145 of 200 | looks past endermen, eats to heal, orders don't break off a fight |
+| 4 | dragon's breath, dragon at 1 | leaves breath at once, doesn't eat in it |
+| 5 | **dragon dead** in 6 minutes (12 of game time) | |
+
+For the fifth the dragon was put back to 200 health, but the crystals were already gone. A whole fight in one life,
+crystals included, has not been done in vanilla.
+
+What stops it from nothing:
+
+- **Ordinary monsters**, mostly early in a life or underground. 15 of the 26 deaths of Ada and Ben were to skeletons, zombies,
+  spiders, creepers and pillagers.
+- **What a death costs.** Ada took about 40 minutes each time to be back in iron or in the Nether.
+- **Food.** Where there are few animals it starves; it does not farm.
+
+### Arenas, in vanilla
+
+| Fight | Before | After |
+| --- | --- | --- |
+| 2 endermen, iron sword, no armour | 0 of 3 (pillar 3 high) | 8 of 8 (4 high) |
+| 1 angry enderman 7 blocks off, iron armour, shield | died in the End | 2 of 2 without a scratch; 2 more had no clear end |
+| 4 blazes, iron armour | not measured | 6 of 6 |
+| Out of a flooded shaft | 0 of 3 | 3 of 3 |
+| `cast_portal` | 2 of 3 | 6 of 6 |
+
+### The dragon, fought by code
+
+In vanilla, in a new End each time: iron armour, sword, shield, bow, arrows, food, golden apples and blocks, no Claude.
+"By code" is the ready-made script `dragon`, "by hand" is `attack` with `DragonFight`.
+
+| Script | By code | By hand |
+| --- | --- | --- |
+| First tries, a perch for every crystal | 0 of 3; 5 to 9 crystals gone, then knocked off a pillar | 0 of 2 |
+| What it sees from the ground first; backs off below 13 health | 0 of 4 won; the last two were alive when time ran out, 3 crystals left | 0 of 2 |
+| Then climbs for the rest, out of the blast | 0 of 3; all ten crystals gone each time, then knocked off the last pillar | 0 of 1 |
+| No perch within 26 blocks of the middle, and a pickaxe to come down with | **2 of 2**, in 8 and 11 minutes, without a death | 0 of 2: one death, one still at it after 15 minutes |
+
+The last two rows of fixes are in the shared code too (the blast, the perch), so the comparison in the last row is fair, but
+two fights each is few. `DragonFight` stays until the code has won more often, and in the mod with its own health scaling, where
+nobody has tried it. Sonnet has not written a script like this by itself in a game yet either.
+
+### Monsters on the way
+
+Eight small arenas, six AI players in each, no Claude. The time is in ticks until it arrived.
+
+| Arena | Now | Before |
+| --- | --- | --- |
+| Open ground, 3 zombies, unarmed | 6 of 6, 145 to 170 | 6 of 6, 519 to 1,346 |
+| 2 skeletons, unarmed | 6 of 6, 164 to 191 | 2 of 6 |
+| Tunnel with a second way round | 6 of 6, about 147 | 6 of 6, about 325 |
+| Tunnel, blocked, unarmed | 6 of 6, 387 to 484 | 6 of 6, 307 to 343 |
+| Path 5 wide between lava, sword | 6 of 6, 191 to 336 | 5 of 6, one burned |
+| Path 3 wide between lava, sword | 6 of 6, 332 to 386 | 6 of 6, two nearly burned |
+| Zombie on the target, sword | 6 of 6, 203 to 240 | 6 of 6, 148 to 166 |
+| 3 zombies on the target, unarmed | 6 of 6, 828 to 1,228 | 5 of 6, 701 to 1,600 |
+
+All arrived with 19 or 20 health, though in an earlier round one came past the skeletons with 1.3. Unarmed and left
+standing near the skeletons after arriving, four were shot. It costs no more than before: 0.08 ms a tick on average.
+
 ## Tested (December 2026)
 
 On a dedicated server without a real player, in a copy of the project:
@@ -43,8 +126,8 @@ On a dedicated server without a real player, in a copy of the project:
 - **Using items:** buckets of water and lava, flint and steel, levers, beds, bows, eyes of ender,
   bartering. Crafting, smelting and chests.
 - **Getting out:** of a sealed, flooded cave, of lava and of dragon breath.
-- **Scripts:** loops, arguments, `or_continue`, and `cast_portal` on a floor and over a pit, `shelter` with
-  monsters about.
+- **Scripts:** loops, arguments, `or_continue`, and `cast_portal` on a floor and over a pit, going on from the step it stopped at.
+- **`shelter`** with monsters about.
 - **Without Claude installed:** three tries, then a red message in chat.
 - **`/player NAME fight`** still works as before.
 
@@ -102,10 +185,16 @@ In the five-hour try, either model was thinking 25% of the time, and the body st
 - Mentioning it by name in chat, and pausing while no real player is online.
 - Fighting a real player, and `follow`.
 - What happens when your Claude plan runs out of usage.
-- The Deep Sea, a real fortress, and the way to a stronghold.
+- The Deep Sea, and in this mod's own world a fortress and the way to a stronghold.
+- By themselves: resting, hitting while retreating, getting back from an edge, stopping when the floor ahead is gone.
 
 ## Bugs found while testing
 
+- **It suffocated under gravel** at full strength, "resting until healed". Nothing noticed that its head was buried.
+- **It stood over the open End portal and could not get in.** It took the covered portal block it stood on for the
+  way in, and `goto` onto a portal meant standing on it.
+- **It dug its own bridge away under its feet,** over lava, with 9 blaze rods on it.
+- **It threw eyes of ender and left them lying,** always along the same line, so they never crossed.
 - **It drowned, again and again.** Paths led through flooded caves, digging next to water was refused
   even from inside it, and a new order cancelled the way up. Air is now a reflex no order stops, and
   long dives are not planned.
@@ -130,12 +219,11 @@ In the five-hour try, either model was thinking 25% of the time, and the body st
 
 0. **Fights, next:** choke points to make a group come one at a time, then luring creepers into other monsters.
 1. **Staying alive between steps.** This is what stands between it and the dragon. Ideas: going to
-   shelter as a reflex at night without armour, not leaving on a long trip while hurt or without food,
+   shelter as a reflex at night without armour (it is an order now, `shelter`), farming, not leaving on a long trip while hurt or without food,
    a bed and a chest of spares early on, and fetching its things after a death with a plan for it.
-2. **Conditions in scripts.** A script can only stop or carry on when a step fails. Two steps would
-   cover most of what is missing: `if` / `while` with a few fixed checks (has an item, health below,
-   block is), and `ask`, which stops the script and puts a question to Haiku, with a time limit and an
-   answer to fall back on. `ask` is slow and costs a turn, so it is for what the checks can't express.
+2. **`ask` in scripts.** Conditions are there now, as [code](tools-and-scripts.md#code). What is missing is a
+   way to stop and put a question to Haiku, with a time limit and an answer to fall back on. It is slow
+   and costs a turn, so it is for what the checks can't express.
 3. **Saved scripts as tools.** Scripts are already the layer that lets Claude add abilities without a
    restart. Listing each one as an MCP tool would only make them easier to notice.
 4. **Doors, ladders and boats** in the pathfinder.

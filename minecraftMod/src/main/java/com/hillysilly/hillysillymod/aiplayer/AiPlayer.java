@@ -1,5 +1,6 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.Footing;
 import com.hillysilly.hillysillymod.aiplayer.path.Pathfinder;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
@@ -8,13 +9,21 @@ import com.hillysilly.hillysillymod.aiplayer.task.AttackTask;
 
 import com.hillysilly.hillysillymod.aiplayer.task.BreatheTask;
 import com.hillysilly.hillysillymod.aiplayer.task.Danger;
+import com.hillysilly.hillysillymod.aiplayer.task.DigOutTask;
 import com.hillysilly.hillysillymod.aiplayer.task.EatTask;
+import com.hillysilly.hillysillymod.aiplayer.task.EndermanFight;
 import com.hillysilly.hillysillymod.aiplayer.task.EscapeTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
 import com.hillysilly.hillysillymod.aiplayer.task.LeaveCloudTask;
 
 
+import com.hillysilly.hillysillymod.aiplayer.task.RestTask;
 import com.hillysilly.hillysillymod.aiplayer.task.RetreatTask;
+import com.hillysilly.hillysillymod.aiplayer.task.ShelterTask;
+import com.hillysilly.hillysillymod.aiplayer.task.BadStep;
+import com.hillysilly.hillysillymod.aiplayer.task.Code;
+import com.hillysilly.hillysillymod.aiplayer.task.CodeTask;
+import com.hillysilly.hillysillymod.aiplayer.task.ScriptTask;
 import com.hillysilly.hillysillymod.aiplayer.task.Task;
 import com.hillysilly.hillysillymod.fakeplayer.ActionPack;
 import com.hillysilly.hillysillymod.fakeplayer.FakePlayer;
@@ -22,6 +31,8 @@ import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
 import com.hillysilly.hillysillymod.fakeplayer.FightTactics;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.PropertyMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -30,19 +41,24 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -71,6 +87,15 @@ public final class AiPlayer extends FakePlayer {
     /** How far off a monster that is after it can be and still be a threat, dangerous or shot at in good time. */
     private static final double DEFEND_RANGE = 24.0;
     private static final double ARCHER_RANGE = 14.0;
+    /** Damage a second that makes something a weapon: a wooden sword has 6. */
+    private static final double ARMED = 5.0;
+    /** Below this it thinks twice even with a sword in its hand. */
+    private static final float BADLY_HURT = 8.0F;
+    /** How far it backs off from monsters it can't get past, and how often before it says so. */
+    private static final double BACK_OFF = 16.0;
+    private static final int MAX_BLOCKS = 4;
+    /** Near the end of its way, a monster this near has to be dealt with. */
+    private static final double THERE = 8.0;
     /** Ticks it leaves alone what it threw out. */
     private static final int LEFT_ALONE = 1200;
     /** Eats at this much food or less when nothing is after it. */
@@ -103,6 +128,10 @@ public final class AiPlayer extends FakePlayer {
     private @Nullable BlockPos digging;
     private int digTicks;
     /** What it threw out, and when it may pick that up again. */
+    /** The script that last failed or was cut short, to go on with. */
+    public @Nullable ScriptTask unfinished;
+    /** How many scripts deep it is in at this moment, one having run another. */
+    public int nesting;
     private final Map<UUID, Integer> thrownOut = new HashMap<>();
     private int dugAt = -1000;
     /** Where and when it last got anywhere. */
@@ -135,7 +164,15 @@ public final class AiPlayer extends FakePlayer {
 
     /** Drops whatever it was doing, and the queue, for this. */
     public void perform(Task next) {
-        this.dropOrders();
+        this.steadyItself();
+        // Unless it is about them, orders wait until it has dealt with whoever is hitting it.
+        LivingEntity threat = this.threat();
+        if (next instanceof RetreatTask || next instanceof ShelterTask
+            || next instanceof AttackTask attack && threat != null && attack.wants(threat)) {
+            this.stopTasks();
+        } else {
+            this.dropOrders();
+        }
         this.task = next;
         this.busyAt = this.tickCount;
         this.startAt = this.tickCount + this.pause(3, 10);
@@ -144,7 +181,8 @@ public final class AiPlayer extends FakePlayer {
 
     /** Drops what it was told to do. That is no reason to stop swimming for air, though, so such a reflex goes on. */
     void dropOrders() {
-        if (this.reflex instanceof BreatheTask || this.reflex instanceof EscapeTask) {
+        if (this.reflex instanceof BreatheTask || this.reflex instanceof EscapeTask
+            || this.reflex instanceof DigOutTask || this.reflex instanceof AttackTask) {
             this.queue.clear();
             this.task = null; // paused when the reflex began, so it has let go of everything already
         } else {
@@ -163,6 +201,7 @@ public final class AiPlayer extends FakePlayer {
     }
 
     public void stopTasks() {
+        this.steadyItself();
         this.queue.clear();
         if (this.reflex != null) {
             this.reflex.stop();
@@ -220,7 +259,9 @@ public final class AiPlayer extends FakePlayer {
     public void tick() {
         if (this.isAlive() && !this.isRemoved()) {
             this.reflexes();
-            this.runTasks();
+            if (!this.stepsBack()) {
+                this.runTasks();
+            }
             this.catchItself();
             if (this.idle() && this.brain() == null && !this.isSleeping() && this.actions.isHuman()) {
                 this.gaze.tick();
@@ -228,14 +269,65 @@ public final class AiPlayer extends FakePlayer {
             this.watchProgress();
         }
         super.tick();
+        this.avertEyes();
     }
+
+    private int stareUntil;
+
+    /** For the next tick it means to look an enderman in the eye. */
+    public void stare() {
+        this.stareUntil = this.tickCount + 2;
+    }
+
+    /** Looks just past the face of any enderman that is still calm. Aiming a bow across the End would rouse them all. */
+    private void avertEyes() {
+        if (this.tickCount < this.stareUntil || !this.isAlive()) {
+            return;
+        }
+        for (EnderMan enderman : this.level().getEntitiesOfClass(EnderMan.class, this.getBoundingBox().inflate(64.0),
+                enderman -> enderman.isAlive() && enderman.getTarget() != this)) {
+            for (int tries = 0; tries < 8 && enderman.isLookingAtMe(this, 0.03, true, false, enderman.getEyeY()); tries++) {
+                float down = this.getXRot() > 80.0F ? -2.0F : 2.0F;
+                this.setXRot(this.getXRot() + down);
+            }
+        }
+    }
+
+    private final EyeBearings bearings = new EyeBearings();
+
+    public EyeBearings bearings() {
+        return this.bearings;
+    }
+
+    /** How often in a row monsters kept it from getting by, and when they last did. */
+    private int blocks;
+    private int blockedAt;
+
+    /** After running away it doesn't run again before this. */
+    private int standUntil;
+    /** Having failed to get at what is after it, it doesn't try again by reflex before this. */
+    private int hitBackAt;
+
+    /** Resting having done no good, not again before this. */
+    private int restAt;
 
     private void runTasks() {
         if (this.reflex != null) {
-            if (this.reflex.tick() != Task.Status.RUNNING) {
+            Task.Status status = this.reflex.tick();
+            if (status != Task.Status.RUNNING) {
                 this.agent.event("Reflex over: " + this.reflex.describe() + ": " + this.reflex.result());
+                if (this.reflex instanceof RetreatTask) {
+                    this.standUntil = this.tickCount + 60; // cornered or not, no running in circles
+                }
+                if (status == Task.Status.FAILED && this.reflex instanceof AttackTask) {
+                    this.hitBackAt = this.tickCount + 80; // it can't be got at; time for getting away, or eating
+                }
+                if (status == Task.Status.FAILED && this.reflex instanceof RestTask) {
+                    this.restAt = this.tickCount + 600;
+                }
                 this.reflex.stop();
                 this.reflex = null;
+                this.steadyItself();
                 if (this.task != null) {
                     this.task.resume();
                 }
@@ -256,7 +348,33 @@ public final class AiPlayer extends FakePlayer {
         this.agent.taskOver(over, status == Task.Status.DONE);
     }
 
+    /** New code for the script it is running, if that is this one. */
+    boolean swapCode(String name, Code code) {
+        if (!(this.task instanceof CodeTask old) || !old.name().equals(name)) {
+            return false;
+        }
+        CodeTask next;
+        try {
+            next = old.with(code);
+        } catch (BadStep e) {
+            return false; // it wants arguments the old one was never given
+        }
+        old.stop();
+        this.task = next;
+        return true;
+    }
+
     // ---- reflexes ------------------------------------------------------------
+
+    /** The code that is saying how to fight right now, if any. */
+    private @Nullable CodeTask tactician() {
+        return this.reflex == null && this.task instanceof CodeTask code && code.inCharge() ? code : null;
+    }
+
+    public @Nullable LivingEntity attacker() {
+        return this.attacker != null && this.attacker.isAlive() && this.attacker.level() == this.level()
+            && this.tickCount - this.attackedAt < 100 ? this.attacker : null;
+    }
 
     private void reflexes() {
         if (this.tickCount % 5 != 0) {
@@ -266,32 +384,91 @@ public final class AiPlayer extends FakePlayer {
             this.react(new EscapeTask(this));
             return;
         }
-        if (this.reflex instanceof EscapeTask || this.reflex instanceof BreatheTask) {
+        if (this.reflex instanceof EscapeTask || this.reflex instanceof BreatheTask
+            || this.reflex instanceof DigOutTask) {
+            return;
+        }
+        if (DigOutTask.needed(this)) {
+            this.react(new DigOutTask(this));
             return;
         }
         if (BreatheTask.needed(this, this.idle())) {
             this.react(new BreatheTask(this));
             return;
         }
+        CodeTask code = this.tactician();
         if (!(this.reflex instanceof LeaveCloudTask) && !(this.reflex instanceof AttackTask)
-            && !(this.task instanceof AttackTask) && LeaveCloudTask.needed(this)) {
+            && !(this.reflex == null && this.task instanceof AttackTask) && LeaveCloudTask.needed(this)
+            && !(code != null && (code.uses("in_cloud") || code.uses("leave_cloud")))) {
             this.react(new LeaveCloudTask(this));
             return;
         }
+        boolean cloud = LeaveCloudTask.needed(this);
         LivingEntity threat = this.threat();
         boolean running = this.reflex instanceof RetreatTask || this.task instanceof RetreatTask;
-        if (threat != null && this.getHealth() <= this.retreatBelow && !running) {
+        PathFollower way = this.reflex == null && this.task != null ? this.task.travel() : null;
+        if (way != null && this.onTheWay(way, threat)) {
+            return;
+        }
+        if (code != null && this.getHealth() > this.retreatBelow
+            && (threat != null ? code.handles(threat) : code.uses("eat") || !this.wantsToEat())) {
+            return;
+        }
+        if (threat != null && !running && this.tickCount >= this.standUntil
+            && (this.getHealth() <= this.retreatBelow || this.outmatched())) {
             this.react(new RetreatTask(this, 24.0));
-        } else if (threat != null && this.defend && !running && !this.fighting()
+        } else if (threat != null && this.defend && !running && !this.fighting() && this.tickCount >= this.hitBackAt
             && this.agent.mayFight(threat) && this.hasNoticed(threat)) {
             this.react(AttackTask.against(this, threat));
-        } else if (threat == null && this.reflex == null && !this.isSleeping()
-            && this.getFoodData().getFoodLevel() <= (this.getHealth() < HURT ? 19 : HUNGRY)
+        } else if (threat == null && !cloud && this.reflex == null && !this.isSleeping() && this.wantsToEat()
             && this.brain() == null && this.onGround() && Kit.foodSlot(this) >= 0 && !Kit.betterCooked(this)
 
             && !(this.task instanceof EatTask)) {
             this.react(new EatTask(this));
+        } else if (threat == null && !cloud && this.reflex == null && this.task != null && !this.isSleeping()
+            && this.brain() == null && this.tickCount >= this.restAt && RestTask.needed(this)
+            && !(this.task instanceof EatTask) && !(this.task instanceof ShelterTask) && !running) {
+            this.react(new RestTask(this));
         }
+    }
+
+    /**
+     * On its way somewhere it goes round monsters rather than stopping for each
+     * of them: the legs see to that. This is for when that isn't enough. True
+     * when there is nothing else to be done about them.
+     */
+    private boolean onTheWay(PathFollower way, @Nullable LivingEntity threat) {
+        // An arrow from far off is no reason to stop: walking on is the best way out of range.
+        boolean hit = this.attacker != null && this.attacker.isAlive() && this.tickCount - this.attackedAt < 60
+            && !(this.attacker instanceof Mob mob && Danger.shoots(mob)
+                && (this.distanceTo(mob) > THERE || this.outmatched()));
+        Mob there = way.nearlyThere() ? way.company(THERE) : null;
+        if (way.blocked() || there != null && threat != null && this.outmatched() && this.tickCount >= this.standUntil) {
+            if (this.tickCount - this.blockedAt > 1200) {
+                this.blocks = 0;
+            }
+            this.blockedAt = this.tickCount;
+            Mob blocker = way.blocker();
+            way.unblock();
+            if (this.blocks >= MAX_BLOCKS) {
+                way.giveUp("monsters are in the way" + (blocker == null ? "" : " (" + blocker.getDisplayName().getString()
+                    + " at " + blocker.blockPosition().toShortString() + ")") + ", and there is no way round them");
+            } else if (this.blocks++ == 0 || blocker == null || !this.defend
+                || this.outmatched() && this.tickCount >= this.standUntil) {
+                this.react(new RetreatTask(this, BACK_OFF)); // they may follow, and leave the way clear
+            } else {
+                this.react(AttackTask.against(this, blocker));
+            }
+            return true;
+        }
+        if (there != null && this.defend && this.tickCount >= this.hitBackAt) {
+            // Somebody on the very spot has to go, whether or not they have noticed it yet.
+            if (this.hasNoticed(there)) {
+                this.react(AttackTask.against(this, there));
+            }
+            return true;
+        }
+        return threat != null && !hit && way.dodges();
     }
 
     /**
@@ -325,6 +502,19 @@ public final class AiPlayer extends FakePlayer {
         return this.actions.isHuman() ? least + this.getRandom().nextInt(most - least + 1) : 0;
     }
 
+    /** How little food makes it eat. Below 18 it doesn't heal, so if it is hurt and has plenty, it doesn't wait. */
+    private int peckish() {
+        if (this.getHealth() < HURT) {
+            return 19;
+        }
+        return this.getHealth() < this.getMaxHealth() - 1.0F
+            && Kit.count(this, stack -> stack.has(DataComponents.FOOD)) >= 8 ? 17 : HUNGRY;
+    }
+
+    private boolean wantsToEat() {
+        return this.getFoodData().getFoodLevel() <= this.peckish() && Kit.foodSlot(this) >= 0;
+    }
+
     private boolean hasNoticed(LivingEntity threat) {
         if (threat != this.noticed) {
             this.noticed = threat;
@@ -333,12 +523,36 @@ public final class AiPlayer extends FakePlayer {
         return this.tickCount >= this.reactAt;
     }
 
+    /**
+     * Whether it would be dead before what is after it: with nothing but its
+     * fists (or a tool), or badly hurt. Otherwise it stands its ground.
+     */
+    private boolean outmatched() {
+        double swing = 2.0;
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            // Half of what the weapon could do: there is getting to them, and the shield in between.
+            swing = Math.max(swing, 0.5 * FightBrain.damagePerSecond(this.getInventory().getItem(slot)));
+        }
+        if (swing >= 0.5 * ARMED && this.getHealth() > BADLY_HURT) {
+            return false;
+        }
+        double seconds = 0.0;
+        double harm = 0.0;
+        for (Mob mob : this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(16.0),
+                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this)) {
+            seconds += mob.getHealth() / swing;
+            harm += mob instanceof Creeper ? 1.5 : Danger.shoots(mob) ? 0.6 : 0.25;
+        }
+        return seconds * harm * (1.0 - 0.04 * Math.min(20, this.getArmorValue())) > this.getHealth();
+    }
+
     private boolean fighting() {
         return this.reflex instanceof AttackTask || this.brain() != null
             || this.task instanceof AttackTask attack && attack.takesOnAll();
     }
 
     private void react(Task reflex) {
+        this.steadyItself();
         if (this.reflex != null) {
             this.reflex.stop();
         } else if (this.task != null) {
@@ -361,7 +575,7 @@ public final class AiPlayer extends FakePlayer {
         return this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(DEFEND_RANGE),
                 mob -> mob instanceof Enemy && !(mob instanceof EnderDragon) && mob.isAlive() && mob.getTarget() == this
                     && (archer && this.distanceTo(mob) < ARCHER_RANGE
-                        || Danger.at(mob, this.distanceTo(mob), true) >= Danger.SERIOUS)
+                        || EndermanFight.suits(this, mob) || Danger.at(mob, this.distanceTo(mob), true) >= Danger.SERIOUS)
                     && this.hasLineOfSight(mob))
             .stream().min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
     }
@@ -385,16 +599,21 @@ public final class AiPlayer extends FakePlayer {
     public void die(DamageSource source) {
         BlockPos where = this.blockPosition();
         String how = this.getCombatTracker().getDeathMessage().getString(); // forgotten once it has died
+        String left = Kit.valuables(this);
+        boolean gone = this.isInLava() || this.getY() < this.level().getMinY();
         this.stopTasks();
         super.die(source);
-        this.agent.died(how, where);
+        this.agent.died(how, where, left, gone);
     }
 
-    /** Where it sleeps is where it comes back to life, as for anyone. */
+    /** The bed it last used, by day or night, is where it comes back to life, as for anyone. */
     @Override
-    public void startSleeping(BlockPos bed) {
-        super.startSleeping(bed);
-        this.agent.setHome(this.level(), this.position());
+    public void setRespawnPosition(@Nullable RespawnConfig config, boolean showMessage) {
+        super.setRespawnPosition(config, showMessage);
+        if (config != null && this.agent != null) {
+            this.agent.setHome(this.level(), this.position(), true);
+            this.agent.event("This bed is now where you come back after dying, for as long as it stands");
+        }
     }
 
     /** Whether it was this player who hit it lately, which makes them fair game. */
@@ -453,15 +672,147 @@ public final class AiPlayer extends FakePlayer {
         return this.agent;
     }
 
+    /** Until when it minds its step, having been in a fight just now. */
+    private int mindUntil;
+    /** When a path last moved it, and whether one did as it last left the ground. */
+    private int walkedAt = -1000;
+    private boolean tookOff;
+
+    /** A path is moving its feet this tick. */
+    public void onPath() {
+        this.walkedAt = this.tickCount;
+    }
+
+    /**
+     * Fighting beside lava or a deadly drop, whatever moves its feet forgets
+     * now and then: a jump for a crit, a sidestep, or letting go of sneak while
+     * leaning out over the edge. This is the last word on all of that.
+     */
+    @Override
+    protected void beforeMoving() {
+        if (this.fighting() || this.tactician() != null) {
+            this.mindUntil = this.tickCount + 20;
+        }
+        // On a path every step has been thought through, and some of them do lead over an edge. A fight that ends in
+        // the middle of a jump is another matter: that jump was no part of any path.
+        boolean onPath = this.walkedAt >= this.tickCount - 1;
+        if (this.onGround()) {
+            this.tookOff = onPath;
+        }
+        if (this.tickCount > this.mindUntil || this.isInWater() || this.isInLava() || this.tookOff && onPath
+            || this.brain() != null && this.brain().builds()) {
+            return;
+        }
+        BlockPos feet = PathFollower.feet(this);
+        Footing footing = new Footing(new Terrain(this));
+        if (!footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), 2)) {
+            return;
+        }
+        Vec3 motion = this.getDeltaMovement();
+        if (this.actions.heading().lengthSqr() > 0.0 || motion.horizontalDistanceSqr() > 0.01) {
+            this.actions.stop(ActionPack.Type.JUMP); // straight up is fine: that is how it pillars
+        }
+        boolean slips = false;
+        for (double far : this.onGround() ? new double[] {0.0, 0.35, 0.7} : new double[] {0.0, 0.5, 1.0}) {
+            // On the ground it goes where its keys say, in the air mostly where it was going.
+            Vec3 way = this.onGround() ? this.actions.heading() : motion.horizontal().scale(6.0);
+            slips |= footing.deadly(Mth.floor(this.getX() + way.x * far), feet.getY(),
+                Mth.floor(this.getZ() + way.z * far));
+        }
+        if (!slips) {
+            return;
+        }
+        BlockPos firm = null;
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-2, 0, -2), feet.offset(2, 0, 2))) {
+            if (!footing.deadly(pos.getX(), pos.getY(), pos.getZ())
+                && this.level().getBlockState(pos).getCollisionShape(this.level(), pos).isEmpty()
+                && (firm == null || pos.distToCenterSqr(this.position()) < firm.distToCenterSqr(this.position()))) {
+                firm = pos.immutable();
+            }
+        }
+        this.actions.setSneaking(this.onGround());
+        if (firm == null) {
+            this.actions.walk(0.0, 0.0, false);
+        } else {
+            this.actions.walk(firm.getX() + 0.5 - this.getX(), firm.getZ() + 0.5 - this.getZ(), false);
+        }
+    }
+
+    /** The block to get back onto, and until when it tries. */
+    private @Nullable BlockPos ledge;
+    private int steadyUntil;
+
+    /**
+     * Bridging, it leans out over the edge, and only sneaking keeps it from
+     * falling. Broken off in the middle of that, it has to get back first.
+     */
+    private void steadyItself() {
+        BlockPos feet = PathFollower.feet(this);
+        Terrain terrain = new Terrain(this);
+        if (this.ledge != null || !this.onGround() || terrain.at(feet.getX(), feet.getY() - 1, feet.getZ()).floor()) {
+            return;
+        }
+        for (int down = 2; down <= 4; down++) {
+            if (terrain.at(feet.getX(), feet.getY() - down, feet.getZ()).floor()) {
+                return; // no harm in that
+            }
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-1, -1, -1), feet.offset(1, -1, 1))) {
+            if (terrain.at(pos.getX(), pos.getY(), pos.getZ()).floor() && (this.ledge == null
+                || pos.distToCenterSqr(this.position()) < this.ledge.distToCenterSqr(this.position()))) {
+                this.ledge = pos.immutable();
+            }
+        }
+        this.steadyUntil = this.tickCount + 20;
+    }
+
+    /** True while it is getting back from an edge. */
+    private boolean stepsBack() {
+        if (this.ledge == null) {
+            return false;
+        }
+        double x = this.ledge.getX() + 0.5 - this.getX();
+        double z = this.ledge.getZ() + 0.5 - this.getZ();
+        if (x * x + z * z < 0.06 || this.tickCount > this.steadyUntil || !this.onGround()) {
+            this.ledge = null;
+            this.actions.setSneaking(false);
+            this.actions.setForward(0.0F);
+            this.actions.setStrafing(0.0F);
+            return false;
+        }
+        this.actions.setSneaking(true);
+        this.actions.walk(x, z, false);
+        return true;
+    }
+
+    /** Edges to the middle of the block it stands on; call it every tick. False once it is there. */
+    public boolean edgeToCentre() {
+        BlockPos feet = PathFollower.feet(this);
+        double x = feet.getX() + 0.5 - this.getX();
+        double z = feet.getZ() + 0.5 - this.getZ();
+        if (x * x + z * z < 0.01) {
+            return false;
+        }
+        this.actions.setSneaking(true);
+        this.actions.walk(x, z, false);
+        return true;
+    }
+
     // ---- digging ------------------------------------------------------------------
 
     /**
      * One tick of mining this block, which has to be within reach, with the
      * best tool it has. Anything in front of the block goes first. Call it
      * until the block is gone. False when it is taking far longer than it
-     * should, or when what is in front shouldn't be mined.
+     * should, when what is in front shouldn't be mined, or when the block is
+     * all that keeps it from a deadly fall.
      */
     public boolean dig(BlockPos pos) {
+        if (this.holdsItUp(pos)) {
+            this.digging = null;
+            this.actions.stop(ActionPack.Type.ATTACK);
+            return false;
+        }
         BlockState state = this.level().getBlockState(pos);
         float hardness = state.getDestroySpeed(this.level(), pos);
         if (!pos.equals(this.digging)) {
@@ -469,7 +820,7 @@ public final class AiPlayer extends FakePlayer {
             this.digTicks = 0;
         }
         if (hardness < 0.0F || ++this.digTicks > 60 + 6 * Kit.breakTicks(this, state, hardness)
-            * (this.isInWater() ? Pathfinder.AFLOAT : 1.0)) {
+            * (this.isAfloat() ? Pathfinder.AFLOAT : 1.0)) {
             this.digging = null;
             this.actions.stop(ActionPack.Type.ATTACK);
             return false;
@@ -501,6 +852,20 @@ public final class AiPlayer extends FakePlayer {
             this.actions.start(ActionPack.Type.ATTACK, ActionPack.Action.continuous());
         }
         return true;
+    }
+
+    /** Whether it stands on this block with nothing good below it, as on a bridge. */
+    public boolean holdsItUp(BlockPos pos) {
+        AABB body = this.getBoundingBox();
+        return pos.getY() < body.minY && pos.getY() + 2.0 > body.minY && body.intersects(pos.getX() - 0.1, body.minY,
+                pos.getZ() - 0.1, pos.getX() + 1.1, body.maxY, pos.getZ() + 1.1)
+            && new Footing(new Terrain(this)).deadly(pos.getX(), pos.getY() - 1, pos.getZ());
+    }
+
+    /** In water, or out of it for the top of a bob: treading water it is up in the air for a few ticks each time. */
+    public boolean isAfloat() {
+        return this.isInWater() || !this.onGround()
+            && this.level().getFluidState(BlockPos.containing(this.getX(), this.getY() - 0.4, this.getZ())).is(FluidTags.WATER);
     }
 
     /** Throws this on the ground in front, and doesn't walk off with it again for a while. */

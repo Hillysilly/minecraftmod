@@ -182,7 +182,9 @@ public final class Transformation {
         // the forms' powers
         UltraInstinct.register();
         // how the forms are unlocked, and the lock on brewing them
-        SaiyanAwakening.register();
+        if (!com.hillysilly.hillysillymod.AiOnly.ON) {
+            SaiyanAwakening.register();
+        }
     }
 
     /**

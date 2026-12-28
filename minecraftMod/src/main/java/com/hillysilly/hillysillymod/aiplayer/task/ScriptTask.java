@@ -28,6 +28,7 @@ public final class ScriptTask extends Task {
     /** Steps one script may run in all, so a mistaken loop ends some day. */
     private static final int MAX_STEPS = 5000;
     private static final int MAX_DEPTH = 8;
+    static final String UNNAMED = "unnamed";
 
     private static final class Frame {
         final JsonArray steps;
@@ -58,11 +59,24 @@ public final class ScriptTask extends Task {
         this.frames.push(new Frame(steps, 1));
     }
 
+    /** Goes on with a script that stopped, from the step it stopped at and still counting from where it began. */
+    ScriptTask(AiPlayer bot, ScriptTask stopped) {
+        super(bot);
+        this.name = stopped.name;
+        this.arguments = stopped.arguments;
+        this.origin = stopped.origin;
+        this.frames.addAll(stopped.frames);
+        this.ran = stopped.ran;
+    }
+
     @Override
     public Status tick() {
         if (this.current == null) {
             JsonObject step = this.next();
             if (step == null) {
+                if (this.bot.unfinished != null && this.bot.unfinished.name.equals(this.name)) {
+                    this.bot.unfinished = null;
+                }
                 return this.done("ran all " + this.ran + " step(s)");
             }
             if (++this.ran > MAX_STEPS) {
@@ -88,7 +102,13 @@ public final class ScriptTask extends Task {
  this.failed("step " + this.ran + " makes no sense: " + e.getMessage());
             }
         }
-        Status status = this.current.tick();
+        this.bot.nesting++;
+        Status status;
+        try {
+            status = this.current.tick();
+        } finally {
+            this.bot.nesting--;
+        }
         if (status == Status.RUNNING) {
             return status;
         }
@@ -96,7 +116,10 @@ public final class ScriptTask extends Task {
         over.stop();
         this.current = null;
         if (status == Status.FAILED && !this.mayFail) {
-            return this.failed("step " + this.ran + " (" + over.describe() + ") failed: " + over.result());
+            String step = "step " + this.ran + " (" + over.describe() + ") failed: " + over.result();
+            this.keep();
+            return this.failed(step + ". Put that right, then run_script {\"resume\": true} goes on from this step, "
+                + "in the same place; without resume it starts all over");
         }
         return Status.RUNNING;
     }
@@ -122,7 +145,7 @@ public final class ScriptTask extends Task {
             JsonObject filled = new JsonObject();
             json.getAsJsonObject().entrySet().forEach(entry -> filled.add(entry.getKey(),
                 entry.getKey().equals("steps") ? entry.getValue()
-                    : this.anchor(entry.getKey(), this.fill(entry.getValue()))));
+                    : anchor(entry.getKey(), this.fill(entry.getValue()), this.origin)));
             return filled;
         }
         if (json.isJsonArray()) {
@@ -143,21 +166,33 @@ public final class ScriptTask extends Task {
     }
 
     /** {@code "^3"} for x, y or z: three from where the script began, however far it has walked since. */
-    private JsonElement anchor(String key, JsonElement value) {
+    static JsonElement anchor(String key, JsonElement value, BlockPos origin) {
         if (!(value instanceof JsonPrimitive primitive) || !primitive.isString()
             || !primitive.getAsString().startsWith("^")) {
             return value;
         }
         String offset = primitive.getAsString().substring(1);
-        int from = key.startsWith("x") ? this.origin.getX() : key.startsWith("z") ? this.origin.getZ()
-            : this.origin.getY();
+        int from = key.startsWith("x") ? origin.getX() : key.startsWith("z") ? origin.getZ() : origin.getY();
         return new JsonPrimitive(from + (offset.isBlank() ? 0.0 : Double.parseDouble(offset)));
+    }
+
+    /** Leaves itself for later, about to do its latest step again. */
+    private void keep() {
+        this.frames.peek().next--;
+        this.ran--;
+        ScriptTask other = this.bot.unfinished;
+        // A few steps to put things right are not what anyone wants to go back to.
+        if (!this.name.equals(UNNAMED) || other == null || other.name.equals(UNNAMED)) {
+            this.bot.unfinished = this;
+        }
     }
 
     @Override
     public void stop() {
         if (this.current != null) {
             this.current.stop();
+            this.current = null;
+            this.keep();
         }
         super.stop();
     }
@@ -167,6 +202,11 @@ public final class ScriptTask extends Task {
         if (this.current != null) {
             this.current.pause();
         }
+    }
+
+    @Override
+    public @Nullable PathFollower travel() {
+        return this.current == null ? null : this.current.travel();
     }
 
     @Override

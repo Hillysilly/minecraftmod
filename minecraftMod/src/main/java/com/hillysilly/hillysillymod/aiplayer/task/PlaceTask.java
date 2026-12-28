@@ -12,6 +12,7 @@ import net.minecraft.world.phys.AABB;
 
 /** Puts one block somewhere, against whatever is beside it. */
 public final class PlaceTask extends Task {
+    private static final int EDGING = 20;
     private static final int TRIES = 20;
 
     private final String item;
@@ -22,6 +23,7 @@ public final class PlaceTask extends Task {
 
     private boolean near;
     private int tries;
+    private int edging;
 
     public PlaceTask(AiPlayer bot, String item, BlockPos pos) {
         super(bot);
@@ -59,9 +61,18 @@ public final class PlaceTask extends Task {
             this.near = status == PathFollower.Status.ARRIVED;
             return Status.RUNNING;
         }
-        if (!this.bot.level().getBlockState(this.pos).canBeReplaced()) {
+        BlockState there = this.bot.level().getBlockState(this.pos);
+        if (!there.canBeReplaced()) {
+            if (Kit.isFiller(this.item) && there.isCollisionShapeFullBlock(this.bot.level(), this.pos)) {
+                return this.done("the " + BlockFilter.name(there) + " there will do as well");
+            }
             return this.failed("there is already a block there");
         }
+        if (this.bot.getBoundingBox().intersects(new AABB(this.pos)) && this.edging++ < EDGING
+            && this.bot.edgeToCentre()) {
+            return Status.RUNNING; // its own elbow is in the way
+        }
+        this.bot.actions.stopAll();
         int slot = Kit.find(this.bot, Kit.named(this.item));
         if (slot < 0) {
             return this.failed("it has no " + this.item);

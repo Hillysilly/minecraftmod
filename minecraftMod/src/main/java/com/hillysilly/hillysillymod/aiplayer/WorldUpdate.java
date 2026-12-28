@@ -1,5 +1,6 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import com.hillysilly.hillysillymod.AiOnly;
 import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
 import com.hillysilly.hillysillymod.jarvis.JarvisStatus;
 import com.hillysilly.hillysillymod.ring.Rings;
@@ -91,10 +92,12 @@ final class WorldUpdate {
         long time = Math.floorMod(level.getDefaultClockTime(), 24000L);
         String biome = level.getBiome(pos).getRegisteredName();
         int ring = Rings.of(pos.getX(), pos.getZ());
-        return String.format(Locale.ROOT, "x=%d y=%d z=%d, %s, %s, ring %d (monsters have %.0fx health), facing %s, "
+        String tougher = AiOnly.ON ? "" : String.format(Locale.ROOT, ", ring %d (monsters have %.0fx health)", ring,
+            Rings.healthMultiplier(ring));
+        return String.format(Locale.ROOT, "x=%d y=%d z=%d, %s, %s%s, facing %s, "
                 + "%s (time %d)%s, on %s%s",
             pos.getX(), pos.getY(), pos.getZ(), shorten(level.dimension().identifier().toString()), shorten(biome),
-            ring, Rings.healthMultiplier(ring), bot.getDirection().getName(),
+            tougher, bot.getDirection().getName(),
             time < 12500 ? "day" : time < 13500 ? "dusk" : time < 23000 ? "night" : "dawn", time,
             level.isThundering() ? ", thunderstorm" : level.isRaining() ? ", raining" : "",
             shorten(BuiltInRegistries.BLOCK.getKey(level.getBlockState(bot.getOnPos()).getBlock()).toString()),

@@ -25,7 +25,10 @@ minecraft {
 
     runs {
         configureEach {
-            workingDir = layout.projectDirectory.dir('run')
+            // -Pvanilla: a vanilla world with only the AI players in it (AiOnly), in a folder of its own
+            def vanilla = project.hasProperty('vanilla')
+            workingDir = layout.projectDirectory.dir(vanilla ? 'run-vanilla' : 'run')
+            systemProperty 'hillysillymod.aiOnly', vanilla.toString()
 
             systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
             systemProperty 'forge.enabledGameTestNamespaces', 'hillysillymod'

@@ -38,6 +38,7 @@ public final class ExploreTask extends Task {
     /** Blocks walked before the next bit is planned. */
     private static final int LEG = 48;
     /** With fewer blocks to build with than this it stops to dig, for this many. */
+    private static final double CLIMB_TICKS = 5.0;
     private static final int FEW_BLOCKS = 64;
     private static final int STOCK = 96;
     private static final List<String> ROCK = List.of("netherrack", "blackstone", "basalt");
@@ -176,11 +177,32 @@ public final class ExploreTask extends Task {
     }
 
     @Override
+    public @Nullable PathFollower travel() {
+        return this.digging == null ? this.path : null;
+    }
+
+    @Override
     public void resume() {
         this.path = null;
         if (this.digging != null) {
             this.digging.resume();
         }
+    }
+
+    /** Anywhere under the open sky. */
+    private Goal outside(ServerLevel level) {
+        return new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                return y >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return Math.max(0, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - y)
+                    * CLIMB_TICKS;
+            }
+        };
     }
 
     /** Trees, animals and villages are up in the open, however deep down it starts out; ore and lava are not. */
@@ -190,6 +212,10 @@ public final class ExploreTask extends Task {
             && this.names.stream().noneMatch(name -> name.contains("ore") || name.contains("lava")
                 || name.contains("debris") || name.contains("mineshaft") || name.contains("stronghold")
                 || name.contains("spawner") || name.contains("end_portal") || name.contains("diamond"));
+        if (above && this.bot.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.bot.getBlockX(),
+                this.bot.getBlockZ()) - 8.0) {
+            return this.outside(level); // first of all, and not through the caves in between
+        }
         if (above && level.isLoaded(to)) {
             BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to);
             if (top.getY() > this.bot.getY() + 6.0) {

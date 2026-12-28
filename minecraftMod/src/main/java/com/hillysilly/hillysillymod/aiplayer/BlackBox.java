@@ -246,7 +246,8 @@ final class BlackBox {
         section(out, "Goals, plan and notes", this.agent.memory().describe());
         StringBuilder scripts = new StringBuilder();
         for (String name : this.agent.memory().scriptNames()) {
-            scripts.append(name).append(": ").append(this.agent.memory().script(name)).append('\n');
+            AiMemory.Script script = this.agent.memory().script(name);
+            scripts.append(name).append(": ").append(script.isCode() ? script.code() : script.steps()).append('\n');
         }
         section(out, "Scripts", scripts.toString());
         this.told.forEach((model, message) -> section(out, "The last thing the " + model + " was told", message));

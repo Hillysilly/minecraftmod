@@ -35,12 +35,24 @@ drawn or an arrow on its way, at any distance; hit what is in reach; eat; shoot;
 **Archer by default.** With a bow and arrows it keeps what it shoots at 9 to 20 blocks off, creepers first.
 Without, it fights with a sword. It holds the shield up to archers for 1.5 seconds at most before it shoots back.
 
-**Two fights the brain can't do** have their own code, picked by target:
+**Three fights the brain can't do** have their own code, picked by target:
 
 | Class | Against | How |
 | --- | --- | --- |
 | `DragonFight` | the Ender Dragon | arrows while it flies, sword to the head while it perches, out of its breath, and down from any pillar first |
-| `FlyerFight` | blazes, ghasts | shield up while a blaze burns or a shot is coming, arrows in between, sword up close |
+| `FlyerFight` | blazes, ghasts | shield up while a shot is coming or about to, arrows in between, sword for whichever is in reach |
+
+| `EndermanFight` | endermen | from a pillar four blocks high, where they can't reach it: it looks one in the eye to call it over, then hits its body from above |
+
+The pillar only goes up while every angry enderman is at least 18 blocks off, and only when nothing else is after
+it. If one arrives before it is up, it fights with sword and shield instead, and may climb again once that one has
+teleported off. Three blocks high is not enough: hit, an enderman hops.
+
+A blaze burns for 60 ticks before the first of its three shots, so the shield only goes up for the last dozen.
+Holding it up all the time it burned, it never got to move with several blazes about.
+
+Beside a drop into lava it first takes the fight to firm ground: 2 blocks from the edge is near enough to go,
+5 against hoglins, ravagers and iron golems, which throw it through the air.
 
 After an ordered fight it picks up what was dropped.
 
@@ -70,17 +82,37 @@ These interrupt a task and give it back afterwards:
 
 - **Hits back** at what attacks it (`defend`), and at what is after it once it is dangerous from where it is, or
   within 14 blocks when it can shoot.
-- **Retreats** when health falls to `retreat_below`, if that is set.
-- **Eats** when food is at 14 or less, or sooner when hurt, since only a full stomach heals. Raw meat
-  is kept for cooking unless it is starving.
+- **Retreats** when health falls to `retreat_below`, if that is set. Also when it would be dead before what is after
+  it (`outmatched`): with nothing but its fists, or with 8 health or less. With no way out it digs.
+- **Lets go of a fight it can't get at.** After failing to reach something it doesn't hit back for 4 seconds, so
+  that getting away, eating or an order gets its turn.
+- **Eats** when food is at 14 or less, or sooner when hurt, since only a full stomach heals (at 17 or less with any
+  scratch, if it has 8 food or more). Raw meat
+  is kept for cooking unless it is starving; rotten flesh is for when it is hurt and has nothing else.
+- **Rests** after a fight: below 10 health, on a full stomach and with nothing after it, it stands still until it is
+  at 17 (`RestTask`).
+- **Hits what is in reach while it retreats.**
+- **Looks past endermen.** Its gaze never rests on the face of a calm one, not even when aiming a bow across the End.
+- **Digs its head free** when gravel or sand comes down on it (`DigOutTask`).
+- **Gets back onto the block** when a bridge it is building is broken off half way, before it does anything else.
 - **Comes up for air**, digging if there is a ceiling (`BreatheTask`).
 - **Gets out of lava**, and puts itself out with a water bucket (`EscapeTask`).
 - **Catches itself.** Knocked off an edge with lava or nothing below, it puts a cheap block under its feet
   against whatever is beside it. It needs such a block, and something within a block to place it on.
-- **Leaves harmful clouds**, such as dragon's breath (`LeaveCloudTask`).
+- **Leaves harmful clouds**, such as dragon's breath (`LeaveCloudTask`). It never eats or rests in one.
 
-The breathing and fire reflexes can't be cancelled by a new order. Haiku gives one every few seconds, and
+- **Leaves a fight to code.** While a script [written as code](tools-and-scripts.md#code) is making moves, it doesn't
+  hit back at what the code has asked about, retreat, rest, or eat if the code does that itself. Lava, fire, air and
+  `retreat_below` still come first.
+
+A new order doesn't cancel the breathing, fire and digging-out reflexes, nor hitting back, unless the order is to
+retreat, to shelter or to attack that same creature. Haiku gives one every few seconds, and
 digging out from under a ceiling takes longer than that.
+
+## Shelter
+
+`shelter` is an order (`ShelterTask`): it finds dry, solid ground within reach, digs three down, closes the hole
+overhead and stays until morning, or by day until it is healed. Walled in already, it only waits.
 
 ## Real players
 
@@ -90,5 +122,10 @@ player attacked first.
 ## Death
 
 It drops its things like anyone, respawns by itself, keeps its memory and tactics, and the
-strategist is told what killed it and where. It comes back where it last slept, or else where it first
-appeared. If that place is under water or inside rock, it comes back at the world's spawn.
+strategist is told what killed it and where. It comes back by the bed it last used, by day or night, for as
+long as the bed stands, or else where it first appeared. If that place is under water or inside rock, or the bed
+is gone, it comes back at the world's spawn.
+
+**Its things wait for it.** Items only age near a player, so what lies more than about 130 blocks away is still
+there hours later. When it carried something worth fetching, a note says what, where and in which dimension, and
+the strategist is told whether there is a hurry. What fell into lava is not noted.

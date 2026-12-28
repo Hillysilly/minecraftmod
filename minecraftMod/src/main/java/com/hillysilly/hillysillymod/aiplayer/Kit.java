@@ -1,5 +1,6 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
 import com.hillysilly.hillysillymod.fakeplayer.FightBrain;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,8 +21,11 @@ import net.minecraft.world.level.block.state.BlockState;
 
 
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * What an AI player does with its inventory: the right tool for a block, its
@@ -36,6 +40,10 @@ public final class Kit {
         Items.STONE, Items.DEEPSLATE, Items.NETHERRACK, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF,
         Items.BLACKSTONE, Items.BASALT, Items.END_STONE, Items.SANDSTONE);
 
+    /** Worth going back for, besides gear better than stone. */
+    private static final Set<Item> VALUABLE = Set.of(Items.IRON_INGOT, Items.GOLD_INGOT, Items.DIAMOND, Items.OBSIDIAN,
+        Items.BUCKET, Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.BLAZE_ROD, Items.BLAZE_POWDER, Items.ENDER_PEARL,
+        Items.ENDER_EYE, Items.ARROW, Items.GOLDEN_APPLE);
     private static final HolderSet<Item> RAW = HolderSet.direct(Item::builtInRegistryHolder, Items.BEEF, Items.PORKCHOP,
         Items.MUTTON, Items.RABBIT, Items.COD, Items.SALMON, Items.POTATO);
     /** Building blocks it keeps; past this, rock is left lying. */
@@ -94,6 +102,11 @@ public final class Kit {
 
     public static int throwaways(AiPlayer bot) {
         return count(bot, stack -> THROWAWAY.contains(stack.getItem()));
+    }
+
+    /** Whether this is rock or dirt, which only ever fills a gap. */
+    public static boolean isFiller(String item) {
+        return THROWAWAY.stream().anyMatch(filler -> named(item).test(new ItemStack(filler)));
     }
 
     public static boolean holdThrowaway(AiPlayer bot) {
@@ -179,6 +192,10 @@ public final class Kit {
                 best = slot;
             }
         }
+        if (best < 0 && bot.getFoodData().getFoodLevel() < 18 && bot.getHealth() < bot.getMaxHealth() * 0.6F) {
+            // It makes one hungry, but gives back several times what that costs, and without food nothing heals.
+            return find(bot, stack -> stack.is(Items.ROTTEN_FLESH));
+        }
         return best;
     }
 
@@ -196,6 +213,19 @@ public final class Kit {
             || stack.is(Items.ROTTEN_FLESH) || stack.is(Items.SPIDER_EYE) || stack.is(Items.POISONOUS_POTATO)
             || stack.is(Items.PUFFERFISH) || stack.is(Items.CHORUS_FRUIT) || stack.is(Items.SUSPICIOUS_STEW)
             || stack.is(Items.CHICKEN) ? 0 : stack.get(DataComponents.FOOD).nutrition();
+    }
+
+    /** What it carries that would be worth going back for, in words; empty if nothing is. */
+    static String valuables(AiPlayer bot) {
+        Map<String, Integer> found = new LinkedHashMap<>();
+        for (int slot = 0; slot < bot.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (stack.getMaxDamage() > 131 || VALUABLE.contains(stack.getItem())) {
+                found.merge(ItemFilter.id(stack.getItem()), stack.getCount(), Integer::sum);
+            }
+        }
+        return found.entrySet().stream().map(e -> (e.getValue() > 1 ? e.getValue() + " " : "") + e.getKey())
+            .collect(Collectors.joining(", "));
     }
 
     // ---- getting ready to fight --------------------------------------------

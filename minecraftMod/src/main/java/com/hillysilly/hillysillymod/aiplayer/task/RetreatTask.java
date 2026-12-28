@@ -10,6 +10,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Runs from everything that is after it, until all of it is far enough away. */
@@ -21,6 +22,10 @@ public final class RetreatTask extends Task {
     private final double distance;
     private PathFollower path;
     private int ticks;
+    /** Whether it digs and builds its way out, there being no other. */
+    private boolean digging;
+    /** There is no outrunning an enderman; up on a pillar it is out of reach. */
+    private AttackTask stand;
 
     public RetreatTask(AiPlayer bot, double distance) {
         super(bot);
@@ -29,6 +34,13 @@ public final class RetreatTask extends Task {
 
     @Override
     public Status tick() {
+        if (this.stand == null && EndermanFight.suits(this.bot, this.bot.threat())) {
+            this.stand = AttackTask.against(this.bot, this.bot.threat());
+        }
+        if (this.stand != null) {
+            Status status = this.stand.tick();
+            return status == Status.RUNNING ? status : this.done("fought it from a pillar instead: " + this.stand.result());
+        }
         if (this.ticks++ % LOOK == 0) {
             List<Vec3> threats = this.threats();
             if (threats.isEmpty()) {
@@ -38,16 +50,59 @@ public final class RetreatTask extends Task {
             if (this.path == null) {
                 this.path = new PathFollower(this.bot, away, PathOptions.WALK_ONLY);
             } else {
-                this.path.retarget(away);
+                this.path.redirect(away);
             }
         }
         if (this.ticks > LIMIT) {
             return this.failed("it could not shake them off");
         }
+        Status status = this.run();
+        if (status == Status.RUNNING && this.path.leadsIntoOne()) {
+            // Past them is no way to get away. With its back to the wall it had better fight.
+            this.path.halt();
+            return this.failed("cornered: " + this.path.blocker().getDisplayName().getString() + " is between it and the way out");
+        }
+        this.strike();
+        return status;
+    }
+
+    /** What stands in its way or hangs on gets hit in passing; that knocks it back, too. */
+    private void strike() {
+        if (this.bot.getAttackStrengthScale(0.5F) < 1.0F || this.bot.isUsingItem()) {
+            return;
+        }
+        Vec3 eyes = this.bot.getEyePosition();
+        double reach = this.bot.entityInteractionRange();
+        this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(reach),
+                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this.bot
+                    && mob.getBoundingBox().distanceToSqr(eyes) < reach * reach && this.bot.hasLineOfSight(mob))
+            .stream().min(Comparator.comparingDouble(this.bot::distanceToSqr)).ifPresent(mob -> {
+                DragonFight.holdSword(this.bot);
+                this.bot.actions.lookAt(mob.getBoundingBox().getCenter());
+                this.bot.actions.hit(mob);
+            });
+    }
+
+    private Status run() {
         return switch (this.path.tick()) {
             case MOVING -> Status.RUNNING;
-            case ARRIVED -> this.done("got away");
-            case FAILED -> this.failed("cornered: " + this.path.problem());
+            case ARRIVED -> {
+                // Far from where they were when it last looked, that is. They have been coming after it since.
+                List<Vec3> threats = this.threats();
+                if (threats.stream().allMatch(threat -> threat.distanceTo(this.bot.position()) > this.distance - 1.0)) {
+                    yield this.done("got away");
+                }
+                this.path.redirect(Goal.away(threats, this.distance));
+                yield Status.RUNNING;
+            }
+            case FAILED -> {
+                if (this.digging) {
+                    yield this.failed("cornered: " + this.path.problem());
+                }
+                this.digging = true;
+                this.path = new PathFollower(this.bot, Goal.away(this.threats(), this.distance), PathOptions.ANYTHING);
+                yield Status.RUNNING;
+            }
         };
     }
 
@@ -66,7 +121,15 @@ public final class RetreatTask extends Task {
     }
 
     @Override
+    public void stop() {
+        if (this.stand != null) {
+            this.stand.stop();
+        }
+        super.stop();
+    }
+
+    @Override
     public String describe() {
-        return "retreating";
+        return this.stand != null ? "out of an enderman's reach on a pillar, " + this.stand.describe() : "retreating";
     }
 }

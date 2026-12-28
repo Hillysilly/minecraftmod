@@ -53,7 +53,7 @@ level 2 (cheats on).
 | `/aiplayer spawn NAME` | brings one in beside you, with its old inventory and memory if it has any |
 | `/aiplayer goal NAME TEXT` | gives it a mission and starts it thinking |
 | `/aiplayer tell NAME TEXT` | says something to it without changing the mission |
-| `/aiplayer status NAME` | its goals, plan, current task and what Claude has cost |
+| `/aiplayer status NAME` | its goals, plan, current task, what Claude has cost, and where its log is |
 | `/aiplayer think NAME true\|false` | starts or stops Claude; the body stays |
 | `/aiplayer pvp NAME true\|false` | lets it attack real players (off by default) |
 | `/aiplayer human NAME true\|false` | moves like a person (on by default) or exactly |
@@ -97,7 +97,7 @@ about $0.10. It rests when every goal is done, and stops after three failures in
 | `aiplayer/claude/` | the Claude process and the MCP server |
 | `aiplayer/path/` | the pathfinder |
 | `aiplayer/task/` | orders, mining patterns, attack lists, scripts |
-| `src/main/resources/hillysilly_aiplayer/` | the two system prompts, `strategist.md` and `operator.md`, and the ready-made scripts |
+| `src/main/resources/hillysilly_aiplayer/` | the two system prompts, `strategist.md` and `operator.md`, the ready-made scripts, and `code.md`, the guide to scripts written as code |
 
 ## Pages
 
@@ -108,4 +108,5 @@ about $0.10. It rests when every goal is done, and stops after three failures in
 | [models-and-sessions.md](models-and-sessions.md) | When each model is asked, what it is sent, and how the mod runs and secures Claude. |
 | [pathfinding.md](pathfinding.md) | A small Baritone: A* over a player's moves, with digging and bridging weighed against walking. |
 | [testing-and-roadmap.md](testing-and-roadmap.md) | What was tried and how it went, what nobody has tried, and what an AI player cannot do yet. |
-| [tools-and-scripts.md](tools-and-scripts.md) | Every tool each model has, the mining patterns, and how Claude automates a job with a script. |
+| [tools-and-scripts.md](tools-and-scripts.md) | Every tool each model has, the mining patterns, and how Claude automates a job with a script, as steps or as code with `while` and `if`. |
+| [vanilla-world.md](vanilla-world.md) | `-Pvanilla`: the ordinary game with only the AI players in it, to see how they do there. |

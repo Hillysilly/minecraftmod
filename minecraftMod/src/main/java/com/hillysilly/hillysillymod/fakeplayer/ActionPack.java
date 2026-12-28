@@ -147,6 +147,14 @@ public class ActionPack {
         return this.pick() instanceof EntityHitResult hit ? hit.getEntity() : null;
     }
 
+    /** Which way over the ground the keys it holds take it; zero for none. */
+    public Vec3 heading() {
+        float yaw = this.player.getYRot() * Mth.DEG_TO_RAD;
+        Vec3 way = new Vec3(-Mth.sin(yaw) * this.forward + Mth.cos(yaw) * this.strafing, 0.0,
+            Mth.cos(yaw) * this.forward + Mth.sin(yaw) * this.strafing);
+        return way.lengthSqr() < 1.0E-4 ? Vec3.ZERO : way.normalize();
+    }
+
     public float forward() {
         return this.forward;
     }

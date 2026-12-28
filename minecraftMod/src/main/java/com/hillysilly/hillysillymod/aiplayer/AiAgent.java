@@ -1,5 +1,6 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import com.hillysilly.hillysillymod.AiOnly;
 import com.hillysilly.hillysillymod.Config;
 import com.hillysilly.hillysillymod.aiplayer.claude.ClaudeSession;
 import com.hillysilly.hillysillymod.aiplayer.claude.McpServer;
@@ -10,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -121,7 +123,10 @@ public final class AiAgent implements ClaudeSession.Listener {
     private int troubles;
     private int waitUntil;
     private final Map<String, Float> damage = new TreeMap<>();
+    /** Whether home is beside a bed, and lasts only as long as the bed does. */
+    private boolean bed;
     private final BlackBox box = new BlackBox(this);
+    private final TalkLog talk = new TalkLog(this);
 
     AiAgent(MinecraftServer server, McpServer mcp, String name, ServerLevel level, Vec3 pos, float yRot) {
         this.server = server;
@@ -129,6 +134,7 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.name = name;
         this.homeLevel = level;
         this.home = pos;
+        this.bed = bed;
         this.memory = new AiMemory(server.getWorldPath(LevelResource.ROOT).resolve("aiplayer")
             .resolve(name.toLowerCase(Locale.ROOT) + ".json"));
         this.body = AiPlayer.spawn(server, this, level, pos, yRot);
@@ -152,6 +158,10 @@ public final class AiAgent implements ClaudeSession.Listener {
         return this.box;
     }
 
+    TalkLog talk() {
+        return this.talk;
+    }
+
     /** Its player, or null between a death and the respawn. */
     @Nullable AiPlayer body() {
         return this.body;
@@ -161,6 +171,7 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     void setMission(String mission) {
         this.box.note("new mission", mission);
+        this.talk.game("new mission: " + mission);
         this.memory.setMission(mission);
         this.think(true);
         this.askStrategist("Your owner has given you something new to do: " + mission);
@@ -169,6 +180,7 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     void tell(String who, String message) {
         this.box.note(who + " tells it", message);
+        this.talk.game(who + " tells it: " + message);
         this.askStrategist(who + " tells you: " + message + " (The operator heard it too and does the answering.)");
 
         this.operator.event(who + " says to you: " + message);
@@ -178,6 +190,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     /** Something said in chat with its name in it. */
     void heard(String who, String message) {
         this.box.note(who + " in chat", message);
+        this.talk.game(who + " says in chat: " + message);
         this.operator.event(who + " said in chat: " + message);
         this.operator.eager = true;
     }
@@ -221,23 +234,24 @@ public final class AiAgent implements ClaudeSession.Listener {
     // ---- what happens to its body --------------------------------------------
 
     /** Where it comes back after dying. */
-    void setHome(ServerLevel level, Vec3 pos) {
+    void setHome(ServerLevel level, Vec3 pos, boolean bed) {
         this.homeLevel = level;
         this.home = pos;
-        this.memory.setHome(new AiMemory.Home(level.dimension().identifier().toString(), pos.x, pos.y, pos.z));
+        this.memory.setHome(new AiMemory.Home(level.dimension().identifier().toString(), pos.x, pos.y, pos.z, bed));
     }
 
     /** The home it had before the server was last stopped; without one, where it is now. */
     private void recallHome() {
         AiMemory.Home saved = this.memory.home();
         if (saved == null) {
-            this.setHome(this.homeLevel, this.home);
+            this.setHome(this.homeLevel, this.home, false);
             return;
         }
         for (ServerLevel level : this.server.getAllLevels()) {
             if (level.dimension().identifier().toString().equals(saved.dimension())) {
                 this.homeLevel = level;
                 this.home = new Vec3(saved.x(), saved.y(), saved.z());
+                this.bed = saved.bed();
             }
         }
     }
@@ -246,6 +260,11 @@ public final class AiAgent implements ClaudeSession.Listener {
     private void checkHome() {
         BlockPos feet = BlockPos.containing(this.home);
         this.homeLevel.getChunk(feet);
+        if (this.bed && BlockPos.betweenClosedStream(feet.offset(-5, -3, -5), feet.offset(5, 3, 5))
+                .noneMatch(pos -> this.homeLevel.getBlockState(pos).is(BlockTags.BEDS))) {
+            this.goHomeToSpawn(); // as for anyone whose bed is gone
+            return;
+        }
         // Down to the ground, or it starts its new life with a fall.
         int drop = 0;
         while (feet.getY() > this.homeLevel.getMinY() && this.homeLevel.getBlockState(feet.below()).isAir()) {
@@ -253,20 +272,24 @@ public final class AiAgent implements ClaudeSession.Listener {
             drop++;
         }
         if (drop > 1 && feet.getY() > this.homeLevel.getMinY()) {
-            this.setHome(this.homeLevel, Vec3.atBottomCenterOf(feet));
+            this.setHome(this.homeLevel, Vec3.atBottomCenterOf(feet), this.bed);
         }
 
         for (BlockPos pos : List.of(feet, feet.above())) {
             if (!this.homeLevel.getFluidState(pos).isEmpty()
                 || this.homeLevel.getBlockState(pos).isSuffocating(this.homeLevel, pos)) {
-                ServerLevel level = this.server.overworld();
-                BlockPos spawn = this.server.getRespawnData().pos();
-                level.getChunk(spawn);
-                this.setHome(level, Vec3.atBottomCenterOf(
-                    level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn)));
+                this.goHomeToSpawn();
                 return;
             }
         }
+    }
+
+    private void goHomeToSpawn() {
+        ServerLevel level = this.server.overworld();
+        BlockPos spawn = this.server.getRespawnData().pos();
+        level.getChunk(spawn);
+        this.setHome(level, Vec3.atBottomCenterOf(
+            level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn)), false);
     }
 
     void event(String event) {
@@ -277,6 +300,7 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     void taskOver(Task task, boolean done) {
         this.box.note(done ? "task finished" : "task FAILED", task.describe() + ": " + task.result());
+        this.talk.game((done ? "finished " : "FAILED ") + task.describe() + ": " + task.result());
         LOGGER.info("{}: {} {}: {}", this.name, done ? "finished" : "FAILED", task.describe(), task.result());
         this.operator.event((done ? "Finished: " : "FAILED: ") + task.describe() + ": " + task.result());
         if (this.body != null && this.body.idle()) {
@@ -290,19 +314,36 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.box.note("hurt", String.format(Locale.ROOT, "%.1f by %s (%s)", amount, from, source.getMsgId()));
     }
 
-    void died(String how, BlockPos where) {
+    /** @param left what it carried that is worth going back for; @param gone whether that is lost for good */
+    void died(String how, BlockPos where, String left, boolean gone) {
         LOGGER.info("{} died: {}", this.name, how);
         this.box.save(how, null, "");
+        this.talk.game("DIED: " + how);
         this.fallen = this.body;
         this.body = null;
         this.respawnAt = this.server.getTickCount() + RESPAWN_TICKS;
         this.damage.clear();
         this.checkHome();
         String event = "YOU DIED at " + where.toShortString() + ": " + how
-            + ". What you carried is lying there for five minutes. You are back at "
-            + BlockPos.containing(this.home).toShortString() + ".";
+            + ". You are back at " + BlockPos.containing(this.home).toShortString() + ". "
+            + (gone ? "What you carried is gone for good." : left.isEmpty() ? "You carried nothing worth going back for."
+                : this.noteLeft(where, left));
         this.operator.event(event);
         this.askStrategist(event);
+    }
+
+    /** Items only age in chunks near a player, so what it left far away is still there an hour later. */
+    private String noteLeft(BlockPos where, String left) {
+        ServerLevel level = this.fallen.level();
+        boolean near = level == this.homeLevel && where.closerToCenterThan(this.home, 8 * 16);
+        String key = "dropped at " + where.toShortString();
+        String text = left + "; in " + level.dimension().identifier().getPath() + ", dropped there when you died at day time "
+            + Math.floorMod(level.getDefaultClockTime(), 24000L) + ". Clear this note once you have been.";
+        this.memory.note(key, text);
+        return "Left lying there: " + left + ". It rots away after five minutes, but only minutes in which you are within "
+            + "130 blocks of it" + (near ? ", which you are now, so be quick, if you can get it without dying again."
+            : ": you are further away than that, so there is no hurry. Get what you need to make it there alive first, "
+                + "then fetch it; that is quicker than making it all again. It is in the notes.");
     }
 
     /** Wakes the strategist, with something to think about. */
@@ -412,7 +453,10 @@ public final class AiAgent implements ClaudeSession.Listener {
         mind.token = this.mcp.open(new AiTools(this, mind.role));
         ClaudeSession session = new ClaudeSession(new ClaudeSession.Settings(this.name + "'s " + mind.label(),
             strategist ? Config.aiStrategistModel : Config.aiOperatorModel, strategist ? "medium" : "low",
-            prompt(mind.label()).replace("{name}", this.name), this.mcp.url(), mind.token, Config.aiClaudePath),
+            prompt(mind.label()).replace("{world}", prompt(AiOnly.ON ? "world-vanilla" : "world-modded").strip())
+                .replace("{mod}", AiOnly.ON ? "no mods that change the game" : "with the Hillysilly mod: new ores, sea "
+                    + "monsters, a Deep Sea dimension, stronger mobs the further you go from 0,0")
+                .replace("{name}", this.name), this.mcp.url(), mind.token, Config.aiClaudePath, strategist),
             this.server.getServerDirectory().resolve("aiplayer-sessions")
                 .resolve(this.name.toLowerCase(Locale.ROOT) + "-" + mind.label()).toAbsolutePath(),
             this, this.server);
@@ -465,11 +509,20 @@ public final class AiAgent implements ClaudeSession.Listener {
         mind.cost += turn.cost();
         mind.lastMillis = turn.millis();
         LOGGER.info("{}'s {} took {} ms: {}", this.name, mind.label(), turn.millis(), turn.text().strip());
+        this.talk.said(mind.role, turn.text());
         this.box.note(mind.label() + " is done, after " + turn.millis() + " ms", turn.text());
         if (turn.error()) {
             this.trouble(mind, turn.text());
         } else {
             this.troubles = 0;
+        }
+    }
+
+    @Override
+    public void thought(ClaudeSession session, String text) {
+        Mind mind = this.mindOf(session);
+        if (mind != null) {
+            this.talk.thought(mind.role, text);
         }
     }
 
@@ -525,7 +578,8 @@ public final class AiAgent implements ClaudeSession.Listener {
             + (this.body == null ? "Dead, back in a moment" : "Doing: " + this.body.doing() + "\nTactics: "
                 + AiTools.describeTactics(this.body)) + "\n"
             + this.memory.describe() + "\n"
-            + usage(this.strategist) + "\n" + usage(this.operator);
+            + usage(this.strategist) + "\n" + usage(this.operator) + "\n"
+            + "What they think and say: " + this.talk.file();
     }
 
     private static String usage(Mind mind) {

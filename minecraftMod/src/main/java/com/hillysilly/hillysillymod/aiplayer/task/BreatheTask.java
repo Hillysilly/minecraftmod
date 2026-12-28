@@ -37,7 +37,7 @@ public final class BreatheTask extends Task {
             public double heuristic(int x, int y, int z) {
                 return 0.0; // no telling where there is air, so look every way alike
             }
-        }, PathOptions.ANYTHING);
+        }, PathOptions.ANYTHING).bold();
     }
 
     private static boolean open(ServerLevel level, BlockPos pos) {

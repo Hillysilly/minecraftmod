@@ -48,7 +48,9 @@ final class DragonFight {
 
     void tick() {
         List<Vec3> breath = this.breath();
-        if (!breath.isEmpty() && this.bot.getHealth() < CAREFUL) {
+        // Its head within reach is worth a burn; an arrow can be shot from anywhere.
+        if (!breath.isEmpty() && (this.bot.getHealth() < CAREFUL
+            || !this.dragon.getPhaseManager().getCurrentPhase().isSitting())) {
             this.endShot();
             this.walk(Goal.away(breath, 7.0), this.bot.blockPosition());
             return;
@@ -81,7 +83,7 @@ final class DragonFight {
                 public double heuristic(int x, int y, int z) {
                     return near.heuristic(x, y, z);
                 }
-            }, PathOptions.ANYTHING);
+            }, PathOptions.ANYTHING).bold();
         }
         if (this.down != null && this.down.tick() != PathFollower.Status.MOVING) {
             this.down = null;
@@ -176,7 +178,7 @@ final class DragonFight {
     private void walk(Goal goal, BlockPos to) {
         if (this.path == null || to.distSqr(this.aimed) > 4.0) {
             this.aimed = to;
-            this.path = new PathFollower(this.bot, goal, PathOptions.WALK_ONLY);
+            this.path = new PathFollower(this.bot, goal, PathOptions.WALK_ONLY).bold();
         }
         if (this.path.tick() != PathFollower.Status.MOVING) {
             this.path = null;

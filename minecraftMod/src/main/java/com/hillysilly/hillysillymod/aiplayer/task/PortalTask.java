@@ -14,6 +14,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -61,11 +62,16 @@ public final class PortalTask extends Task {
                 for (BlockPos pos : PortalTask.this.portal) {
                     int up = y - pos.getY();
                     if (Math.abs(x - pos.getX()) + Math.abs(z - pos.getZ()) == 1 && up >= -1 && up <= 1
-                        && !isPortal(new BlockPos(x, y, z))) {
+                        && !isPortal(new BlockPos(x, y, z)) && (up >= 0 || this.canJump(x, y, z))) {
                         return true;
                     }
                 }
                 return false;
+            }
+
+            private boolean canJump(int x, int y, int z) {
+                BlockPos over = new BlockPos(x, y + 2, z);
+                return bot.level().getBlockState(over).getCollisionShape(bot.level(), over).isEmpty();
             }
 
             @Override
@@ -91,6 +97,18 @@ public final class PortalTask extends Task {
             missing.add("only " + food + " food (" + FOOD + " is safe)");
         }
         return missing;
+    }
+
+    /** Whether going there means going through: a portal is no place to stand. */
+    static boolean leadsInto(AiPlayer bot, BlockPos to) {
+        for (int up = -1; up <= 1; up++) {
+            BlockState state = bot.level().isLoaded(to) ? bot.level().getBlockState(to.above(up))
+                : Blocks.AIR.defaultBlockState();
+            if (state.is(Blocks.END_PORTAL) || up == 0 && state.is(Blocks.NETHER_PORTAL)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isPortal(BlockPos pos) {
@@ -130,6 +148,11 @@ public final class PortalTask extends Task {
         };
     }
 
+    private boolean isOpen(BlockPos pos) {
+        BlockPos above = pos.above();
+        return isPortal(above) || this.from.getBlockState(above).getCollisionShape(this.from, above).isEmpty();
+    }
+
     private Status stepIn() {
         if (++this.ticks > LIMIT) {
             return this.failed("nothing happened in the portal");
@@ -139,8 +162,11 @@ public final class PortalTask extends Task {
             actions.stopAll();
             return Status.RUNNING;
         }
-        BlockPos in = this.portal.getFirst();
-        for (BlockPos pos : this.portal) {
+        // Not one with something on top: that may be the very block it stands on.
+        List<BlockPos> uncovered = this.portal.stream().filter(this::isOpen).toList();
+        List<BlockPos> ways = uncovered.isEmpty() ? this.portal : uncovered;
+        BlockPos in = ways.getFirst();
+        for (BlockPos pos : ways) {
             if (pos.distToCenterSqr(this.bot.position()) < in.distToCenterSqr(this.bot.position())) {
                 in = pos;
             }

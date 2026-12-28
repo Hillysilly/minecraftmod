@@ -31,6 +31,10 @@ public final class Pathfinder {
     /** Positions looked at before settling for the best so far. */
     private static final int MAX_NODES = 30_000;
     private static final int SAFE_FALL = 3;
+    /** Furthest it drops when well, if there is no better way: that costs three health. */
+    private static final int HARD_FALL = 6;
+    /** Ticks it takes to heal one, about. */
+    private static final double HEAL = 60.0;
     /** Furthest it drops into water. */
     private static final int WATER_FALL = 20;
     /** Ticks closer to the goal a partial path has to get to be worth walking. */
@@ -115,6 +119,10 @@ public final class Pathfinder {
     /** Whether it can swim straight up to air from where it starts, and so has to be able to all the way. */
     private final boolean airAbove;
 
+    private int furthest = SAFE_FALL;
+    private Foes foes = Foes.NONE;
+    private int most = MAX_NODES;
+
     public Pathfinder(Terrain terrain, BlockPos start, Goal goal, PathOptions options, int blocks) {
         this.terrain = terrain;
         this.footing = new Footing(terrain);
@@ -129,11 +137,33 @@ public final class Pathfinder {
         this.open.add(new Open(this.start, this.start.toGo));
     }
 
+    /** Has it keep away from these. */
+    public Pathfinder avoiding(Foes foes) {
+        this.foes = foes;
+        return this;
+    }
+
+    /** Settles for the best so far after this many positions. */
+    public Pathfinder atMost(int nodes) {
+        this.most = nodes;
+        return this;
+    }
+
+    /** Lets it drop further than is free, taking a little harm. */
+    public Pathfinder fallingHard(boolean hard) {
+        this.furthest = hard ? HARD_FALL : SAFE_FALL;
+        return this;
+    }
+
+    private double fallen(int down) {
+        return down > this.furthest ? NO : 2.0 + down * 2.0 + Math.max(0, down - SAFE_FALL) * HEAL;
+    }
+
     /** Looks at up to this many more positions. True once finished, when {@link #path} has the answer. */
     public boolean run(int budget) {
         while (!this.finished && budget-- > 0) {
             Open next = this.open.poll();
-            if (next == null || this.looked >= MAX_NODES) {
+            if (next == null || this.looked >= this.most) {
                 this.settle();
                 break;
             }
@@ -224,12 +254,14 @@ public final class Pathfinder {
     private double edge(Node node) {
         if (node.edge < 0.0) {
             node.edge = 0.0;
+            double foes = this.foes.isEmpty() ? 0.0 : this.foes.cost(node.x, node.y, node.z);
             for (int[] side : SIDES) {
                 if (this.footing.deadly(node.x + side[0], node.y, node.z + side[1])) {
                     node.edge = EDGE;
                     break;
                 }
             }
+            node.edge += foes;
         }
         return node.edge;
     }
@@ -317,16 +349,12 @@ public final class Pathfinder {
                 return;
             }
             if (cell.kind() == Kind.LOW) {
-                if (down <= SAFE_FALL) {
-                    this.reach(n, nx, y, nz, Move.FALL, cost + 2.0 + down * 2.0);
-                }
+                this.reach(n, nx, y, nz, Move.FALL, cost + this.fallen(down));
                 return;
             }
             if (cell.floor()) {
                 // It lands on top of this one, so its feet end up in the block above.
-                if (down - 1 <= SAFE_FALL) {
-                    this.reach(n, nx, y + 1, nz, Move.FALL, cost + 2.0 + (down - 1) * 2.0);
-                }
+                this.reach(n, nx, y + 1, nz, Move.FALL, cost + this.fallen(down - 1));
                 return;
             }
             if (cell.kind() != Kind.OPEN) {

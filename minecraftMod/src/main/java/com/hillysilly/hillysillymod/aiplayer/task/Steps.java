@@ -3,6 +3,7 @@ package com.hillysilly.hillysillymod.aiplayer.task;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.hillysilly.hillysillymod.aiplayer.AiMemory;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
@@ -37,8 +38,10 @@ import java.util.Set;
 public final class Steps {
     /** Every order there is; each is also a tool of the same name. */
     public static final Set<String> ALL = Set.of("goto", "follow", "mine_pattern", "mine_blocks", "collect_items",
-        "attack", "retreat", "place_block", "use_item", "craft", "smelt", "open_container", "enter_portal", "explore",
+        "attack", "retreat", "shelter", "place_block", "use_item", "craft", "smelt", "open_container", "enter_portal", "explore",
         "drop_items", "equip", "eat", "wait", "say", "run_script");
+
+    private static final int MAX_NESTING = 8;
 
     private Steps() {
     }
@@ -55,10 +58,13 @@ public final class Steps {
                 whole(step, "count", 1, 1, 1024), whole(step, "radius", 24, 1, 48));
             case "collect_items" -> new CollectTask(bot, number(step, "radius", 16.0, 1.0, 48.0),
                 PathOptions.ANYTHING);
-            case "attack"
+            case "attack" -> attack(bot, step);
+            case "attack_living"
  -> new AttackTask(bot, strings(step, "targets").stream().map(Targets::parse).toList(),
-                number(step, "radius", 32.0, 1.0, 96.0), whole(step, "count", 0, 0, 1000));
+                number(step, "radius", strings(step, "targets").stream().anyMatch(name -> name.startsWith("#")) ? 96.0 : 32.0,
+                    1.0, 96.0), whole(step, "count", 0, 0, 1000));
             case "retreat" -> new RetreatTask(bot, number(step, "distance", 24.0, 8.0, 64.0));
+            case "shelter" -> new ShelterTask(bot);
             case "place_block" -> new PlaceTask(bot, required(step, "block"), position(bot, step, "x", "y", "z"));
             case "use_item" -> use(bot, step);
             case "craft" -> new CraftTask(bot, new ItemFilter(required(step, "item")), whole(step, "count", 1, 1, 640));
@@ -86,6 +92,32 @@ public final class Steps {
 
     // ---- orders with more to them ---------------------------------------------
 
+    /** An end crystal is a thing, not a creature, and hitting one by hand blows up in its face: those get shot. */
+    private static Task attack(AiPlayer bot, JsonObject step) {
+        List<String> targets = strings(step, "targets");
+        List<String> others = targets.stream().filter(name -> !name.contains("crystal")).toList();
+        JsonObject living = step.deepCopy();
+        living.addProperty("do", "attack_living");
+        if (others.size() == targets.size()) {
+            return parse(bot, living);
+        }
+        JsonObject shoot = new JsonObject();
+        shoot.addProperty("do", "use_item");
+        shoot.addProperty("item", "bow");
+        shoot.addProperty("target", "end_crystal");
+        shoot.addProperty("times", 64);
+        if (others.isEmpty()) {
+            return parse(bot, shoot);
+        }
+        shoot.addProperty("or_continue", true);
+        JsonArray names = new JsonArray();
+        others.forEach(names::add);
+        living.add("targets", names);
+        JsonArray steps = wrap(shoot);
+        steps.add(living);
+        return new ScriptTask(bot, ScriptTask.UNNAMED, steps, Map.of());
+    }
+
     private static Task go(AiPlayer bot, JsonObject step) {
         boolean dig = !step.has("dig") || step.get("dig").getAsBoolean();
         PathOptions options = dig ? PathOptions.ANYTHING : PathOptions.WALK_ONLY;
@@ -97,6 +129,9 @@ public final class Steps {
         }
         if (step.has("y")) {
             BlockPos to = position(bot, step, "x", "y", "z");
+            if (range <= 1.0 && PortalTask.leadsInto(bot, to)) {
+                return new PortalTask(bot, false);
+            }
             return new GotoTask(bot, Goal.near(to, range), options, to.toShortString());
         }
         int x = coordinate(step, "x", bot.getX());
@@ -184,20 +219,35 @@ public final class Steps {
     }
 
     private static Task script(AiPlayer bot, JsonObject step) {
+        if (bot.nesting >= MAX_NESTING) {
+            throw new BadStep("scripts are running scripts more than " + MAX_NESTING + " deep; does one run itself?");
+        }
         Map<String, JsonElement> arguments = new HashMap<>();
         if (step.has("args") && step.get("args").isJsonObject()) {
             step.getAsJsonObject("args").entrySet().forEach(e -> arguments.put(e.getKey(), e.getValue()));
         }
+        if (step.has("resume") && step.get("resume").getAsBoolean()) {
+            if (bot.unfinished == null) {
+                throw new BadStep("there is no script to go on with; none has failed or been cut short in this life "
+                    + "(one written as code always starts over)");
+            }
+            return new ScriptTask(bot, bot.unfinished);
+        }
         if (step.has("steps")) {
-            return new ScriptTask(bot, text(step, "name", "unnamed"), steps(step), arguments);
+            return new ScriptTask(bot, text(step, "name", ScriptTask.UNNAMED), steps(step), arguments);
+        }
+        if (step.has("code")) {
+            return new CodeTask(bot, text(step, "name", ScriptTask.UNNAMED), Code.parse(required(step, "code")),
+                arguments);
         }
         String name = required(step, "name");
-        JsonArray saved = bot.agent().memory().script(name);
+        AiMemory.Script saved = bot.agent().memory().script(name);
         if (saved == null) {
             throw new BadStep("there is no script called \"" + name + "\"; there are: "
                 + String.join(", ", bot.agent().memory().scriptNames()));
         }
-        return new ScriptTask(bot, name, saved, arguments);
+        return saved.isCode() ? new CodeTask(bot, name, Code.parse(saved.code()), arguments)
+            : new ScriptTask(bot, name, saved.steps(), arguments);
     }
 
     private static JsonArray wrap(JsonObject step) {

@@ -15,7 +15,7 @@ Every tool each model has, the mining patterns, and how Claude automates a job w
 | `set_goal_status` | both | marks a goal |
 | `set_goals`, `set_plan` | strategist | replaces the goals or the plan |
 | `save_note` | both | remembers a fact (at most 40) |
-| `save_script`, `script_help` | both | saves a script (at most 40); explains the format |
+| `save_script`, `script_help` | both | saves a script (at most 40); explains the format, or shows a saved one. Only the strategist is offered [code](#code) |
 | `ask_strategist` | operator | asks for a new plan |
 | `set_tactics` | operator | how it fights: [fighting](fighting-and-reflexes.md) |
 | `stop` | operator | drops the task and the queue |
@@ -39,7 +39,7 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | `craft` | `item`, `count` (1): makes the in-between items and the crafting table too |
 | `smelt` | `item` (what goes in or what comes out), `count` (all): makes a furnace, finds fuel, waits |
 | `open_container` | `x` `y` `z`, `take`, `put` (neither: take everything) |
-| `enter_portal` | goes through the nearest lit portal, Nether or End; for the Nether it first wants gold armour, 64 blocks and 8 food, unless `anyway` |
+| `enter_portal` (or `goto` onto a portal block) | goes through the nearest lit portal, Nether or End; for the Nether it first wants gold armour, 64 blocks and 8 food, unless `anyway` |
 | `explore` | `find`, `direction`, `distance` (256): one way until it sees a block, creature, structure or biome |
 | `drop_items` | `item`, `keep` (0): it leaves what it threw out alone for a minute |
 | `equip` | `item`, or `armor` for the best armour it has |
@@ -63,7 +63,8 @@ steel, beds, levers, bows, ender eyes, bartering and filling an End portal all g
 | `look` | up, down, a compass direction or `ahead`, for things used into the air |
 | `hold`, `times` | seconds to hold the button; how often |
 
-It walks to where it can click, and reports **what changed**: the block before and after, what is in
+It walks to where it can click. With `block` it goes on to the next one when it can't get at the nearest, and digs
+to one only when it can walk to none. Asked to fill a bucket it already has full, it is done. It reports **what changed**: the block before and after, what is in
 hand now, what the game wrote on screen, and which way something thrown flew. Claude works out the
 rest, such as where a stronghold must be from two thrown eyes.
 
@@ -105,11 +106,59 @@ A script is a list of orders that runs without asking Claude in between. It can 
 - `"^3"` is 3 from where the **script** began, and `"~3"` is 3 from where it stands when the **step**
   begins. To build something, use `^`: it walks about while building.
 - A step that fails ends the script, unless it has `"or_continue": true`.
+- `run_script` with `"resume": true` goes on with the script that last failed or was cut short, from that step
+  and with the same `^`. A few steps run without a name to put things right don't take its place.
+- Placing cobblestone or the like where there is solid rock already counts as done.
 - Limits: 5,000 steps in a run, loops 8 deep.
 - Every AI player starts with the scripts in `src/main/resources/hillysilly_aiplayer/scripts.json`,
   written in this same format. A script it saves under the same name replaces the ready-made one.
-  `cast_portal` builds a Nether portal from a lava pool with two buckets, so no diamonds are needed;
-  `shelter` digs a hole, closes it overhead and waits out the night, with bare hands.
-- Both models write scripts, and a new one can be run at once: it is data, so nothing restarts. To try
+  `cast_portal` builds a Nether portal from a lava pool with two buckets, so no diamonds are needed.
+- Both models write scripts as steps, and a new one can be run at once: it is data, so nothing restarts. To try
   one by hand:
   `/aiplayer do Scout {"do":"run_script","name":"gallery","args":{"depth":12}}`
+
+## Code
+
+A script can also be code, with `while`, `if` and `else`. This is how Sonnet decides the tactics of a fight: a model
+answers in seconds, and the body plays the code twenty times a second.
+
+```
+whenever (in_cloud()) leave_cloud();
+whenever (threat()) fight(threat());
+
+while (exists("ender_dragon")) {
+  if (landed("ender_dragon")) hit("ender_dragon");
+  else if (can_see("ender_dragon")) shoot("ender_dragon");
+  else wait();
+}
+done("the dragon is dead");
+```
+
+- **In order.** It goes from top to bottom. An action (`shoot`, `goto`) runs to its end before the next line.
+- **`whenever` breaks in.** Its condition is looked at every tick, whatever is being done. Dodging can't wait for its
+  turn in a loop. The first one written goes first, and what was interrupted goes on afterwards.
+- **Checks and actions.** A check answers at once and goes into conditions. An action takes time: a fight move, or
+  any of the orders above.
+- **An action that fails ends nothing.** `let ok = shoot(...)` or `worked()` tells. After 30 seconds of nothing but
+  failures the script fails by itself.
+- **Mistakes are found when it is saved**, with the line and what would be right.
+- **Saving code that is being run swaps it in at once**, so Sonnet can change tactics in the middle of a fight.
+
+The language is written up in `src/main/resources/hillysilly_aiplayer/code.md`, which is what `script_help` gives
+Sonnet. Change it there when a check or move changes.
+
+| Class | Does |
+| --- | --- |
+| `Code` | takes the text apart, and says what is wrong with it |
+| `CodeTask` | plays it, up to the next action each tick |
+| `Senses` | the checks: a new one is one line |
+| `Moves` | the fight moves |
+
+**Safe by construction.** Code can only call the checks, the moves and the orders: there is no way from it to Java,
+files or the network. A loop with no action in it goes round once a tick, at most 500 statements run in a tick, and
+lists and text have a largest size, so no code can hang the server.
+
+**Not there:** functions (use `run_script`), `for`, and `resume` after a failure: code always starts over.
+
+The ready-made script `dragon` is the whole dragon fight as code. `attack ["ender_dragon"]` is still the hand-written
+one: [how they compare](testing-and-roadmap.md#the-dragon-fought-by-code).

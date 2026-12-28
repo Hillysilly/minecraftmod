@@ -58,6 +58,21 @@ On by default; `/aiplayer human NAME false` turns it off. `/player` bots never h
 Within two blocks of a deadly drop it goes back to exact steps and an exact camera. Placing blocks, getting out
 of lava and catching itself are always exact and instant, so those still look like a machine.
 
+## Small things that got it stuck
+
+- Before pillaring it stands within 0.15 blocks of the middle. At 0.2 its shoulder is under the next block, and
+  it can't jump.
+- Standing in a mushroom or another plant that a block doesn't replace, it breaks the plant first.
+- Swimming level under water it holds its depth, or it ends up against the ceiling above the way through.
+- Bobbing in water counts as afloat for the time digging takes, or it gave up on blocks too soon.
+- It goes up into a portal only from where there is room overhead to jump.
+- `explore` for animals, trees or villages goes up to the open first, the nearest way, and not through the caves.
+
+## Drops
+
+Up to 3 blocks cost nothing extra. Drops of 4 to 6 are taken at a price, and only above 14 health. A fall of 18 or
+more onto solid ground counts as deadly, like lava or the void.
+
 ## Limits
 
 - It does not open doors, climb ladders or use boats. A goal deep under water fails with "there is no
@@ -65,8 +80,34 @@ of lava and catching itself are always exact and instant, so those still look li
 - Bridging and pillaring need cheap blocks in its inventory.
 - As in Baritone, a search does not account for the blocks its own path will change.
 
+## Monsters on the way
+
+It goes round monsters rather than stopping for each of them. Two things do that, for orders that are only about
+getting somewhere (`goto`, `explore`, and those in a script); a fight walks straight up to its target.
+
+- **The detour.** `Foes` is a snapshot of the eight nearest monsters, with the danger of each by distance from
+  `Danger`. The search pays for walking near them, so a new path keeps clear by itself. When one comes to stand on
+  the path that is being walked, a short search (4,000 positions at most) looks for a way round it and back.
+- **The push.** Every tick, monsters close by bend the way it walks: back and to the side of one ahead, away from
+  one behind. It works on any ground. It looks up to two blocks along the bent way first. If that would come within
+  a block of lava or a deadly drop, it tries the other side, and otherwise there is no push at all.
+
+**When there is no way round** (`AiPlayer.onTheWay`): the first time it backs off 16 blocks, since they may follow
+and leave the way clear. After that it fights if it can win, and backs off again if it can't. After four times the
+order fails and says who is in the way. Backing off never leads past the monster: with its back to the wall it fights.
+
+**At the end of the way**, within 8 blocks, whatever is there gets killed, or backed away from if it can't win.
+Hit on the way it fights back, except against archers far off: walking on is the best way out of their range.
+Calm endermen and piglins are left alone.
+
 ## Edges
 
 A drop into lava or the void is not the same as any other: there is no second try. `Footing` finds them,
 and three things use it. Walking beside one costs extra, bridging over one costs three times as much, and
 a fight that starts within two blocks of one is first moved to firm ground.
+
+**The last word** (`AiPlayer.beforeMoving`). Fighting within two blocks of such a drop, every tick ends with a look at
+where the keys and its momentum are taking it. If that is over the edge, it sneaks back to firm ground instead, and
+it doesn't jump there. Without this the push was not what burned it: letting go of sneak between two blows was.
+
+It never mines the block it stands on when only a deadly drop is below, and stops when the floor ahead of it is gone.

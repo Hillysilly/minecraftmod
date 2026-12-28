@@ -46,6 +46,24 @@ public final class AiMemory {
     public static final class Script {
         String description = "";
         JsonArray steps = new JsonArray();
+        /** Instead of steps: see {@code Code}. */
+        @Nullable String code;
+
+        public boolean isCode() {
+            return this.code != null && !this.code.isBlank();
+        }
+
+        public String code() {
+            return this.code == null ? "" : this.code;
+        }
+
+        public JsonArray steps() {
+            return this.steps;
+        }
+
+        public String description() {
+            return this.description;
+        }
     }
 
     /** What is in the file. */
@@ -59,7 +77,7 @@ public final class AiMemory {
     }
 
     /** Where it comes back to life. */
-    record Home(String dimension, double x, double y, double z) {
+    record Home(String dimension, double x, double y, double z, boolean bed) {
     }
 
     @Nullable Home home() {
@@ -182,9 +200,8 @@ public final class AiMemory {
         return null;
     }
 
-    public @Nullable JsonArray script(String name) {
-        Script script = this.saved.scripts.getOrDefault(name, READY_MADE.get(name));
-        return script == null ? null : script.steps;
+    public @Nullable Script script(String name) {
+        return this.saved.scripts.getOrDefault(name, READY_MADE.get(name));
     }
 
     public List<String> scriptNames() {
@@ -193,9 +210,9 @@ public final class AiMemory {
         return List.copyOf(names);
     }
 
-    /** No steps deletes it. Null, or what is wrong. */
-    @Nullable String saveScript(String name, String description, JsonArray steps) {
-        if (steps.isEmpty()) {
+    /** Neither steps nor code deletes it. Null, or what is wrong. */
+    @Nullable String saveScript(String name, String description, JsonArray steps, String code) {
+        if (steps.isEmpty() && code.isBlank()) {
             this.saved.scripts.remove(name);
         } else if (this.saved.scripts.size() >= MAX_SCRIPTS && !this.saved.scripts.containsKey(name)) {
             return "there are already " + MAX_SCRIPTS + " scripts; delete one first";
@@ -203,6 +220,7 @@ public final class AiMemory {
             Script script = new Script();
             script.description = description;
             script.steps = steps;
+            script.code = code.isBlank() ? null : code;
             this.saved.scripts.put(name, script);
         }
         this.changed();
@@ -232,7 +250,8 @@ public final class AiMemory {
         scripts.putAll(this.saved.scripts);
         out.append("\nScripts:");
         scripts.forEach((name, script) ->
-            out.append("\n  ").append(name).append(": ").append(script.description));
+            out.append("\n  ").append(name).append(script.isCode() ? " (code)" : "").append(": ")
+                .append(script.description));
         return out.toString();
     }
 }

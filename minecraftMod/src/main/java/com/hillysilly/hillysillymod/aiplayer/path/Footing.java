@@ -11,8 +11,8 @@ import org.jspecify.annotations.Nullable;
  * into the void, or too deep to live through.
  */
 public final class Footing {
-    /** Deeper than this counts as no bottom at all. */
-    private static final int DEEP = 40;
+    /** Falling further than this kills, or as good as: 23 does at full health, and it seldom has that in a fight. */
+    private static final int DEEP = 18;
 
     private final Terrain terrain;
     private final Long2BooleanOpenHashMap known = new Long2BooleanOpenHashMap();
@@ -23,26 +23,23 @@ public final class Footing {
 
     /** Whether something let go of here would die. */
     public boolean deadly(int x, int y, int z) {
-        int bottom = y;
+        long key = BlockPos.asLong(x, y, z);
+        if (this.known.containsKey(key)) {
+            return this.known.get(key);
+        }
         boolean deadly = true;
-        for (; y - bottom < DEEP; bottom--) {
-            long key = BlockPos.asLong(x, bottom, z);
-            if (this.known.containsKey(key)) {
-                deadly = this.known.get(key);
-                break;
-            }
+        for (int bottom = y; y - bottom < DEEP; bottom--) {
             Cell cell = this.terrain.at(x, bottom, z);
             if (cell.kind() == Kind.UNKNOWN && bottom == y) {
                 deadly = false; // not loaded; below the world is another matter
                 break;
             }
-            if (cell.floor()
- || cell.kind() == Kind.WATER || cell.kind() == Kind.DANGER) {
+            if (cell.floor() || cell.kind() == Kind.WATER || cell.kind() == Kind.DANGER) {
                 deadly = cell.kind() == Kind.DANGER;
                 break;
             }
         }
-        this.known.put(BlockPos.asLong(x, y, z), deadly);
+        this.known.put(key, deadly);
         return deadly;
     }
 

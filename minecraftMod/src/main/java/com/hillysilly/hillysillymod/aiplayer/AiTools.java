@@ -7,6 +7,7 @@ import com.hillysilly.hillysillymod.aiplayer.claude.McpServer;
 import com.hillysilly.hillysillymod.aiplayer.claude.McpServer.Result;
 import com.hillysilly.hillysillymod.aiplayer.task.BadStep;
 import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
+import com.hillysilly.hillysillymod.aiplayer.task.Code;
 import com.hillysilly.hillysillymod.aiplayer.task.Pattern;
 import com.hillysilly.hillysillymod.aiplayer.task.Steps;
 import com.hillysilly.hillysillymod.aiplayer.task.Task;
@@ -24,6 +25,10 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +59,16 @@ final class AiTools implements McpServer.ToolBox {
     private final AiAgent agent;
     private final Role role;
 
+    private static final String CODE_HELP = codeHelp();
+
+    private static String codeHelp() {
+        try (InputStream in = AiTools.class.getResourceAsStream("/hillysilly_aiplayer/code.md")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     AiTools(AiAgent agent, Role role) {
         this.agent = agent;
         this.role = role;
@@ -82,20 +97,28 @@ final class AiTools implements McpServer.ToolBox {
     }
 
     /** Notes and scripts, which both write: the operator for what it is doing, the strategist for what will come up. */
-    private static void scripting(JsonArray tools) {
+    private static void scripting(JsonArray tools, boolean mayCode) {
         tools.add(tool("save_note", "Remember a fact worth keeping: where home, a mine, a portal or a village is, which "
             + "way an eye flew. Empty text forgets it.", text("key!", "a short name"), text("text!", "the fact")));
-        JsonObject steps = property("array", "steps!",
+        JsonObject steps = property("array", mayCode ? "steps" : "steps!",
             "Each step is an order as an object: {\"do\": \"mine_pattern\", \"pattern\": \"tunnel\", \"length\": 8}. "
                 + "Also {\"do\": \"repeat\", \"times\": 5, \"steps\": [...]}. Coordinates: \"^3\" is 3 from where the "
                 + "script began, which is what building something needs; \"~3\" is 3 from where you stand when that "
                 + "step starts. \"$name\" is an argument given to run_script. \"or_continue\": true lets a step fail "
                 + "without ending the script. An empty list deletes the script.");
         steps.add("items", type("object"));
-        tools.add(tool("save_script", "Save a script, to run by name with run_script. For anything done more than "
-            + "once: a mining pattern, a portal frame, a bucket trick, a farm round.", text("name!", "short_name"),
-            text("description!", "what it does and which arguments it takes"), steps));
-        tools.add(tool("script_help", "Every step a script can use, with its arguments."));
+        String what = "Save a script, to run by name with run_script. For anything done more than "
+            + "once: a mining pattern, a portal frame, a bucket trick, a farm round.";
+        JsonObject name = text("name!", "short_name");
+        JsonObject description = text("description!", "what it does and which arguments it takes");
+        tools.add(mayCode ? tool("save_script", what + " Give either steps, for a fixed list of orders, or code, when "
+                + "it depends on what happens: above all, how to fight something. Saving code that is being run swaps it "
+                + "in at once.", name, description, steps,
+            text("code", "while, if and else, in the language script_help explains. Checked as it is saved"))
+            : tool("save_script", what, name, description, steps));
+        tools.add(tool("script_help", mayCode ? "How to write code, with every check and move there is, and every order "
+            + "with its arguments. Or, given a name, what that script says." : "Every step a script can use, with its "
+            + "arguments. Or, given a name, what that script says.", text("name", "a saved script")));
     }
 
     private void planning(JsonArray tools) {
@@ -105,12 +128,12 @@ final class AiTools implements McpServer.ToolBox {
             text("status!", "open, active, done, or blocked: why")));
         tools.add(tool("set_plan", "Replace the plan the operator works from. It sees this, the goals, the notes and "
             + "the script names, and nothing else you write.", text("plan!", "short, concrete next steps")));
-        scripting(tools);
+        scripting(tools, true);
     }
 
     private void acting(JsonArray tools) {
         orders().forEach(tools::add);
-        scripting(tools);
+        scripting(tools, false);
         tools.add(tool("stop", "Drop the current task and everything queued."));
         tools.add(tool("set_tactics", "How you fight, from now on and in the fight you are in. Only give what "
                 + "should change.",
@@ -164,8 +187,11 @@ final class AiTools implements McpServer.ToolBox {
         orders.add(order("attack", "Fight through a list of targets, most important kind first. Gets to them, fights "
                 + "with your tactics, uses your best weapon and armour by itself.",
             strings("targets!", "#id, a kind like zombie, a player's name, or hostile for any monster"),
-            number("count", "how many to kill; default all"), number("radius", "how far to look; default 32")));
+            number("count", "how many to kill; default all"), number("radius", "how far to look; default 32, or 96 for a #id")));
         orders.add(order("retreat", "Run from everything that is after you.", number("distance", "default 24")));
+        orders.add(order("shelter", "Dig in: finds dry ground close by, digs a hole three deep, closes it overhead and stays "
+                + "until morning (by day: until healed). Safe from everything, and takes nothing but your hands. Order it "
+                + "once, before anything is close, and leave it; any new order ends it."));
         orders.add(order("place_block", "Put one block down, against something already there.",
             text("block!", "an item you carry, like torch"), place("x!"), place("y!"), place("z!")));
         orders.add(order("use_item", "Right-click with any item, the way a player would: how everything without a "
@@ -211,7 +237,9 @@ final class AiTools implements McpServer.ToolBox {
         JsonObject steps = property("array", "steps", "instead of a saved one: the steps themselves");
         steps.add("items", type("object"));
         orders.add(order("run_script", "Run a saved script, or a list of steps right here.",
-            text("name", "a saved script"), property("object", "args", "its arguments"), steps));
+            text("name", "a saved script"), property("object", "args", "its arguments"), steps,
+            flag("resume", "go on with the script that last failed or was cut short, from the step it stopped at, "
+                + "instead of starting one")));
         return orders;
     }
 
@@ -237,6 +265,7 @@ final class AiTools implements McpServer.ToolBox {
     private Result run(String tool, JsonObject arguments) {
         Result result = this.carryOut(tool, arguments);
         this.agent.box().note(this.role.name().toLowerCase(Locale.ROOT), tool + " " + arguments + " -> " + result.text());
+        this.agent.talk().tool(this.role, tool, arguments, result.error(), result.text());
         return result;
     }
 
@@ -298,28 +327,66 @@ final class AiTools implements McpServer.ToolBox {
                 arguments.has("text") ? arguments.get("text").getAsString() : ""), "Noted.");
             case "save_script" -> this.saveScript(arguments);
             case "script_help" -> {
+                if (arguments.has("name") && !arguments.get("name").getAsString().isBlank()) {
+                    yield this.showScript(arguments.get("name").getAsString());
+                }
                 JsonArray orders = new JsonArray();
                 orders().forEach(orders::add);
                 // Only for scripts: as a tool, the operator takes it for "let the task finish", which it ends.
                 orders.add(tool("wait", "Do nothing for a while.", number("seconds!", "at most 600")));
-                yield Result.ok(orders.toString());
+                yield Result.ok((this.role == Role.STRATEGIST ? CODE_HELP + "\n\nThe orders, for steps and for code:\n"
+                    : "") + orders);
             }
             default -> null;
         };
     }
 
     private Result saveScript(JsonObject arguments) {
+        String code = arguments.has("code") && !arguments.get("code").isJsonNull()
+            ? arguments.get("code").getAsString() : "";
+        if (!code.isBlank()) {
+            return this.saveCode(string(arguments, "name"), arguments, code);
+        }
         JsonElement steps = arguments.get("steps");
         if (steps == null || !steps.isJsonArray()) {
-            return Result.problem("\"steps\" has to be a list.");
+            return Result.problem("Give either \"steps\", a list, or \"code\", a text.");
         }
         String unknown = unknownStep(steps.getAsJsonArray());
         if (unknown != null) {
             return Result.problem("Not saved: " + unknown);
         }
         return orProblem(this.agent.memory().saveScript(string(arguments, "name"),
-            arguments.has("description") ? arguments.get("description").getAsString() : "", steps.getAsJsonArray()),
-            "Saved.");
+            arguments.has("description") ? arguments.get("description").getAsString() : "", steps.getAsJsonArray(),
+            ""), "Saved.");
+    }
+
+    /** Code is read through now, while whoever wrote it can still fix it, and swapped in at once if it is being run. */
+    private Result saveCode(String name, JsonObject arguments, String code) {
+        try {
+            Code.parse(code);
+        } catch (BadStep e) {
+            return Result.problem("Not saved: " + e.getMessage());
+        }
+        AiMemory memory = this.agent.memory();
+        AiMemory.Script old = memory.script(name);
+        String problem = memory.saveScript(name, arguments.has("description")
+            ? arguments.get("description").getAsString() : old == null ? "" : old.description(), new JsonArray(), code);
+        if (problem != null) {
+            return Result.problem(problem);
+        }
+        AiPlayer bot = this.agent.body();
+        if (bot != null && bot.swapCode(name, Code.parse(code))) {
+            return Result.ok("Saved. It was being run, so the new code has taken over, from the start.");
+        }
+        return Result.ok("Saved. It runs with run_script(name).");
+    }
+
+    /** One script as it was written, to improve on. */
+    private Result showScript(String name) {
+        AiMemory.Script script = this.agent.memory().script(name);
+        return script == null ? Result.problem("There is no script called " + name + ".")
+            : Result.ok(name + ": " + script.description() + "\n"
+                + (script.isCode() ? script.code() : script.steps().toString()));
     }
 
     /** Checks the names of the steps now, while whoever wrote them can still fix it. */

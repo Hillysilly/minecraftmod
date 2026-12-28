@@ -247,6 +247,7 @@ public class FakePlayer extends ServerPlayer {
             if (this.brain != null && !this.brain.tick()) {
                 this.brain = null;
             }
+            this.beforeMoving();
             this.actions.tick();
         }
         super.tick();
@@ -254,6 +255,10 @@ public class FakePlayer extends ServerPlayer {
         // none that ticks, so it does its own, then tells the chunk map.
         this.doTick();
         this.level().getChunkSource().move(this);
+    }
+
+    /** Everything has had its say about this tick's keys, and they are about to be pressed: the last chance to object. */
+    protected void beforeMoving() {
     }
 
     /** Fights this target (or, with null, the nearest player, again and again) until told to stop. */
