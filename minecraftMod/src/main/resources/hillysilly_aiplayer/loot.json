@@ -1,0 +1,22 @@
+{
+  "village": "hay bales first (one is 9 wheat, 3 bread: food for days), then beds, crops, and the chest in the smithy (iron, bread, now and then diamonds or iron armour); toolsmith's and armourer's houses have chests too. Leave the iron golem alone and don't hit villagers",
+  "ruined_portal": "a chest beside the frame, often gold armour (one piece keeps piglins calm), flint and steel, golden apples; also gold blocks and obsidian lying about, which can finish a portal. No monsters of its own",
+  "shipwreck": "up to three chests: treasure (iron, gold, emeralds, diamonds) in the stern below, supplies (food, leather armour) in the bow, a map to buried treasure in the stern above. On land goto works, under water dive for each chest",
+  "buried_treasure": "one chest under sand or gravel, by a map's cross: always a heart of the sea, mostly iron and gold, often diamonds",
+  "ocean_ruin": "little for the trouble, and drowned about",
+  "mineshaft": "chests stand in minecarts on the rails: iron, gold, diamonds, golden apples, bread; rails and wood besides, and much ore bare in the walls. Cave spiders' poison round cobwebs with a spawner: keep out of those bits",
+  "desert_pyramid": "four chests in a hidden room straight below the middle of the floor (the blue block), about 12 down: gold, iron, diamonds, golden apples. A pressure plate in the middle of that room sets off TNT: dig down beside the middle, along a wall, and break the plate before anything else",
+  "jungle_pyramid": "two chests on the lowest floor: one at the end of a corridor with tripwires that shoot arrows (break the string), one behind the wall with three levers (dig through)",
+  "igloo": "a cellar under the carpet, if it has one: a chest with a golden apple",
+  "swamp_hut": "nothing but a witch: leave it",
+  "pillager_outpost": "a chest at the very top: crossbow, arrows, iron, crops. A crowd of pillagers that keeps coming back: only in iron with a shield, or not at all",
+  "fortress": "chests at corners of the covered corridors: diamonds, gold, iron, obsidian, saddles; nether wart by the stairs. What you come for is the blaze spawner, on an open platform",
+  "bastion_remnant": "the treasure is always low down: in the kind with a big hollow hall, chests and gold blocks stand on the platform at the bottom over lava, past a magma cube spawner, with diamond gear, netherite and gold. Elsewhere single chests in the ramparts. Opening a chest or mining gold turns every piglin that sees it on you, gold armour or not, and brutes always attack: wall them off or kill them one at a time first, with blocks and a way out. The best loot there is, and the most deaths: only in iron with a shield and food",
+  "stronghold": "chests in the corridors' ends, the store room and the libraries (books): iron gear, bread, apples, ender pearls. The portal room has a silverfish spawner: break that first",
+  "monument": "gold blocks in the core; guardians make it not worth it",
+  "mansion": "a long way off and full of illagers; not worth the trip",
+  "ancient_city": "good chests (diamond leggings, golden apples), but noise calls a warden, which nobody fights: sneak or stay away",
+  "trial_chambers": "chests and pots with food and arrows in the corridors; the good vaults need keys from beating the spawners",
+  "end_city": "two chests at the top of the tower and more in the ship: diamond gear, often enchanted; the elytra is in the ship",
+  "nether_fossil": "bones, no chest"
+}

@@ -17,6 +17,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -72,6 +73,18 @@ public final class Sight {
 
     /** A structure it has seen some of. */
     public record Place(String name, BoundingBox box) {
+        /** Whether it is set down on the ground or the sea floor as it is built, so that the height given for it means nothing. */
+        boolean settles() {
+            return this.name.startsWith("shipwreck") || this.name.startsWith("ocean_ruin") || this.name.startsWith("buried")
+                || this.name.startsWith("igloo") || this.name.startsWith("ruined_portal");
+        }
+
+        /** Where to look for what is in it. */
+        public BoundingBox around(ServerLevel level) {
+            BoundingBox near = this.box.inflatedBy(3);
+            return this.settles() ? new BoundingBox(near.minX(), level.getMinY(), near.minZ(), near.maxX(), level.getMaxY(),
+                near.maxZ()) : near;
+        }
     }
 
     private final Map<ResourceKey<Level>, LongLinkedOpenHashSet> blocks = new HashMap<>();
@@ -118,7 +131,7 @@ public final class Sight {
             || state.is(BlockTags.BEDS) || state.is(Blocks.CRAFTING_TABLE) || state.is(Blocks.LAVA)
             || state.is(Blocks.OBSIDIAN) || state.is(Blocks.NETHER_PORTAL)
             || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_PORTAL_FRAME) || state.is(Blocks.GILDED_BLACKSTONE)
-            || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON) || state.is(Blocks.HAY_BLOCK);
+            || state.is(Blocks.GOLD_BLOCK) || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON) || state.is(Blocks.HAY_BLOCK);
     }
 
     private static boolean isOre(BlockState state) {
@@ -193,6 +206,12 @@ public final class Sight {
                 }
             }
         }
+    }
+
+    /** The chests and barrels it has seen in there, nearest first. */
+    public List<BlockPos> containers(AiPlayer bot, BoundingBox in) {
+        return this.remembered(bot, state -> state.getBlock() instanceof ChestBlock && !state.is(Blocks.ENDER_CHEST)
+            || state.is(Blocks.BARREL)).stream().filter(in::isInside).toList();
     }
 
     /** The end portal frames it has seen that are this near. */

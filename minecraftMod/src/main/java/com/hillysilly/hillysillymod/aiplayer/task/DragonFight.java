@@ -36,12 +36,14 @@ final class DragonFight {
     private static final double REACH = 3.0;
     /** How far from the middle it waits for the dragon to come down. */
     private static final double WAIT = 14.0;
+    /** Nearer than this it would be standing where the dragon lands and swings its head round. */
+    private static final double CLEAR = 9.0;
     /**
      * How far in front of its head it stands: head and neck hurt whatever comes within a block of them, and the wings push off
      * whatever is beside the body. Right ahead, a step from the head, neither does, and the sword still reaches.
      */
-    private static final double NEAREST = 2.2;
-    private static final double FARTHEST = 2.8;
+    private static final double NEAREST = 2.6;
+    private static final double FARTHEST = 3.0;
     private static final double TOUCHES = 1.2;
     /** Where the breath falls, seen from the head, how far one stays off its middle, and the ticks of roaring before it. */
     private static final double BREATH = 2.5;
@@ -163,17 +165,10 @@ final class DragonFight {
     }
 
     private void strike() {
-        holdSword(this.bot);
+        Kit.holdHeaviest(this.bot);
         Entity part = this.dragon.head;
         Vec3 eyes = this.bot.getEyePosition();
-        if (part.getBoundingBox().distanceToSqr(eyes) > REACH * REACH) {
-            // Not the head, then: anything in reach is better than nothing.
-            for (Entity other : this.dragon.getSubEntities()) {
-                if (other.getBoundingBox().distanceToSqr(eyes) <= REACH * REACH) {
-                    part = other;
-                }
-            }
-        }
+        // Only ever the head: anywhere else a blow does a quarter, and the next one takes a second to charge.
         if (part.getBoundingBox().distanceToSqr(eyes) <= REACH * REACH
             && this.bot.getAttackStrengthScale(0.5F) >= 1.0F) {
             this.bot.actions.lookAt(part.getBoundingBox().getCenter());
@@ -308,9 +303,15 @@ final class DragonFight {
         BlockPos middle = this.ground(this.dragon.getFightOrigin().getX(), this.dragon.getFightOrigin().getZ());
         if (Math.hypot(this.bot.getX() - middle.getX(), this.bot.getZ() - middle.getZ()) > WAIT + 3.0) {
             this.walk(Goal.column(middle.getX(), middle.getZ(), WAIT), middle);
+        } else if (Math.hypot(this.bot.getX() - middle.getX(), this.bot.getZ() - middle.getZ()) < CLEAR
+            && this.straightOut(List.of(Vec3.atBottomCenterOf(middle))) instanceof Vec3 way) {
+            this.path = null;
+            this.bot.actions.walk(way.x, way.z, false);
+            Kit.holdHeaviest(this.bot);
         } else {
             this.bot.actions.stopAll();
             this.path = null;
+            Kit.holdHeaviest(this.bot); // charged by the time it lands
         }
     }
 

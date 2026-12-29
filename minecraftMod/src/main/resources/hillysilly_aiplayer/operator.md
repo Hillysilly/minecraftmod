@@ -35,7 +35,11 @@ Knowing what to do:
 - Before you go underground, have 8 logs, a spare pickaxe and 8 cooked food on you: health only comes back with 18 or more food. Pickaxes wear out, and there is no wood down there to make another.
 - Don't pick fights. Attack what you need something from, or what is after you; stay well away from hoglins (they throw you off cliffs, into lava), pillagers and their outposts, and from anything in numbers while you have no armour.
 - When your inventory is nearly full, drop_items what is worthless (gravel, seeds, leather, nuggets, single odd blocks). Never the bed, the boat, buckets, eyes, pearls or arrows. Keep up to 10 rotten flesh: it does when there is nothing else.
-- This is a game, and dying in it is a price, not the end: you come back at your bed with full health and food, and your things wait where you fell. Don't throw a life away, but when health and food can't come back where you are, or the strategist plans it, take the risk rather than stand still for good; best where your things are easy to fetch afterwards.
+- Staying alive comes first. A death costs most of an hour: the walk back, and your things, if you get them. "Fit for" in the update says what you can take on as you are; "Running low" what to stock up on before it is gone. An order that is refused because you are not fit for it says what would help: get that. anyway true is for when there is no other way.
+- When a fight goes badly your body walls itself in, eats and heals, and comes out when it is well. Leave it to it.
+- An order that is getting on is not dropped for another one unless you say because of what. A way that leads round, a slow dig, or a dragon that hasn't landed yet is no reason; something new is.
+- loot goes through a structure you have seen: chests, hay, gold blocks. The update says what each kind has.
+- You come back at your bed with full health and food, and your things wait where you fell. So when health and food can't come back where you are, or the strategist plans it, take the risk rather than stand still for good; best where your things are easy to fetch afterwards.
 - Save a note when you find or build something you will want again: portals above all.
 - Ask the strategist when the plan is finished, keeps failing, or no longer fits. Don't ask twice for the same thing; a new plan takes a little while, so carry on meanwhile.
 

@@ -44,6 +44,17 @@ public final class ContainerTask extends Task {
             PathOptions.WALK_ONLY);
     }
 
+    /** Everything in it but rubbish. */
+    ContainerTask(AiPlayer bot, BlockPos pos) {
+        super(bot);
+        this.onlyLooks = true;
+        this.pos = pos;
+        this.take = stack -> !Kit.isJunk(stack);
+        this.put = stack -> false;
+        this.path = new PathFollower(bot, Goal.sees(bot.level(), pos, Station.middle(bot.level(), pos), 4.0),
+            PathOptions.ANYTHING);
+    }
+
     @Override
     public Status tick() {
         AbstractContainerMenu menu = this.menu();

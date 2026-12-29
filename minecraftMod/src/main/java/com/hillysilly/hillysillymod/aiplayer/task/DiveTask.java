@@ -1,6 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import net.minecraft.core.BlockPos;
@@ -9,6 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -107,6 +109,13 @@ public final class DiveTask extends Task {
         return List.of();
     }
 
+    /** Whether it can stand where the way down ends. */
+    private boolean floor() {
+        BlockPos below = this.way.getLast().below();
+        return !below.equals(this.target)
+            && this.bot.level().getBlockState(below).isFaceSturdy(this.bot.level(), below, Direction.UP);
+    }
+
     private Status go(Stage stage) {
         this.stage = stage;
         this.waited = 0;
@@ -149,6 +158,18 @@ public final class DiveTask extends Task {
             if (this.way.size() > most) {
                 return this.failed("that is a dive of " + this.way.size() + " blocks, and one breath is good for " + most
                     + (most == FAR ? "; a potion of water_breathing makes it " + FAR_BREATHING : ""));
+            }
+            BlockState state = this.bot.level().getBlockState(this.target);
+            if (!(this.bot.level().getBlockEntity(this.target) instanceof Container) && !this.gills()) {
+                // Five times as slow with its head under water, and five times that again with nothing under its feet.
+                double needs = Kit.breakTicks(this.bot, state, state.getDestroySpeed(this.bot.level(), this.target))
+                    * (this.floor() ? 5.0 : 25.0);
+                double has = this.bot.getMaxAirSupply() - 2.0 * this.way.size() * PACE - SPARE;
+                if (needs > has) {
+                    return this.failed(String.format(java.util.Locale.ROOT, "digging that under water takes %.0f s with what it carries, "
+                        + "and a breath leaves %.0f s for it: trying again won't help, a better tool might. Get it on land instead",
+                        needs / 20.0, Math.max(0.0, has / 20.0)));
+                }
             }
             this.part = new GotoTask(this.bot, Goal.near(this.way.getFirst(), 1.5), PathOptions.WALK_ONLY, "the place to dive");
         }
@@ -228,8 +249,8 @@ public final class DiveTask extends Task {
         this.bot.actions.setForward(0.0F);
         this.bot.actions.setSprinting(false);
         if (this.part == null) {
-            // It floats where it is, rather than up and away.
-            Vec3 to = Vec3.atCenterOf(this.way.getLast()).subtract(this.bot.position().add(0.0, 0.5, 0.0));
+            // It floats where it is, rather than up and away; or stands there, if there is a floor.
+            Vec3 to = Vec3.atCenterOf(this.way.getLast()).subtract(this.bot.position().add(0.0, this.floor() ? 0.6 : 0.5, 0.0));
             this.bot.setDeltaMovement(to.scale(0.15));
         }
         if (!this.air()) {

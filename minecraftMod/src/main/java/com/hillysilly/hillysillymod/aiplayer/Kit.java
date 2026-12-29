@@ -209,7 +209,7 @@ public final class Kit {
     }
 
     /** Comes along with digging and is good for nothing it does. */
-    private static boolean isJunk(ItemStack stack) {
+    public static boolean isJunk(ItemStack stack) {
         return JUNK.contains(stack.getItem()) || stack.is(ItemTags.SAPLINGS);
     }
 
@@ -388,6 +388,24 @@ public final class Kit {
             if (damage > most) {
                 most = damage;
                 best = slot;
+            }
+        }
+        hold(bot, best);
+    }
+
+    /** What does most in one blow, an axe rather than a sword: for a target that is only now and then within reach. */
+    public static void holdHeaviest(AiPlayer bot) {
+        int best = -1;
+        double most = 1.0;
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (FightBrain.damagePerSecond(stack) > 0.0) {
+                double damage = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+                    .compute(Attributes.ATTACK_DAMAGE, 1.0, EquipmentSlot.MAINHAND);
+                if (damage > most) {
+                    most = damage;
+                    best = slot;
+                }
             }
         }
         hold(bot, best);

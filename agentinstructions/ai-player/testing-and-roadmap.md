@@ -100,6 +100,12 @@ them in the End, some of those on purpose, since there is no food there and a ne
 - It broke its own bed beside the portal, to come back on the surface, and came back 2000 blocks away.
 - Haiku broke off good orders because they looked wrong: a way that led away from the goal first, the dragon being in the air.
 
+**The dragon died at 17:13 on December 28**, after 11 hours 37 minutes of play and 22 deaths, 13 of them in the End. The last life took
+27 minutes: a stone axe and two stone pickaxes made at spawn, no armour, no bow, 2,080 blocks on foot, and three perches (92 to 89, to 53,
+to 0 health). The owner gave that plan. The two deaths before it were on trips for iron and lost gear that the fight
+didn't need. What changed during that life: the heaviest blow instead of the most damage a second (stone axe 9, stone sword 5), only ever at
+the head, and waiting 9 to 14 blocks from the fountain, since the dragon lands on whoever stands beside it.
+
 It was given hints all along, but no items and no teleports that day.
 
 What it still lacked after the first day: 7 more pearls for 12 eyes, the stronghold, the End. Food runs out on long trips in the Nether, and after a death
@@ -308,15 +314,19 @@ From the run of December 28:
 
 ## Not tried since the last changes
 
+`loot` in a bastion, a temple, a shipwreck or a real mineshaft. It has been through two villages (a chest, 35 hay bales) and has
+emptied a chest minecart that was put there.
+
 `build_portal`, throwing junk out by itself and walking past piglins have been run by hand, or for a few minutes at the
 end of the long run.
 
 ## Roadmap
 
 0. **Fights, next:** choke points to make a group come one at a time, then luring creepers into other monsters.
-1. **Staying alive between steps.** This is what stands between it and the dragon. Ideas: going to
-   shelter as a reflex at night without armour (it is an order now, `shelter`), not leaving on a long trip while hurt or without food,
-   a bed and a chest of spares early on, and fetching its things after a death with a plan for it.
+1. **The dragon from nothing, in under 5 hours, with fewer deaths each time**, down to none, and without coding the route. For that it has
+   [a sense of what it is fit for](fighting-and-reflexes.md#is-it-fit-for-that), walls itself in to heal, stocks up on the way and sticks to its
+   orders since December 28. To be measured in fresh worlds without hints: deaths, and the time to iron, the Nether, blaze rods, the
+   portal and the dragon. Only what goes wrong in more than one world gets fixed.
 2. **`ask` in scripts.** Conditions are there now, as [code](tools-and-scripts.md#code). What is missing is a
    way to stop and put a question to Haiku, with a time limit and an answer to fall back on. It is slow
    and costs a turn, so it is for what the checks can't express.

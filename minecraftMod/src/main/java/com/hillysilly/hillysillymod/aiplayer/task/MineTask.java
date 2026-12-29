@@ -2,6 +2,7 @@ package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
+import com.hillysilly.hillysillymod.aiplayer.Risk;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
@@ -106,6 +107,10 @@ public final class MineTask extends Task {
     private String nameInFront = "";
     /** Whether it goes through caves when there is nothing in sight, and where it has looked from. */
     private boolean caves;
+    /** Into caves whatever state it is in. */
+    private boolean anyway;
+    /** Why it kept out of them. */
+    private @Nullable String unfit;
     /** Plain rock, which is under the ground everywhere: with none in sight it digs down to it. */
     private boolean rock;
     private @Nullable MineTask down;
@@ -176,6 +181,11 @@ public final class MineTask extends Task {
         return task;
     }
 
+    public MineTask anyway(boolean anyway) {
+        this.anyway = anyway;
+        return this;
+    }
+
     @Override
     public Status tick() {
         if (this.fromHere != null) {
@@ -241,7 +251,10 @@ public final class MineTask extends Task {
                     return Status.RUNNING;
                 }
                 return this.finish(this.count <= 0 && !this.picky() ? "" : "no more in sight"
-                    + (!this.caves ? "" : this.looked.size() > 1 ? ", having looked through the caves in "
+                    + (!this.caves ? "" : this.unfit != null ? ", and it did not go looking through caves"
+                        + (this.looked.size() > 1 ? " any further" : "") + ": " + this.unfit + ". A strip mine of its own "
+                        + "(mine_pattern) is safe in any state; anyway true sends it into the caves all the same"
+                        : this.looked.size() > 1 ? ", having looked through the caves in "
                         + this.looked.size() + " places" : ", and there is no cave to walk into round here"));
             }
             if (this.toCave != null) {
@@ -397,6 +410,10 @@ public final class MineTask extends Task {
             return true; // and look
         }
         if (this.nextCave == null) {
+            this.unfit = this.anyway ? null : Risk.against(this.bot, Risk.cavesAt(this.bot.blockPosition()));
+            if (this.unfit != null) {
+                return false;
+            }
             if (this.looked.isEmpty()) {
                 this.looked.add(this.bot.blockPosition());
             }

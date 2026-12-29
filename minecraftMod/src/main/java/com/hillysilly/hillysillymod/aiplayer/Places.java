@@ -67,6 +67,11 @@ public final class Places {
         }
     }
 
+    /** Whether it has put this one down or been at it before. */
+    public boolean knows(AiPlayer bot, BlockPos pos) {
+        return this.here(bot).stream().anyMatch(place -> place.pos().equals(pos));
+    }
+
     /** The nearest of these that is worth walking to; null if there is none. */
     public @Nullable BlockPos nearest(AiPlayer bot, Block block, Set<BlockPos> not) {
         String what = name(block.defaultBlockState());

@@ -440,6 +440,17 @@ public final class AiAgent implements ClaudeSession.Listener {
         }
     }
 
+    /** A new plan is reason enough to drop what it was doing, for the first orders after it. */
+    void planned() {
+        this.plannedAt = this.server.getTickCount();
+    }
+
+    boolean freshPlan() {
+        return this.server.getTickCount() - this.plannedAt < 400;
+    }
+
+    private int plannedAt = -1000;
+
     /** Whether this very order failed a moment ago, about here, so that giving it again would do the same. */
     boolean justFailed(@Nullable Task task) {
         return task != null && task == this.failed && this.server.getTickCount() - this.failedAt < FAILED_TICKS

@@ -54,6 +54,8 @@ final class WorldUpdate {
     private static final int BLOCKS_AROUND = 16;
     private static final int BLOCKS_UP = 8;
     private static final double STRUCTURE_RANGE = 128.0;
+    /** As near as this, the update says what is worth having there. */
+    private static final double ABOUT = 64.0;
 
     private WorldUpdate() {
     }
@@ -65,6 +67,11 @@ final class WorldUpdate {
             out.append("NO FOOD: you carry nothing to eat").append(bot.getHealth() < bot.getMaxHealth() - 1.0F
                 ? ", and your health does not come back until you have eaten" : "")
                 .append(". Getting some comes before anything else that can wait\n");
+        }
+        out.append("Fit for: ").append(Risk.describe(bot)).append('\n');
+        String low = Risk.shortages(bot);
+        if (!low.isEmpty()) {
+            out.append("Running low: ").append(low).append('\n');
         }
         out.append("Place: ").append(place(bot)).append('\n');
         String activity = bot.activity();
@@ -312,8 +319,12 @@ final class WorldUpdate {
         for (Sight.Place place : bot.agent().sight().places(bot)) {
             BlockPos middle = place.box().getCenter();
             if (middle.closerThan(bot.blockPosition(), STRUCTURE_RANGE)) {
-                lines.add(place.name() + (place.box().isInside(bot.blockPosition()) ? " (you are in it)" : "")
-                    + " around " + middle.getX() + " " + middle.getY() + " " + middle.getZ());
+                lines.add(place.name() + (place.around(bot.level()).isInside(bot.blockPosition()) ? " (you are in it)" : "")
+                    + " around x=" + middle.getX() + " z=" + middle.getZ()
+                    // Of what lies on or under the ground the game only says at which height it was planned.
+                    + (place.settles() ? "" : ", y=" + place.box().minY() + " to " + place.box().maxY())
+                    + (middle.closerThan(bot.blockPosition(), ABOUT) && !Loot.about(place.name()).isEmpty()
+                        ? " (" + Loot.about(place.name()) + ")" : ""));
             }
         }
         return String.join("; ", lines);

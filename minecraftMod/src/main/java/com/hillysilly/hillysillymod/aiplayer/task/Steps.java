@@ -41,7 +41,7 @@ public final class Steps {
     /** Every order there is; each is also a tool of the same name. */
     public static final Set<String> ALL = Set.of("goto", "follow", "mine_pattern", "mine_blocks", "collect_items",
         "attack", "retreat", "shelter", "place_block", "use_item", "craft", "smelt", "open_container", "enter_portal", "explore",
-        "drop_items", "equip", "eat", "wait", "say", "run_script", "trade", "librarian", "enchant", "anvil", "brew", "farm", "breed", "sail", "ride", "dive");
+        "drop_items", "equip", "eat", "wait", "say", "run_script", "trade", "librarian", "enchant", "anvil", "brew", "farm", "breed", "sail", "ride", "dive", "loot");
 
     private static final int MAX_NESTING = 8;
 
@@ -58,7 +58,8 @@ public final class Steps {
             case "mine_pattern" -> MineTask.pattern(bot, () -> pattern(bot, step));
             case "mine_blocks" -> MineTask.kind(bot, !step.has("caves") || step.get("caves").getAsBoolean(),
                 new BlockFilter(strings(step, "blocks")),
-                whole(step, "count", 1, 1, 1024), whole(step, "radius", 24, 1, 48));
+                whole(step, "count", 1, 1, 1024), whole(step, "radius", 24, 1, 48))
+                .anyway(step.has("anyway") && step.get("anyway").getAsBoolean());
             case "collect_items" -> new CollectTask(bot, number(step, "radius", 16.0, 1.0, 48.0),
                 PathOptions.ANYTHING);
             case "attack" -> attack(bot, step);
@@ -76,6 +77,7 @@ public final class Steps {
                 !step.has("wait") || step.get("wait").getAsBoolean());
             case "open_container" -> new ContainerTask(bot, position(bot, step, "x", "y", "z"), items(step, "take"),
                 items(step, "put"));
+            case "loot" -> new LootTask(bot, text(step, "structure", ""), step.has("anyway") && step.get("anyway").getAsBoolean());
             case "enter_portal" -> new PortalTask(bot,
                 step.has("anyway") && step.get("anyway").getAsBoolean());
             case "explore" -> new ExploreTask(bot, strings(step, "find"), direction(bot, step),

@@ -2,6 +2,7 @@ package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
+import com.hillysilly.hillysillymod.aiplayer.Risk;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
@@ -90,7 +91,7 @@ public final class PortalTask extends Task {
         List<String> missing = new ArrayList<>();
         if (!PiglinAi.isWearingSafeArmor(this.bot)
                 && Kit.count(this.bot, stack -> stack.is(ItemTags.PIGLIN_SAFE_ARMOR)) == 0) {
-            missing.add("no gold armour, so every piglin attacks (one piece is enough)");
+            missing.add("it has no gold armour, so every piglin attacks (one piece is enough)");
         }
         int blocks = Kit.throwaways(this.bot);
         if (blocks < BLOCKS) {
@@ -99,6 +100,10 @@ public final class PortalTask extends Task {
         int food = Kit.count(this.bot, stack -> stack.has(DataComponents.FOOD));
         if (food < FOOD) {
             missing.add("only " + food + " food (" + FOOD + " is safe)");
+        }
+        String unfit = Risk.against(this.bot, Risk.Place.NETHER);
+        if (unfit != null) {
+            missing.add(unfit);
         }
         return missing;
     }
@@ -144,7 +149,7 @@ public final class PortalTask extends Task {
                 && this.from.getBlockState(this.portal.getFirst()).is(Blocks.NETHER_PORTAL)) {
             List<String> missing = this.missing();
             if (!missing.isEmpty()) {
-                return this.failed("not going to the Nether yet: it has " + String.join(", ", missing)
+                return this.failed("not going to the Nether yet: " + String.join(", ", missing)
                     + ". Those who went in like that mostly died within minutes, so get it first: 5 gold ingots make a helmet. "
                     + "Only if it can't be had anywhere, ask the strategist about going \"anyway\"");
             }

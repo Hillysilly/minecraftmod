@@ -142,6 +142,7 @@ final class Recipes {
     /** What it is like after making so many; null if there is no recipe at all. */
     private @Nullable Sim make(Item item, int count, Sim from, Set<Item> making) {
         Sim best = null;
+        boolean dyed = false;
         making.add(item);
         for (Recipe<?> recipe : this.byResult.getOrDefault(item, List.of())) {
             int each = result(recipe).getCount();
@@ -152,12 +153,27 @@ final class Recipes {
             }
             trial.batches.add(new Batch(recipe, item, times));
             trial.have.merge(item, times * each, Integer::sum);
-            if (best == null || trial.lacking() < best.lacking()) {
+            // "A bed takes another bed" is true, but no help to somebody without one.
+            boolean dyes = trial.lacking() > from.lacking() && recolours(recipe, item);
+            if (best == null || dyed && !dyes || trial.lacking() < best.lacking() && (dyed || !dyes)) {
                 best = trial;
+                dyed = dyes;
             }
         }
         making.remove(item);
         return best;
+    }
+
+    /** Whether it only turns the same thing in one colour into another. */
+    private static boolean recolours(Recipe<?> recipe, Item item) {
+        String kind = kind(item);
+        return recipe.placementInfo().ingredients().stream().anyMatch(ingredient -> ingredient.items()
+            .anyMatch(holder -> holder.value() != item && kind(holder.value()).equals(kind)));
+    }
+
+    private static String kind(Item item) {
+        String id = ItemFilter.id(item);
+        return id.substring(id.lastIndexOf('_') + 1);
     }
 
     /** Takes so many of an ingredient, making what is short if it can. */

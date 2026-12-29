@@ -41,6 +41,7 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | `craft` | `item`, `count` (1): makes the in-between items and the crafting table too |
 | `smelt` | `item` (what goes in or what comes out), `count` (all), `wait` (true in a script, false as a tool): makes a furnace, finds fuel; [cooks by itself](#no-standing-around) |
 | `open_container` | `x` `y` `z`, `take`, `put` (neither: take everything) |
+| `loot` | `structure` (the nearest), `anyway`: goes through a structure it has seen, see [looting](#looting) |
 | `enter_portal` (or `goto` onto a portal block) | goes through the nearest lit portal, Nether or End (`goto` walks up to one that is further off first); for the Nether it first wants gold armour, 64 blocks and 8 food, unless `anyway` |
 | `explore` | `find`, `direction`, `distance` (256): one way until it sees a block, creature, structure or biome. In the Nether with fewer than 40 blocks to build with it first digs until it has 48 |
 | `drop_items` | `item`, `keep` (0), `anyway`: of blocks to build with 64 always stay in the Nether and the End, 16 in the Overworld; it leaves what it threw out alone for five minutes. It refuses to part with what the way to the dragon needs (`Kit.needed`: eyes, pearls, blaze rods and powder, diamonds, arrows, the last bed, boat, bow, shield, bucket, sword and pickaxe) unless told `anyway`; an order that fails on a full pack names what is of least use in it (`Kit.full`) |
@@ -103,6 +104,22 @@ An order gets a tool of its own only when a click can't express it, as with menu
 
 A pattern without `x` and `z` starts where the bot stands when its turn comes, not where it stood when it was queued. At most 4,096 blocks each. Blocks that touch lava are skipped, and the report says how many. Tunnels,
 stairs and strip mines also take the ore they uncover in the walls.
+
+### Not dropping what is getting on
+
+A new order without `queue` is refused while the running one is still moving or digging, unless it says `because`: what has changed. So is `stop`.
+Exceptions: `retreat`, `shelter`, `eat`, `equip`, an `attack` while something is after it, and the first 20 seconds after a new plan. Haiku used to
+break off good walks because they led away from the goal first.
+
+### Looting
+
+`loot` (`LootTask`) walks a structure room by room (roofed spots at least 6 blocks apart, then the open ones), opens each chest it comes to see
+and breaks chest minecarts, and takes all but rubbish. When short of food it takes hay bales, and gold blocks otherwise. It never opens a chest it has used before, nor one
+outside a structure, which may be somebody's. Buried and sunken chests it does not find by itself.
+
+What each kind of structure has, where in it, and what guards it is in `loot.json`, by the start of its id. The update adds that text to a
+structure within 64 blocks, so the models hear it when it matters. Whether to go is theirs to decide. What the chests hold was checked
+against the game's own loot tables (26.2).
 
 ### No standing around
 

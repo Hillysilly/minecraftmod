@@ -35,6 +35,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -138,7 +139,8 @@ final class AiTools implements McpServer.ToolBox {
     private void acting(JsonArray tools) {
         orders().forEach(tools::add);
         scripting(tools, false);
-        tools.add(tool("stop", "Drop the current task and everything queued."));
+        tools.add(tool("stop", "Drop the current task and everything queued.",
+            text("because", "what has changed; needed while the task is still getting on")));
         tools.add(tool("set_tactics", "How you fight, from now on and in the fight you are in. Only give what "
                 + "should change.",
             text("skill", "easy, normal or hard: reactions and aim"),
@@ -177,7 +179,8 @@ final class AiTools implements McpServer.ToolBox {
             text("target", "instead of x/z: a player's name, or #id of a creature"),
             number("range", "how many blocks off still counts as there; default 1"),
 
-            flag("dig", "may change blocks on the way; default true")));
+            flag("dig", "may change blocks on the way; default true"),
+            flag("anyway", "a long way at night though you are not fit for it")));
         orders.add(order("follow", "Stay near somebody until told otherwise.",
             text("target!", "a player's name, or #id"), number("distance", "default 3")));
         orders.add(order("mine_blocks", "Mine so many of some kinds of block, whole veins and trees at a "
@@ -186,7 +189,8 @@ final class AiTools implements McpServer.ToolBox {
                 + "down to it. Lava against ore or obsidian it walls off by itself first, with 8 or more cobblestone.",
             strings("blocks!", "ids like iron_ore, or tags like #logs"), number("count", "how many; default 1"),
             number("radius", "how far to look; default 24, at most 48"),
-            flag("caves", "for ores: go looking through caves; default true")));
+            flag("caves", "for ores: go looking through caves; default true"),
+            flag("anyway", "into the caves though you are not fit for them")));
         orders.add(order("mine_pattern", "Mine a shape, then pick up the drops. At most " + Pattern.MAX_BLOCKS
                 + " blocks. Shapes: box (x1..z2); tunnel (length, width, height); stairs (to_y, up or down); strip "
                 + "(branch mine: length, branch, spacing); custom (offsets). All but box start where you stand, or at "
@@ -238,6 +242,11 @@ final class AiTools implements McpServer.ToolBox {
             place("x!"), place("y!"), place("z!"),
             strings("take", "item ids to take; if you give neither take nor put, everything"),
             strings("put", "item ids to leave in it")));
+        orders.add(order("loot", "Go through a structure you have seen, within 64 blocks: walks its rooms, opens every chest it "
+                + "comes to see (chests in minecarts too), takes all but rubbish, and hay bales and gold blocks along. The update "
+                + "says what each kind of structure has and where; what is buried or under water you go to yourself first.",
+            text("structure", "which kind, like village or shipwreck; default the nearest"),
+            flag("anyway", "into a bastion though you are not fit for it")));
         orders.add(order("enter_portal", "Go through the nearest lit portal, Nether or End, within 48 blocks. "
                 + "Checks first that you are packed for the Nether.",
             flag("anyway", "go to the Nether without what it says is missing")));
@@ -246,7 +255,8 @@ final class AiTools implements McpServer.ToolBox {
             strings("find!", "blocks (coal_ore, #logs, lava), creatures (cow, enderman), structures (village, "
                 + "fortress, stronghold) or biomes (plains); any one of them ends it"),
             text("direction", "north, south, east or west; default the way you face"),
-            number("distance", "blocks to go before giving up; default 256")));
+            number("distance", "blocks to go before giving up; default 256"),
+            flag("anyway", "at night though you are not fit for it")));
         orders.add(order("drop_items", "Throw items away to make room.", text("item!", "an item id"),
             number("keep", "how many to keep; default 0. Of blocks to build with it always keeps 64 in the Nether and 16 elsewhere"),
             flag("anyway", "even what the way to the dragon needs, such as your only bed; for giving it to somebody")));
@@ -374,6 +384,7 @@ final class AiTools implements McpServer.ToolBox {
             case "set_goal_status" -> this.goalStatus(arguments);
             case "set_plan" -> {
                 memory.setPlan(string(arguments, "plan"));
+                this.agent.planned();
                 yield Result.ok("The operator will see it with its next update.");
             }
             default -> Result.problem("There is no tool called " + tool + ".");
@@ -473,6 +484,26 @@ final class AiTools implements McpServer.ToolBox {
         return null;
     }
 
+    /** These may break into anything: they are about staying alive. */
+    private static final Set<String> URGENT = Set.of("retreat", "shelter", "eat", "equip", "say");
+    private static final double FAR = 48.0;
+
+    /** Why anybody with sense would not set out now, or null. The order can still insist. */
+    private @Nullable String unwise(AiPlayer bot, String tool, JsonObject step) {
+        if (step.has("anyway") && step.get("anyway").getAsBoolean() || !Risk.isNight(bot.level())) {
+            return null;
+        }
+        if (!bot.level().canSeeSky(bot.blockPosition()) && or(step, "y", 64.0) < 50.0) {
+            return null; // from one hole to another
+        }
+        boolean trip = tool.equals("explore") || tool.equals("goto")
+            && Math.hypot(or(step, "x", bot.getX()) - bot.getX(), or(step, "z", bot.getZ()) - bot.getZ()) > FAR;
+        String against = trip ? Risk.against(bot, Risk.Place.NIGHT) : null;
+        return against == null ? null : "Not started: it is night, and you are " + against + ". Use the night: shelter digs in "
+            + "and mines until morning, a bed skips it. If the way is underground, or it can't wait, give the order again with "
+            + "anyway true.";
+    }
+
     /** The last order given, so that giving it again doesn't start it over. */
     private @Nullable JsonObject lastOrder;
     private @Nullable Task lastTask;
@@ -488,6 +519,8 @@ final class AiTools implements McpServer.ToolBox {
             step.addProperty("do", tool);
             boolean queue = arguments.has("queue") && arguments.get("queue").getAsBoolean();
             step.remove("queue");
+            String because = optional(arguments, "because");
+            step.remove("because");
             if (tool.equals("smelt") && !step.has("wait")) {
                 step.addProperty("wait", false); // scripts count on having it when the step is over
             }
@@ -499,6 +532,19 @@ final class AiTools implements McpServer.ToolBox {
                     + ". It would only fail again, so do something about the reason, or something else.");
             }
             Task task = Steps.parse(bot, step);
+            String unwise = queue ? null : this.unwise(bot, tool, step);
+            if (unwise != null) {
+                return Result.problem(unwise);
+            }
+            if (!queue && because.isBlank() && !URGENT.contains(tool) && !this.agent.freshPlan()) {
+                Task going = bot.underWay();
+                if (going != null && !(tool.equals("attack") && bot.threat() != null)) {
+                    return Result.problem("Not started: you are in the middle of " + bot.doing() + ", and it is getting on. "
+                        + "Dropping it throws away what it has done so far. Give queue true to do this afterwards, or, if it "
+                        + "really has to go now, the same order again with because: what has changed. Slow, or going another "
+                        + "way than you would, is no reason.");
+                }
+            }
             if (queue) {
                 bot.enqueue(task);
             } else {
@@ -511,6 +557,10 @@ final class AiTools implements McpServer.ToolBox {
         }
         return switch (tool) {
             case "stop" -> {
+                if (bot.underWay() != null && optional(arguments, "because").isBlank() && !this.agent.freshPlan()) {
+                    yield Result.problem("Not stopped: " + bot.doing() + " is getting on. To drop it all the same, say because "
+                        + "of what.");
+                }
                 bot.dropOrders();
                 yield Result.ok("Stopped.");
 
@@ -674,6 +724,19 @@ final class AiTools implements McpServer.ToolBox {
         return problem == null ? Result.ok(otherwise) : Result.problem("Not done: " + problem + ".");
     }
 
+    private static String optional(JsonObject arguments, String key) {
+        return arguments.has(key) ? arguments.get(key).getAsString().strip() : "";
+    }
+
+    /** A coordinate, or where it stands for one that is left out or counted from there. */
+    private static double or(JsonObject step, String key, double here) {
+        try {
+            return step.has(key) ? step.get(key).getAsDouble() : here;
+        } catch (NumberFormatException e) {
+            return here; // "~5"
+        }
+    }
+
     private static String string(JsonObject arguments, String key) {
         if (!arguments.has(key) || arguments.get(key).getAsString().isBlank()) {
             throw new BadStep("\"" + key + "\" is missing");
@@ -727,9 +790,10 @@ final class AiTools implements McpServer.ToolBox {
     }
 
     private static JsonObject order(String name, String description, JsonObject... properties) {
-        JsonObject[] all = new JsonObject[properties.length + 1];
+        JsonObject[] all = new JsonObject[properties.length + 2];
         System.arraycopy(properties, 0, all, 0, properties.length);
         all[properties.length] = flag("queue", "do it after the current task instead of now");
+        all[properties.length + 1] = text("because", "only to break off a task that is getting on: what has changed");
         return tool(name, description, all);
     }
 

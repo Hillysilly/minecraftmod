@@ -11,6 +11,8 @@ import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import com.hillysilly.hillysillymod.aiplayer.task.AttackTask;
 
 import com.hillysilly.hillysillymod.aiplayer.task.BreatheTask;
+import com.hillysilly.hillysillymod.aiplayer.task.BunkerTask;
+import com.hillysilly.hillysillymod.aiplayer.task.ForageTask;
 import com.hillysilly.hillysillymod.aiplayer.task.Danger;
 import com.hillysilly.hillysillymod.aiplayer.task.DigOutTask;
 import com.hillysilly.hillysillymod.aiplayer.task.EatTask;
@@ -64,6 +66,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
@@ -97,8 +100,10 @@ public final class AiPlayer extends FakePlayer {
     private static final double ARCHER_RANGE = 14.0;
     /** Damage a second that makes something a weapon: a wooden sword has 6. */
     private static final double ARMED = 5.0;
-    /** Below this it thinks twice even with a sword in its hand. */
-    private static final float BADLY_HURT = 8.0F;
+    /** With this little there is no more fighting while there are blocks to hide behind. */
+    private static final float VERY_HURT = 6.0F;
+    /** Health it wants to have left after a fight it could as well leave alone. */
+    private static final float SPARE = 5.0F;
     /** How far it backs off from monsters it can't get past, and how often before it says so. */
     private static final double BACK_OFF = 16.0;
     private static final int MAX_BLOCKS = 4;
@@ -181,8 +186,8 @@ public final class AiPlayer extends FakePlayer {
         this.steadyItself();
         // Unless it is about them, orders wait until it has dealt with whoever is hitting it.
         LivingEntity threat = this.threat();
-        if (next instanceof RetreatTask || next instanceof ShelterTask
-            || next instanceof AttackTask attack && threat != null && attack.wants(threat)) {
+        if (!(this.reflex instanceof BunkerTask) && (next instanceof RetreatTask || next instanceof ShelterTask
+            || next instanceof AttackTask attack && threat != null && attack.wants(threat))) {
             this.stopTasks();
         } else {
             this.dropOrders();
@@ -201,7 +206,7 @@ public final class AiPlayer extends FakePlayer {
      */
     void dropOrders() {
         if (this.reflex instanceof BreatheTask || this.reflex instanceof EscapeTask
-            || this.reflex instanceof DigOutTask || this.reflex instanceof AttackTask && this.threat() != null) {
+            || this.reflex instanceof DigOutTask || this.reflex instanceof BunkerTask || this.reflex instanceof AttackTask && this.threat() != null) {
             this.queue.clear();
             this.task = null; // paused when the reflex began, so it has let go of everything already
         } else {
@@ -263,6 +268,14 @@ public final class AiPlayer extends FakePlayer {
             this.busyPos = this.position();
             this.busyAt = this.tickCount;
         }
+    }
+
+    /**
+     * What it was told to do and is getting on with, or null if that is over,
+     * stuck, or it is standing about: then a new order costs nothing.
+     */
+    @Nullable Task underWay() {
+        return this.task == null || this.reflex == null && this.tickCount - this.busyAt > 160 ? null : this.task;
     }
 
     /** What it is doing, for Claude and for {@code /aiplayer status}. */
@@ -340,6 +353,9 @@ public final class AiPlayer extends FakePlayer {
 
     /** Resting having done no good, not again before this. */
     private int restAt;
+    /** The same for walling itself in, and for going after an animal it comes past. */
+    private int bunkerAt;
+    private int forageAt;
 
     private void runTasks() {
         if (this.reflex != null) {
@@ -350,6 +366,13 @@ public final class AiPlayer extends FakePlayer {
             }
             if (status != Task.Status.RUNNING) {
                 this.agent.event("Reflex over: " + this.reflex.describe() + ": " + this.reflex.result());
+                if (this.reflex instanceof BunkerTask) {
+                    this.bunkerAt = this.tickCount + (status == Task.Status.DONE ? 200 : 100);
+                    this.standUntil = this.tickCount + 40;
+                }
+                if (this.reflex instanceof ForageTask) {
+                    this.forageAt = this.tickCount + (status == Task.Status.DONE ? 20 : 600);
+                }
                 if (this.reflex instanceof RetreatTask) {
                     this.standUntil = this.tickCount + 60; // cornered or not, no running in circles
                 }
@@ -456,7 +479,17 @@ public final class AiPlayer extends FakePlayer {
         }
         boolean cloud = LeaveCloudTask.needed(this);
         LivingEntity threat = this.threat();
+        if (this.reflex instanceof BunkerTask) {
+            return; // it sees to everything itself in there
+        }
         boolean running = this.reflex instanceof RetreatTask || this.task instanceof RetreatTask;
+        // What it can't get at may still shoot it, and what it can't see just now comes round the corner.
+        boolean hunted = threat != null || this.getHealth() < BunkerTask.HURT && this.hunted();
+        if (hunted && (running || this.getHealth() <= this.retreatBelow || this.getHealth() < VERY_HURT || this.outmatched())
+            && this.tickCount >= this.bunkerAt && (code == null || this.getHealth() <= this.retreatBelow) && BunkerTask.suits(this)) {
+            this.react(new BunkerTask(this));
+            return;
+        }
         PathFollower way = this.reflex == null && this.task != null ? this.task.travel() : null;
         if (way != null && this.onTheWay(way, threat)) {
             return;
@@ -478,7 +511,7 @@ public final class AiPlayer extends FakePlayer {
             && !(this.task instanceof EatTask)) {
             this.react(new EatTask(this));
         } else if (threat == null && !cloud && this.reflex == null && this.task != null && !this.isSleeping()
-            && this.brain() == null && this.tickCount >= this.restAt && RestTask.needed(this)
+            && this.brain() == null && this.tickCount >= this.restAt && RestTask.needed(this) && !this.hunted()
             && !(this.task instanceof EatTask) && !(this.task instanceof ShelterTask) && !running) {
             this.react(new RestTask(this));
         } else if (threat == null && !cloud && this.reflex == null && !this.isSleeping() && this.brain() == null
@@ -489,6 +522,12 @@ public final class AiPlayer extends FakePlayer {
                 cooked -> cooked.ready(this));
             if (batch != null) {
                 this.react(new FetchTask(this, batch));
+            } else if (!(this.task instanceof MineTask) && this.tickCount >= this.forageAt && !Risk.isNight(this.level())
+                && this.defend && !this.outmatched()) {
+                ForageTask chance = ForageTask.chance(this);
+                if (chance != null) {
+                    this.react(chance);
+                }
             }
         }
     }
@@ -541,7 +580,7 @@ public final class AiPlayer extends FakePlayer {
             return;
         }
         BlockPos feet = this.blockPosition();
-        if (!new Footing(new Terrain(this)).deadly(feet.getX(), feet.getY() - 1, feet.getZ())
+        if (!new Footing(new Terrain(this)).deadly(feet.getX(), feet.getY() - 1, feet.getZ()) && !this.fallsHard(feet)
             || !Kit.holdThrowaway(this)) {
             return;
         }
@@ -556,6 +595,23 @@ public final class AiPlayer extends FakePlayer {
                 }
             }
         }
+    }
+
+    /** Whether the ground is so far down that landing there costs it half of what it has left, or more; and no water to pour. */
+    private boolean fallsHard(BlockPos feet) {
+        if (this.getDeltaMovement().y > -0.1 || Kit.find(this, stack -> stack.is(Items.WATER_BUCKET)) >= 0
+            && this.level().dimension() != Level.NETHER) {
+            return false;
+        }
+        int drop = 0;
+        BlockPos.MutableBlockPos pos = feet.mutable();
+        while (drop < 24 && this.level().getBlockState(pos.move(Direction.DOWN)).getCollisionShape(this.level(), pos).isEmpty()) {
+            if (!this.level().getFluidState(pos).isEmpty()) {
+                return false;
+            }
+            drop++;
+        }
+        return drop + this.fallDistance - 3.0 >= Math.max(4.0, this.getHealth() * 0.5);
     }
 
     /** So many ticks of a person getting round to something. */
@@ -598,8 +654,10 @@ public final class AiPlayer extends FakePlayer {
     }
 
     /**
-     * Whether it would be dead before what is after it: with nothing but its
-     * fists (or a tool), or badly hurt. Otherwise it stands its ground.
+     * Whether it had better not see this fight through: going by what is after
+     * it, it would end dead, or with a sword in its hand nearly so. What it
+     * kills first does no more harm, so three of them are six times one, not
+     * nine.
      */
     private boolean outmatched() {
         double swing = 2.0;
@@ -607,17 +665,23 @@ public final class AiPlayer extends FakePlayer {
             // Half of what the weapon could do: there is getting to them, and the shield in between.
             swing = Math.max(swing, 0.5 * FightBrain.damagePerSecond(this.getInventory().getItem(slot)));
         }
-        if (swing >= 0.5 * ARMED && this.getHealth() > BADLY_HURT) {
-            return false;
-        }
         double seconds = 0.0;
         double harm = 0.0;
         for (Mob mob : this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(16.0),
-                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this && !this.ignored.has(mob))) {
+                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this
+                    && (!this.ignored.has(mob) || Danger.shoots(mob) && this.hasLineOfSight(mob)))
+            .stream().sorted(Comparator.comparingDouble(this::distanceToSqr)).toList()) {
             seconds += mob.getHealth() / swing;
-            harm += mob instanceof Creeper ? 1.5 : Danger.shoots(mob) ? 0.6 : 0.25;
+            harm += seconds * (mob instanceof Creeper ? 1.5 : Danger.shoots(mob) ? 0.6 : 0.25);
         }
-        return seconds * harm * (1.0 - 0.04 * Math.min(20, this.getArmorValue())) > this.getHealth();
+        double margin = swing >= 0.5 * ARMED ? SPARE : 0.0;
+        return harm * (1.0 - 0.04 * Math.min(20, this.getArmorValue())) > this.getHealth() - margin;
+    }
+
+    /** Whether anything near is after it, seen or not. */
+    private boolean hunted() {
+        return !this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(16.0),
+            mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this).isEmpty();
     }
 
     /** Breaks off a fight or a flight that is over nobody it minds any more. */

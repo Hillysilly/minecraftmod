@@ -39,7 +39,7 @@ Without, it fights with a sword. It holds the shield up to archers for 1.5 secon
 
 | Class | Against | How |
 | --- | --- | --- |
-| `DragonFight` | the Ender Dragon | arrows while it flies, sword to the head while it perches, and down from any pillar first. It stands in front of the head, as far off as the sword still reaches (head and neck hurt whatever is within a block of them), leaves when the dragon has roared for 1½ seconds, before the breath comes, and keeps out of its way while it lands and takes off. Every hit it takes is in the debug log with the dragon's phase and distance |
+| `DragonFight` | the Ender Dragon | arrows while it flies, the weapon with the heaviest blow (an axe rather than a sword) to the head and nothing but the head while it perches, and down from any pillar first. It waits 9 to 14 blocks from the fountain. It stands in front of the head, as far off as a blow still reaches (head and neck hurt whatever is within a block of them), leaves when the dragon has roared for 1½ seconds, before the breath comes, and keeps out of its way while it lands and takes off. Every hit it takes is in the debug log with the dragon's phase and distance |
 | `FlyerFight` | blazes, ghasts | shield up while a shot is coming or about to, arrows in between, sword for whichever is in reach |
 | `CrystalTask` | end crystals, without arrows | climbs up to three blocks beside one, puts a block in between and strikes over it. The blast comes from floor height, so that one block keeps all of it off |
 | `EndermanFight` | endermen | from a pillar four blocks high, where they can't reach it: it looks one in the eye to call it over, then hits its body from above |
@@ -113,8 +113,13 @@ These interrupt a task and give it back afterwards:
 
 - **Hits back** at what attacks it (`defend`), and at what is after it once it is dangerous from where it is, or
   within 14 blocks when it can shoot.
-- **Retreats** when health falls to `retreat_below`, if that is set. Also when it would be dead before what is after
-  it (`outmatched`): with nothing but its fists, or with 8 health or less. With no way out it digs.
+- **Retreats** when health falls to `retreat_below`, if that is set. Also when the fight would not end well (`outmatched`):
+  it adds up what each monster after it does until it is that one's turn to be killed, less armour, and wants 5 health left at the end
+  (with only its fists: to be alive). With no way out it digs.
+- **Walls itself in** (`BunkerTask`) instead of running when that happens below 14 health and nothing is within reach yet: a block on each
+  side of its legs and head and one on top, about ten in all. In there it eats and heals to 18, then digs out on the side away from
+  them. Not in the End, nor against endermen.
+- **Takes an animal it comes past** (`ForageTask`) on a walk by day, when it carries fewer than 6 meals, or a sheep when it has no bed.
 - **Lets go of a fight it can't get at.** After failing to reach something it doesn't hit back for 4 seconds, so
   that getting away, eating or an order gets its turn. A creeper within 7 blocks, or anything within 2.5, doesn't wait.
 - **Eats** when food is at 14 or less, or sooner when hurt, since only a full stomach heals (at 17 or less with any
@@ -142,6 +147,17 @@ These interrupt a task and give it back afterwards:
 A new order doesn't cancel the breathing, fire and digging-out reflexes, nor hitting back, unless the order is to
 retreat, to shelter or to attack that same creature. Haiku gives one every few seconds, and
 digging out from under a ceiling takes longer than that.
+
+## Is it fit for that?
+
+`Risk` puts a number on how much it can take: health plus meals (at most 8), stretched by armour, by 1.3 for a shield and by up to 1.3 for a
+weapon. Each kind of place has one for what it deals out: far outside at night 22, caves 22, below y=0 34, the Nether 60, the End 90. The
+numbers are guesses, set by hand from the deaths so far. They are used in three ways, and none of them picks the plan:
+
+- The update says `Fit for: ... NOT yet for: ...` and what would help, and `Running low:` for food, blocks, pickaxes, a sword and a bed.
+- `mine_blocks` doesn't go looking through caves it is not fit for, `goto` and `explore` don't set out more than 48 blocks at night, and
+  `enter_portal` and `loot` (of a bastion) check too. The answer says what is missing.
+- `anyway: true` overrules each of them. Scripts and `/aiplayer do` are not checked for the night.
 
 ## Shelter
 
