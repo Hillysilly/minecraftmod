@@ -80,7 +80,10 @@ public final class Steps {
             case "loot" -> new LootTask(bot, text(step, "structure", ""), step.has("anyway") && step.get("anyway").getAsBoolean());
             case "enter_portal" -> new PortalTask(bot,
                 step.has("anyway") && step.get("anyway").getAsBoolean());
-            case "explore" -> new ExploreTask(bot, strings(step, "find"), direction(bot, step),
+            case "explore" -> step.has("x") && step.has("z")
+                ? ExploreTask.towards(bot, strings(step, "find"), (int) Math.floor(coordinate(step, "x", bot.getX())),
+                    (int) Math.floor(coordinate(step, "z", bot.getZ())))
+                : new ExploreTask(bot, strings(step, "find"), direction(bot, step),
                 whole(step, "distance", 256, 16, 4096));
             case "drop_items" -> drop(bot, new ItemFilter(required(step, "item")), whole(step, "keep", 0, 0, 2304),
                 step.has("anyway") && step.get("anyway").getAsBoolean());

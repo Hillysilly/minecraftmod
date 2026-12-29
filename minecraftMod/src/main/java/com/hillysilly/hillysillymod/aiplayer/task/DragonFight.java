@@ -31,7 +31,7 @@ import java.util.List;
  * while it flies, if there are any, and the sword to its head (four times the
  * damage of anywhere else) when it sits down. Out of its breath either way.
  */
-final class DragonFight {
+public final class DragonFight {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double REACH = 3.0;
     /** How far from the middle it waits for the dragon to come down. */
@@ -51,6 +51,14 @@ final class DragonFight {
     private static final int ROAR = 30;
     /** It lands and takes off head first, through whatever stands there. */
     private static final double SWEEP = 6.0;
+    /** What a brush with its head does to somebody without armour, and what more a fall after it. */
+    private static final float BRUSH = 10.0F;
+    private static final float FALL = 3.0F;
+    /** Out of its way while it is hurt, and how well it wants to be before it goes on. */
+    private static final double APART = 26.0;
+    private static final float WELL = 18.0F;
+    /** Ticks without a scratch on the dragon after which something is wrong. */
+    private static final int STALE = 20 * 360;
     /** How far off a fireball is dodged. */
     private static final double FIREBALL = 48.0;
 
@@ -62,6 +70,10 @@ final class DragonFight {
 
     private @Nullable Vec3 fled;
     private float health;
+    private @Nullable EatTask eating;
+    private boolean mending;
+    private float weakest = Float.MAX_VALUE;
+    private int scratchedAt;
     private int roaring;
     private boolean shutIn;
     private BlockPos aimed = BlockPos.ZERO;
@@ -71,10 +83,75 @@ final class DragonFight {
     DragonFight(AiPlayer bot, EnderDragon dragon) {
         this.bot = bot;
         this.dragon = dragon;
+        this.scratchedAt = bot.tickCount;
+    }
+
+    /** Nothing has come of it for minutes, so somebody should think of something else. */
+    public boolean stale() {
+        return this.bot.tickCount - this.scratchedAt > STALE;
+    }
+
+    /** What the next brush with it would cost, armour reckoned in. */
+    private float brush() {
+        int armour = this.bot.getArmorValue();
+        return BRUSH * (1.0F - Math.clamp(armour - BRUSH / 2.0F, armour * 0.2F, 20.0F) / 25.0F) + FALL;
+    }
+
+    /** Eats and heals out of the dragon's way, when one more blow could be the last. True while it is at it. */
+    private boolean mends() {
+        if (this.eating != null) {
+            if (this.eating.tick() == Task.Status.RUNNING) {
+                return true;
+            }
+            this.stopEating();
+        }
+        int food = this.bot.getFoodData().getFoodLevel();
+        boolean fare = Kit.foodSlot(this.bot) >= 0;
+        boolean heals = food >= 18 || fare;
+        boolean before = this.mending;
+        this.mending = heals && this.bot.getHealth() < Math.min(WELL, this.bot.getMaxHealth())
+            && (this.mending || this.bot.getHealth() <= this.brush());
+        if (before != this.mending) {
+            this.path = null;
+        }
+        boolean sitting = this.dragon.getPhaseManager().getCurrentPhase().isSitting();
+        if (!this.mending && (sitting || food >= 18)) {
+            return false;
+        }
+        Vec3 middle = Vec3.atBottomCenterOf(this.dragon.getFightOrigin());
+        boolean clear = this.bot.position().subtract(middle).horizontalDistance() >= (this.mending ? APART - 4.0 : CLEAR);
+        if (clear && fare && (food < 18 || this.mending && food < 20) && this.bot.onGround()) {
+            this.path = null;
+            this.bot.actions.stopAll();
+            this.eating = new EatTask(this.bot);
+            return true;
+        }
+        if (!this.mending) {
+            return false;
+        }
+        if (clear) {
+            this.path = null;
+            this.bot.actions.stopAll();
+        } else {
+            this.walk(Goal.away(List.of(middle), APART), this.dragon.getFightOrigin());
+        }
+        return true;
+    }
+
+    private void stopEating() {
+        if (this.eating != null) {
+            this.eating.stop();
+            this.eating = null;
+            this.bot.actions.stopAll();
+        }
     }
 
     /** What hurt it, and where the dragon was then: the only way to tell afterwards what went wrong. */
     private void note() {
+        if (this.dragon.getHealth() < this.weakest) {
+            this.weakest = this.dragon.getHealth();
+            this.scratchedAt = this.bot.tickCount;
+        }
         float health = this.bot.getHealth();
         if (health < this.health) {
             Vec3 head = this.dragon.head.position();
@@ -102,11 +179,15 @@ final class DragonFight {
         }
         if (!breath.isEmpty()) {
             this.endShot();
+            this.stopEating();
             this.leave(breath);
             return;
         }
         this.fled = null;
         if (this.comeDown()) {
+            return;
+        }
+        if (this.shot == null && this.mends()) {
             return;
         }
         if (this.dragon.getPhaseManager().getCurrentPhase().isSitting()) {
@@ -141,6 +222,7 @@ final class DragonFight {
 
     void stop() {
         this.endShot();
+        this.stopEating();
         if (this.down != null) {
             this.down.stop();
             this.down = null;

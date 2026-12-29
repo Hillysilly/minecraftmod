@@ -2,6 +2,7 @@ package com.hillysilly.hillysillymod.aiplayer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
@@ -40,6 +41,12 @@ public final class Furnaces {
                 && !bot.level().getBlockState(this.pos).getValue(AbstractFurnaceBlock.LIT));
         }
 
+        /** Whether one of these is what is cooking in there, or has come out of it. */
+        public boolean holds(AiPlayer bot, Predicate<ItemStack> wanted) {
+            AbstractFurnaceBlockEntity furnace = this.furnace(bot);
+            return furnace != null && (wanted.test(furnace.getItem(0)) || wanted.test(furnace.getItem(2)));
+        }
+
         public boolean gone(AiPlayer bot) {
             return this.here(bot) && this.furnace(bot) == null;
         }
@@ -74,6 +81,28 @@ public final class Furnaces {
         for (Batch batch : this.batches) {
             if (batch.dimension() == bot.level().dimension() && batch.pos().equals(pos) && batch.furnace(bot) != null
                 && !batch.ready(bot)) {
+                return batch.describe(bot);
+            }
+        }
+        return null;
+    }
+
+    /** How long this one still takes, roughly; 0 when there is nothing to wait for, or no telling. */
+    public int secondsLeft(AiPlayer bot, BlockPos pos) {
+        for (Batch batch : this.batches) {
+            AbstractFurnaceBlockEntity furnace = batch.pos().equals(pos) ? batch.furnace(bot) : null;
+            if (furnace != null && !batch.ready(bot)) {
+                return furnace.getItem(0).getCount() * SECONDS_EACH;
+            }
+        }
+        return 0;
+    }
+
+    /** The food that is still cooking close by, in words; null when there is none. */
+    @Nullable String mealCooking(AiPlayer bot) {
+        for (Batch batch : this.batches) {
+            if ((batch.what().startsWith("cooked_") || batch.what().equals("baked_potato")) && batch.furnace(bot) != null
+                && !batch.ready(bot) && batch.pos().closerToCenterThan(bot.position(), 48.0)) {
                 return batch.describe(bot);
             }
         }

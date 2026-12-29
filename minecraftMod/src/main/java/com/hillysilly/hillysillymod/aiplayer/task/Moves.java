@@ -49,7 +49,7 @@ final class Moves {
         Map.entry("retreat", List.of("distance")), Map.entry("place_block", List.of("block", "x", "y", "z")),
         Map.entry("use_item", List.of("item")), Map.entry("craft", List.of("item", "count")),
         Map.entry("smelt", List.of("item", "count")), Map.entry("open_container", List.of("x", "y", "z")),
-        Map.entry("explore", List.of("find", "direction", "distance")), Map.entry("drop_items", List.of("item", "keep", "anyway")),
+        Map.entry("explore", List.of("find", "direction", "distance", "x", "z")), Map.entry("drop_items", List.of("item", "keep", "anyway")),
         Map.entry("trade", List.of("buy", "count")), Map.entry("librarian", List.of("books")),
         Map.entry("enchant", List.of("item")), Map.entry("anvil", List.of("item", "with")),
         Map.entry("brew", List.of("potion", "count")), Map.entry("farm", List.of("crop", "size")),

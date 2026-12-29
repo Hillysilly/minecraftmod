@@ -98,6 +98,8 @@ public final class AiMemory {
         List<Place> places = new ArrayList<>();
         /** Of the end portal: see {@link EndFrames}. */
         List<Place> frames = new ArrayList<>();
+        /** Patches of the Nether: see {@link Searched}. */
+        java.util.Set<String> searched = new java.util.TreeSet<>();
     }
 
     /** A crafting table, furnace, chest or bed that it put down or used: see {@link Places}. */
@@ -121,6 +123,16 @@ public final class AiMemory {
 
         BlockPos pos() {
             return new BlockPos(this.x, this.y, this.z);
+        }
+    }
+
+    java.util.Set<String> searched() {
+        return this.saved.searched;
+    }
+
+    void searched(List<String> patches) {
+        if (this.saved.searched.addAll(patches)) {
+            this.save();
         }
     }
 

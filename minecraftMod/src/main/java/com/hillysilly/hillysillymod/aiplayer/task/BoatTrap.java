@@ -5,6 +5,7 @@ import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.ItemTags;
@@ -16,10 +17,14 @@ import net.minecraft.world.entity.monster.piglin.PiglinBrute;
 import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 
 /**
  * An old trick: a boat takes aboard whatever stands right beside it, and a
@@ -48,8 +53,11 @@ final class BoatTrap {
     private static final int LATER = 300;
     private static final int PACKING = 100;
 
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     private final AiPlayer bot;
     private @Nullable AbstractBoat boat;
+    private boolean told = true;
     private @Nullable PathFollower path;
     private int waited;
     private int packing;
@@ -91,22 +99,31 @@ final class BoatTrap {
             double wrong = Math.abs(gap - nears - AIM) + Math.abs(nears) * 0.1; // straight at it, any change of pace counts
             double off = touching + gap;
             Vec3 spot = target.position().add(side.getStepX() * off, 0.0, side.getStepZ() * off);
-            if (wrong < least && this.free(spot)) {
+            Vec3 on = wrong < least ? this.landing(spot) : null;
+            if (on != null) {
                 least = wrong;
-                best = spot;
+                best = on;
             }
         }
         return best;
     }
 
-    private boolean free(Vec3 spot) {
-        AABB boat = AABB.ofSize(spot.add(0.0, 0.29, 0.0), BOAT, 0.56, BOAT);
+    /**
+     * What to click on to have it go down there; null if it can't. Roots and
+     * sprouts, which cover the floor of a warped forest, catch the click: the
+     * boat appears on top of them and drops from there.
+     */
+    private @Nullable Vec3 landing(Vec3 spot) {
+        Level level = this.bot.level();
         BlockPos floor = BlockPos.containing(spot.x, spot.y - 0.1, spot.z);
-        BlockHitResult seen = this.bot.level().clip(new ClipContext(this.bot.getEyePosition(),
-            spot.subtract(0.0, 0.01, 0.0), ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, this.bot));
-        return this.bot.getEyePosition().distanceTo(spot) < ARM && !boat.intersects(this.bot.getBoundingBox())
-            && this.bot.level().noCollision(boat) && seen.getBlockPos().equals(floor)
-            && this.bot.level().getBlockState(floor).isFaceSturdy(this.bot.level(), floor, Direction.UP);
+        VoxelShape plant = level.getBlockState(floor.above()).getShape(level, floor.above());
+        Vec3 on = plant.isEmpty() ? spot : new Vec3(spot.x, floor.getY() + 1.0 + plant.max(Direction.Axis.Y), spot.z);
+        AABB boat = AABB.ofSize(on.add(0.0, 0.29, 0.0), BOAT, 0.56, BOAT);
+        BlockHitResult seen = level.clip(new ClipContext(this.bot.getEyePosition(), on.subtract(0.0, 0.01, 0.0),
+            ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, this.bot));
+        return this.bot.getEyePosition().distanceTo(on) < ARM && !boat.intersects(this.bot.getBoundingBox())
+            && level.noCollision(boat) && seen.getType() == HitResult.Type.BLOCK && seen.getLocation().distanceToSqr(on) < 0.0016
+            && level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP) ? on : null;
     }
 
     /** False when there is nothing in it at the moment, and the fight goes on some other way. */
@@ -114,6 +131,7 @@ final class BoatTrap {
         if (target.getVehicle() instanceof AbstractBoat under) {
             this.boat = under;
             this.packing = 0;
+            this.tell("caught", target);
             if (this.othersClose(target)) {
                 this.halt();
                 return false; // this one can wait, it isn't going anywhere
@@ -122,6 +140,9 @@ final class BoatTrap {
             return true;
         }
         this.halt();
+        if (this.bot.tickCount > this.set + 10) {
+            this.tell("missed", target);
+        }
         if (this.boat != null && this.bot.tickCount < this.set + 4 && !this.othersClose(target)) {
             this.bot.stopFighting();
             this.bot.actions.setForward(0.0F);
@@ -168,6 +189,15 @@ final class BoatTrap {
         return true;
     }
 
+    /** What came of the last boat, once. */
+    private void tell(String what, Mob target) {
+        if (!this.told) {
+            this.told = true;
+            LOGGER.debug("{}: boat trap: {} {} at {} blocks", this.bot.getGameProfile().name(), what, target.getName().getString(),
+                String.format(java.util.Locale.ROOT, "%.1f", this.bot.distanceTo(target)));
+        }
+    }
+
     private boolean put(Vec3 spot) {
         Kit.hold(this.bot, Kit.find(this.bot, stack -> stack.is(ItemTags.BOATS)));
         this.bot.actions.stopAll();
@@ -178,6 +208,7 @@ final class BoatTrap {
         this.boat = this.bot.level().getEntitiesOfClass(AbstractBoat.class, new AABB(spot, spot).inflate(1.0)).stream()
             .findFirst().orElse(null);
         this.set = this.bot.tickCount;
+        this.told = false;
         return true;
     }
 

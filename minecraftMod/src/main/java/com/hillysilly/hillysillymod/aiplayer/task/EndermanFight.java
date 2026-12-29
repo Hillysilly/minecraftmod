@@ -2,6 +2,7 @@ package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
+import com.hillysilly.hillysillymod.aiplayer.path.Footing;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
@@ -42,6 +43,11 @@ public final class EndermanFight {
     private @Nullable BlockPos base;
     private @Nullable PathFollower climb;
     private @Nullable EatTask eating;
+    /** On a slope a hit takes it down much further than the pillar is high: it once fell ten blocks, into the next two hits. */
+    private static final int FLAT = 3;
+    private @Nullable PathFollower toSite;
+    private boolean sited;
+    private int siteUntil;
     private int tries;
     private int quiet;
     private boolean caught;
@@ -80,9 +86,29 @@ public final class EndermanFight {
             || this.bot.tickCount % 10 == 0 && !onlyEndermen(this.bot)) {
             return false;
         }
+        if (this.toSite != null) {
+            // No time for walks once one is coming.
+            if (this.bot.tickCount < this.siteUntil && nearestAngry(this.bot) > HEAD_START
+                && this.toSite.tick() == PathFollower.Status.MOVING) {
+                return true;
+            }
+            this.toSite.halt();
+            this.toSite = null;
+        }
         if (this.base == null || this.fallen()) {
             if (!this.bot.onGround()) {
                 return true;
+            }
+            if (!this.sited && nearestAngry(this.bot) > HEAD_START && !perched(this.bot, PathFollower.feet(this.bot))) {
+                this.sited = true;
+                Footing footing = new Footing(new Terrain(this.bot));
+                BlockPos feet = PathFollower.feet(this.bot);
+                BlockPos site = footing.isLevel(feet, FLAT) ? null : footing.levelGround(feet, 10, FLAT, HEIGHT + 2);
+                if (site != null) {
+                    this.toSite = new PathFollower(this.bot, Goal.near(site, 0.0), PathOptions.WALK_ONLY).bold();
+                    this.siteUntil = this.bot.tickCount + 160;
+                    return true;
+                }
             }
             this.tries++;
             this.base = PathFollower.feet(this.bot);
@@ -137,6 +163,9 @@ public final class EndermanFight {
     }
 
     void stop() {
+        if (this.toSite != null) {
+            this.toSite.halt();
+        }
         if (this.climb != null) {
             this.climb.halt();
         }

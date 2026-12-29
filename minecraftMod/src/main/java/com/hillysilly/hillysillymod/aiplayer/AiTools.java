@@ -8,6 +8,7 @@ import com.hillysilly.hillysillymod.aiplayer.claude.McpServer.Result;
 import com.hillysilly.hillysillymod.aiplayer.task.BadStep;
 import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
 import com.hillysilly.hillysillymod.aiplayer.task.Code;
+import com.hillysilly.hillysillymod.aiplayer.task.DragonFight;
 import com.hillysilly.hillysillymod.aiplayer.task.Pattern;
 import com.hillysilly.hillysillymod.aiplayer.task.Steps;
 import com.hillysilly.hillysillymod.aiplayer.task.Targets;
@@ -22,6 +23,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -180,7 +182,7 @@ final class AiTools implements McpServer.ToolBox {
             number("range", "how many blocks off still counts as there; default 1"),
 
             flag("dig", "may change blocks on the way; default true"),
-            flag("anyway", "a long way at night though you are not fit for it")));
+            flag("anyway", "a long way at night though you are not fit for it, or while your food is still cooking")));
         orders.add(order("follow", "Stay near somebody until told otherwise.",
             text("target!", "a player's name, or #id"), number("distance", "default 3")));
         orders.add(order("mine_blocks", "Mine so many of some kinds of block, whole veins and trees at a "
@@ -255,8 +257,9 @@ final class AiTools implements McpServer.ToolBox {
             strings("find!", "blocks (coal_ore, #logs, lava), creatures (cow, enderman), structures (village, "
                 + "fortress, stronghold) or biomes (plains); any one of them ends it"),
             text("direction", "north, south, east or west; default the way you face"),
+            place("x"), place("z (with x: explore towards there, in place of a direction and distance)", "z"),
             number("distance", "blocks to go before giving up; default 256"),
-            flag("anyway", "at night though you are not fit for it")));
+            flag("anyway", "at night though you are not fit for it, or while your food is still cooking")));
         orders.add(order("drop_items", "Throw items away to make room.", text("item!", "an item id"),
             number("keep", "how many to keep; default 0. Of blocks to build with it always keeps 64 in the Nether and 16 elsewhere"),
             flag("anyway", "even what the way to the dragon needs, such as your only bed; for giving it to somebody")));
@@ -490,18 +493,64 @@ final class AiTools implements McpServer.ToolBox {
 
     /** Why anybody with sense would not set out now, or null. The order can still insist. */
     private @Nullable String unwise(AiPlayer bot, String tool, JsonObject step) {
-        if (step.has("anyway") && step.get("anyway").getAsBoolean() || !Risk.isNight(bot.level())) {
+        if (step.has("anyway") && step.get("anyway").getAsBoolean()) {
+            return null;
+        }
+        boolean trip = tool.equals("explore") || tool.equals("goto")
+            && Math.hypot(or(step, "x", bot.getX()) - bot.getX(), or(step, "z", bot.getZ()) - bot.getZ()) > FAR;
+        String cooking = trip && Risk.meals(bot) < 6 ? this.agent.furnaces().mealCooking(bot) : null;
+        if (cooking != null) {
+            return "Not started: that is a long way, you carry little to eat, and your food is still cooking: " + cooking
+                + ". It stops cooking once you are 60 blocks off, and then you have to come back for it. Do something close by "
+                + "until it is done (craft, mine, gather wood), or, if it can't wait, give the order again with anyway true.";
+        }
+        if (!Risk.isNight(bot.level())) {
             return null;
         }
         if (!bot.level().canSeeSky(bot.blockPosition()) && or(step, "y", 64.0) < 50.0) {
             return null; // from one hole to another
         }
-        boolean trip = tool.equals("explore") || tool.equals("goto")
-            && Math.hypot(or(step, "x", bot.getX()) - bot.getX(), or(step, "z", bot.getZ()) - bot.getZ()) > FAR;
         String against = trip ? Risk.against(bot, Risk.Place.NIGHT) : null;
         return against == null ? null : "Not started: it is night, and you are " + against + ". Use the night: shelter digs in "
             + "and mines until morning, a bed skips it. If the way is underground, or it can't wait, give the order again with "
             + "anyway true.";
+    }
+
+    /** What takes the legs away from under the fight with the dragon. */
+    private static final Set<String> ELSEWHERE = Set.of("goto", "explore", "mine_blocks", "mine_pattern", "collect_items",
+        "retreat", "shelter", "place_block", "loot", "eat", "craft", "smelt", "open_container", "follow", "stop",
+        "use_item", "equip");
+
+    /** Why the fight with the dragon is not to be broken off, or null. */
+    private static @Nullable String fighting(AiPlayer bot, String tool) {
+        if (bot.dragonScript() && ELSEWHERE.contains(tool) && !tool.equals("stop")) {
+            return "Not done: your script dragon is fighting the dragon, and sees to the crystals, dodging, eating and healing by "
+                + "itself. Leave it running. If it has really gone wrong, stop it first and say because of what.";
+        }
+        DragonFight fight = bot.inDragonFight();
+        return fight == null || fight.stale() || !ELSEWHERE.contains(tool) ? null
+            : "Not done: you are in the fight with the dragon, and the body sees to all of it: where to stand (clear of the "
+                + "fountain, or the dragon lands on it), dodging, eating, healing out of its way, and the blows to its head when "
+                + "it perches. It can take minutes until it does. Leave it running. If nothing has come of it for six minutes, "
+                + "other orders are taken again.";
+    }
+
+    /** What would make this hunt much safer and is not there: said when it matters, since nobody remembers it from the instructions. */
+    private static String unprepared(AiPlayer bot, List<String> targets) {
+        int meals = Risk.meals(bot);
+        if (meals < 6 && targets.stream().anyMatch(target -> target.contains("blaze"))) {
+            return " Note: you carry " + meals + " meal" + (meals == 1 ? "" : "s") + ". One fireball costs about 8 health with the burning, and you heal on nothing less than "
+                + "18 food, so blazes by their spawner take 6 to 10 meals. Without them, stop after the few that are here and get food first: "
+                + "hoglins and their pork are the nearest in the Nether.";
+        }
+        if (targets.stream().noneMatch(target -> target.contains("enderman")) || Kit.count(bot, stack -> stack.is(ItemTags.BOATS)) > 0) {
+            return "";
+        }
+        int planks = Kit.count(bot, stack -> stack.is(ItemTags.PLANKS)) + 4 * Kit.count(bot, stack -> stack.is(ItemTags.LOGS));
+        return " Note: you carry no boat. With one, the body traps an enderman in it and hardly gets hurt; without, two of them can kill it. "
+            + (planks >= 5 ? "You have the wood, so make it first: order craft for one now with queue false and a because (5 planks of one kind, such as spruce_boat), "
+                + "and then this attack again with queue true. Queued behind the hunt, the boat comes too late to be of use."
+                : "It takes 5 planks of one kind.");
     }
 
     /** The last order given, so that giving it again doesn't start it over. */
@@ -531,6 +580,10 @@ final class AiTools implements McpServer.ToolBox {
                 return Result.problem("This very order failed here a moment ago: " + this.lastTask.result()
                     + ". It would only fail again, so do something about the reason, or something else.");
             }
+            String fighting = queue ? null : fighting(bot, tool);
+            if (fighting != null) {
+                return Result.problem(fighting);
+            }
             Task task = Steps.parse(bot, step);
             String unwise = queue ? null : this.unwise(bot, tool, step);
             if (unwise != null) {
@@ -553,10 +606,14 @@ final class AiTools implements McpServer.ToolBox {
             this.lastOrder = step;
             this.lastTask = task;
             return Result.ok((queue ? "Queued: " : "Started: ") + task.describe()
-                + ". You will hear when it is over.");
+                + ". You will hear when it is over." + (tool.equals("attack") ? unprepared(bot, texts(arguments, "targets")) : ""));
         }
         return switch (tool) {
             case "stop" -> {
+                String fighting = fighting(bot, tool);
+                if (fighting != null) {
+                    yield Result.problem(fighting);
+                }
                 if (bot.underWay() != null && optional(arguments, "because").isBlank() && !this.agent.freshPlan()) {
                     yield Result.problem("Not stopped: " + bot.doing() + " is getting on. To drop it all the same, say because "
                         + "of what.");

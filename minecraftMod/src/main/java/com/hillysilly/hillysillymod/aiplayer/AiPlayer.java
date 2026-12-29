@@ -15,6 +15,7 @@ import com.hillysilly.hillysillymod.aiplayer.task.BunkerTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ForageTask;
 import com.hillysilly.hillysillymod.aiplayer.task.Danger;
 import com.hillysilly.hillysillymod.aiplayer.task.DigOutTask;
+import com.hillysilly.hillysillymod.aiplayer.task.DragonFight;
 import com.hillysilly.hillysillymod.aiplayer.task.EatTask;
 import com.hillysilly.hillysillymod.aiplayer.task.EndermanFight;
 import com.hillysilly.hillysillymod.aiplayer.task.EscapeTask;
@@ -28,6 +29,7 @@ import com.hillysilly.hillysillymod.aiplayer.task.LeaveCloudTask;
 
 
 import com.hillysilly.hillysillymod.aiplayer.task.RestTask;
+import com.hillysilly.hillysillymod.aiplayer.task.SpawnerTask;
 import com.hillysilly.hillysillymod.aiplayer.task.RetreatTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ShelterTask;
 import com.hillysilly.hillysillymod.aiplayer.task.BadStep;
@@ -52,6 +54,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -291,6 +294,7 @@ public final class AiPlayer extends FakePlayer {
     public void tick() {
         if (this.isAlive() && !this.isRemoved()) {
             this.agent.sight().tick(this);
+            this.agent.searched().tick(this);
             if (this.tickCount % 20 == 10) {
                 this.agent.furnaces().tick(this);
                 this.agent.frames().tick(this);
@@ -356,6 +360,9 @@ public final class AiPlayer extends FakePlayer {
     /** The same for walling itself in, and for going after an animal it comes past. */
     private int bunkerAt;
     private int forageAt;
+    private int spawnerAt;
+    /** There being no way out of a cloud, trying again every tick only keeps it from doing anything else. */
+    private int cloudAt;
 
     private void runTasks() {
         if (this.reflex != null) {
@@ -369,6 +376,12 @@ public final class AiPlayer extends FakePlayer {
                 if (this.reflex instanceof BunkerTask) {
                     this.bunkerAt = this.tickCount + (status == Task.Status.DONE ? 200 : 100);
                     this.standUntil = this.tickCount + 40;
+                }
+                if (status == Task.Status.FAILED && this.reflex instanceof LeaveCloudTask) {
+                    this.cloudAt = this.tickCount + 40;
+                }
+                if (this.reflex instanceof SpawnerTask) {
+                    this.spawnerAt = this.tickCount + (status == Task.Status.DONE ? 20 : 600);
                 }
                 if (this.reflex instanceof ForageTask) {
                     this.forageAt = this.tickCount + (status == Task.Status.DONE ? 20 : 600);
@@ -471,8 +484,8 @@ public final class AiPlayer extends FakePlayer {
             return;
         }
         CodeTask code = this.tactician();
-        if (!(this.reflex instanceof LeaveCloudTask) && !(this.reflex instanceof AttackTask)
-            && !(this.reflex == null && this.task instanceof AttackTask) && LeaveCloudTask.needed(this)
+        if (this.tickCount >= this.cloudAt && !(this.reflex instanceof LeaveCloudTask) && !(this.reflex instanceof AttackTask)
+            && !(this.reflex == null && (this.task instanceof AttackTask || this.inDragonFight() != null)) && LeaveCloudTask.needed(this)
             && !(code != null && (code.uses("in_cloud") || code.uses("leave_cloud")))) {
             this.react(new LeaveCloudTask(this));
             return;
@@ -482,10 +495,21 @@ public final class AiPlayer extends FakePlayer {
         if (this.reflex instanceof BunkerTask) {
             return; // it sees to everything itself in there
         }
+        if (this.reflex instanceof SpawnerTask) {
+            return; // the longer it takes, the more there are
+        }
+        if (this.tickCount >= this.spawnerAt && this.tickCount % 20 == 0 && this.defend && code == null
+            && this.getHealth() > VERY_HURT && this.level().dimension() != Level.END) {
+            SpawnerTask spawner = SpawnerTask.chance(this, threat != null);
+            if (spawner != null) {
+                this.react(spawner);
+                return;
+            }
+        }
         boolean running = this.reflex instanceof RetreatTask || this.task instanceof RetreatTask;
         // What it can't get at may still shoot it, and what it can't see just now comes round the corner.
         boolean hunted = threat != null || this.getHealth() < BunkerTask.HURT && this.hunted();
-        if (hunted && (running || this.getHealth() <= this.retreatBelow || this.getHealth() < VERY_HURT || this.outmatched())
+        if (hunted && (running || this.healthLeft() <= this.retreatBelow || this.healthLeft() < VERY_HURT || this.outmatched())
             && this.tickCount >= this.bunkerAt && (code == null || this.getHealth() <= this.retreatBelow) && BunkerTask.suits(this)) {
             this.react(new BunkerTask(this));
             return;
@@ -499,12 +523,14 @@ public final class AiPlayer extends FakePlayer {
             return;
         }
         if (threat != null && !running && this.tickCount >= this.standUntil
-            && (this.getHealth() <= this.retreatBelow || this.outmatched())) {
+            && (this.healthLeft() <= this.retreatBelow || this.outmatched())) {
             this.react(new RetreatTask(this, 24.0));
         } else if (threat != null && this.defend && !running && !this.fighting()
             && (this.tickCount >= this.hitBackAt || this.pressing(threat))
             && this.agent.mayFight(threat) && this.hasNoticed(threat)) {
             this.react(AttackTask.against(this, threat));
+        } else if (threat == null && this.inDragonFight() != null) {
+            return; // it eats and heals when the dragon lets it
         } else if (threat == null && !cloud && this.reflex == null && !this.isSleeping() && this.wantsToEat()
             && this.brain() == null && this.onGround() && Kit.foodSlot(this) >= 0 && !Kit.betterCooked(this)
 
@@ -627,6 +653,9 @@ public final class AiPlayer extends FakePlayer {
         if (this.getHealth() < WOUNDED && Kit.count(this, stack -> stack.has(DataComponents.FOOD)) >= 2) {
             return 17; // it doesn't heal on less
         }
+        if (this.task instanceof AttackTask && this.getHealth() < this.getMaxHealth() - 1.0F) {
+            return 17; // a fight is no time to find out that it can't heal
+        }
         return this.getHealth() < this.getMaxHealth() - 1.0F
             && Kit.count(this, stack -> stack.has(DataComponents.FOOD)) >= 8 ? 17 : HUNGRY;
     }
@@ -653,6 +682,17 @@ public final class AiPlayer extends FakePlayer {
         return this.tickCount >= this.reactAt;
     }
 
+    /** What a second on fire costs, through iron armour. */
+    private static final float BURN = 0.8F;
+
+    /** Its health once the fire it is on has burnt out. In the Nether nothing puts it out sooner, and at 7 with 8 seconds to burn it is as good as dead. */
+    private float healthLeft() {
+        if (!this.isOnFire() || this.isInWater() || this.hasEffect(MobEffects.FIRE_RESISTANCE) || EscapeTask.needed(this)) {
+            return this.getHealth();
+        }
+        return this.getHealth() - this.getRemainingFireTicks() / 20.0F * BURN;
+    }
+
     /**
      * Whether it had better not see this fight through: going by what is after
      * it, it would end dead, or with a sword in its hand nearly so. What it
@@ -675,7 +715,19 @@ public final class AiPlayer extends FakePlayer {
             harm += seconds * (mob instanceof Creeper ? 1.5 : Danger.shoots(mob) ? 0.6 : 0.25);
         }
         double margin = swing >= 0.5 * ARMED ? SPARE : 0.0;
-        return harm * (1.0 - 0.04 * Math.min(20, this.getArmorValue())) > this.getHealth() - margin;
+        return harm * (1.0 - 0.04 * Math.min(20, this.getArmorValue())) > this.healthLeft() - margin;
+    }
+
+    /** Whether a script of that name has the fight with the dragon in hand. */
+    public boolean dragonScript() {
+        return this.task instanceof CodeTask code && code.name().equals("dragon") && this.level().dimension() == Level.END
+            && !this.level().getDragons().isEmpty();
+    }
+
+    /** The fight with the dragon it is in, or null. */
+    public @Nullable DragonFight inDragonFight() {
+        return this.task instanceof AttackTask attack ? attack.dragonFight()
+            : this.task instanceof CodeTask code ? code.dragonFight() : null;
     }
 
     /** Whether anything near is after it, seen or not. */
@@ -698,7 +750,8 @@ public final class AiPlayer extends FakePlayer {
 
     private boolean fighting() {
         return this.reflex instanceof AttackTask || this.brain() != null
-            || this.task instanceof AttackTask attack && attack.takesOnAll();
+            // Not while that order is put off for a rest or a bite: nobody would hit back, and it once stood there until it was dead.
+            || this.reflex == null && this.task instanceof AttackTask attack && attack.takesOnAll();
     }
 
     private void react(Task reflex) {

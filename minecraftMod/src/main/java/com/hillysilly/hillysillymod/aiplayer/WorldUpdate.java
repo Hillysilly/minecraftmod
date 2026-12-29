@@ -16,6 +16,7 @@ import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -68,6 +69,15 @@ final class WorldUpdate {
                 ? ", and your health does not come back until you have eaten" : "")
                 .append(". Getting some comes before anything else that can wait\n");
         }
+        int minutes = bot.getStats().getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) / 1200;
+        out.append("Played: ").append(minutes / 60).append(" h ").append(minutes % 60).append(" min, died ")
+            .append(bot.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS))).append(" times\n");
+        if (bot.getRespawnConfig() == null) {
+            BlockPos spawn = bot.level().getServer().getRespawnData().pos();
+            out.append("No bed: dying now puts you at the world's spawn, ").append(bot.level().dimension() == Level.OVERWORLD
+                ? Math.round(Math.sqrt(spawn.distSqr(bot.blockPosition()))) + " blocks from here"
+                : "in the Overworld, a long way from what you drop here").append('\n');
+        }
         out.append("Fit for: ").append(Risk.describe(bot)).append('\n');
         String low = Risk.shortages(bot);
         if (!low.isEmpty()) {
@@ -114,6 +124,10 @@ final class WorldUpdate {
         String makes = makes(bot);
         if (!makes.isEmpty()) {
             out.append("Could craft now, one of these at a time, from what you carry: ").append(makes).append('\n');
+        }
+        String searched = bot.agent().searched().describe(bot);
+        if (!searched.isEmpty()) {
+            out.append("Searched for a fortress: ").append(searched).append('\n');
         }
         String structures = structures(bot);
         if (!structures.isEmpty()) {

@@ -13,6 +13,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +34,8 @@ public final class PortalTask extends Task {
 
     private static final int BLOCKS = 64;
     private static final int FOOD = 8;
+    private static final int END_FOOD = 16;
+    private static final int ARROWS = 32;
 
     private final boolean anyway;
     private final ServerLevel from;
@@ -108,6 +111,38 @@ public final class PortalTask extends Task {
         return missing;
     }
 
+    /** The End has no food, wood or iron, and no way out: what it takes has to be on it. */
+    private List<String> missingForTheEnd() {
+        List<String> missing = new ArrayList<>();
+        if (!Kit.canHarvest(this.bot, Blocks.STONE.defaultBlockState())) {
+            missing.add("no pickaxe (the platform there can lie inside the rock)");
+        }
+        int blocks = Kit.throwaways(this.bot);
+        if (blocks < BLOCKS) {
+            missing.add("only " + blocks + " cheap blocks to build with (" + BLOCKS + " is safe)");
+        }
+        int food = Risk.meals(this.bot);
+        if (food < END_FOOD) {
+            missing.add("only " + food + " food (" + END_FOOD + " cooked is safe)");
+        }
+        if (Kit.find(this.bot, stack -> stack.is(ItemTags.AXES)) < 0) {
+            missing.add("no axe (one blow of it does nearly twice what a sword does, and the dragon perches only for moments)");
+        }
+        int arrows = Kit.count(this.bot, stack -> stack.is(ItemTags.ARROWS));
+        if (Kit.find(this.bot, stack -> stack.is(Items.BOW)) < 0 || arrows < ARROWS) {
+            missing.add("no bow with " + ARROWS + " arrows (for the crystals on the towers; not needed once those are gone)");
+        }
+        String unfit = Risk.against(this.bot, Risk.Place.END);
+        if (unfit != null) {
+            missing.add(unfit);
+        }
+        if (this.bot.getRespawnConfig() == null
+            || !this.bot.getRespawnConfig().respawnData().pos().closerThan(this.bot.blockPosition(), 64.0)) {
+            missing.add("no bed of yours near this portal to come back to (place_block a bed, out of the way of the lava)");
+        }
+        return missing;
+    }
+
     /** Whether going there means going through: a portal is no place to stand. */
     static boolean leadsInto(AiPlayer bot, BlockPos to) {
         for (int up = -1; up <= 1; up++) {
@@ -152,6 +187,15 @@ public final class PortalTask extends Task {
                 return this.failed("not going to the Nether yet: " + String.join(", ", missing)
                     + ". Those who went in like that mostly died within minutes, so get it first: 5 gold ingots make a helmet. "
                     + "Only if it can't be had anywhere, ask the strategist about going \"anyway\"");
+            }
+        }
+        if (!this.anyway && !this.there && this.from.dimension() == Level.OVERWORLD
+                && this.from.getBlockState(this.portal.getFirst()).is(Blocks.END_PORTAL)) {
+            List<String> missing = this.missingForTheEnd();
+            if (!missing.isEmpty()) {
+                return this.failed("not going to the End yet: " + String.join("; ", missing)
+                    + ". There is nothing to be had in there, and most who went without died of it. Get what can be got within "
+                    + "reason; anyway true goes all the same");
             }
         }
         if (isPortal(this.bot.blockPosition()) || this.there) {

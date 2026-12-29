@@ -131,6 +131,7 @@ public final class Pathfinder {
 
     private int furthest = SAFE_FALL;
     private Foes foes = Foes.NONE;
+    private Clouds clouds = Clouds.NONE;
     private Set<BlockPos> shunned = Set.of();
     private int most = MAX_NODES;
 
@@ -151,6 +152,11 @@ public final class Pathfinder {
     /** Has it keep away from these. */
     public Pathfinder avoiding(Foes foes) {
         this.foes = foes;
+        return this;
+    }
+
+    public Pathfinder avoiding(Clouds clouds) {
+        this.clouds = clouds;
         return this;
     }
 
@@ -286,6 +292,9 @@ public final class Pathfinder {
                 }
             }
             node.edge += foes;
+            if (!this.clouds.isEmpty()) {
+                node.edge += this.clouds.cost(node.x, node.y, node.z);
+            }
             if (this.terrain.at(node.x, node.y, node.z).flows()) {
                 node.edge += STREAM;
             }

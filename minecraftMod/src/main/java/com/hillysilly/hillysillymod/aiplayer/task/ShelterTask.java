@@ -22,6 +22,10 @@ import java.util.Set;
  * overhead, and there it stays until morning. By day, or where there is none,
  * until it has its health back. Walled in already, it only waits.
  *
+ * <p>Without a block to make a lid of it first digs up a little dirt or sand.
+ * Sand falls, so with nothing but that the hole gets a niche to the side, and
+ * the sand goes into the hole, one on top of the other.
+ *
  * <p>With a pickaxe, and well enough, it doesn't sit the night out: it digs on
  * from its hole, a staircase down to where the iron is and a strip mine there.
  */
@@ -37,9 +41,21 @@ public final class ShelterTask extends Task {
     private static final int MINE_AT = 16;
     private static final int GALLERY = 18;
     private static final int SHIFTS = 12;
+    /** What comes off by hand and shuts a hole, and how much of it is enough. */
+    private static final BlockFilter LOOSE = new BlockFilter(List.of("dirt", "grass_block", "sand", "red_sand", "gravel"));
+    private static final int ENOUGH = 4;
+    /** How much deeper than usual it looks for a roof that holds. */
+    private static final int DEEPER = 6;
+    private static final int NICHE_LIMIT = 800;
+
+    /** Getting something to shut the hole with. */
+    private @Nullable MineTask fetching;
+    private boolean fetched;
+    private int depth = DEPTH;
+    private @Nullable Direction niche;
 
     private enum Stage {
-        LOOKING, DIGGING, CLOSING, WAITING, WORKING
+        LOOKING, DIGGING, CLOSING, NICHE, WAITING, WORKING
     }
 
     private Stage stage = Stage.LOOKING;
@@ -76,6 +92,7 @@ public final class ShelterTask extends Task {
             case LOOKING -> this.look(feet);
             case DIGGING -> this.dig(feet);
             case CLOSING -> this.close();
+            case NICHE -> this.niche(feet);
             case WAITING -> this.waitThere(feet);
             case WORKING -> this.work(feet);
         };
@@ -85,6 +102,17 @@ public final class ShelterTask extends Task {
         if (this.path == null) {
             if (walledIn(new Terrain(this.bot), feet)) {
                 return this.enter(Stage.WAITING);
+            }
+            if (!Kit.hasLid(this.bot) && !this.fetched && Kit.count(this.bot, Kit::isLoose) < 2) {
+                if (this.fetching == null) {
+                    this.fetching = MineTask.kind(this.bot, false, LOOSE, ENOUGH, 16);
+                }
+                if (this.fetching.tick() == Status.RUNNING) {
+                    return Status.RUNNING;
+                }
+                this.fetching.stop();
+                this.fetching = null;
+                this.fetched = true;
             }
             Terrain terrain = new Terrain(this.bot);
             this.path = new PathFollower(this.bot, new Goal() {
@@ -114,8 +142,20 @@ public final class ShelterTask extends Task {
             this.path = null; // pushed off the spot
             return this.enter(Stage.LOOKING);
         }
-        if (feet.getY() <= this.top.getY() - DEPTH) {
-            return this.enter(Stage.CLOSING);
+        if (feet.getY() <= this.top.getY() - this.depth) {
+            if (Kit.hasLid(this.bot) || Kit.count(this.bot, Kit::isLoose) < 2) {
+                return this.enter(Stage.CLOSING);
+            }
+            this.niche = this.nicheAt(feet);
+            if (this.niche != null) {
+                return this.enter(Stage.NICHE);
+            }
+            Terrain terrain = new Terrain(this.bot);
+            if (this.depth >= DEPTH + DEEPER || terrain.at(feet.getX(), feet.getY() - 1, feet.getZ()).kind() != Terrain.Kind.SOLID
+                || !terrain.at(feet.getX(), feet.getY() - 2, feet.getZ()).floor()) {
+                return this.failed("there is only sand here, and it has nothing but sand to make a roof of");
+            }
+            this.depth++; // there is rock under every beach
         }
         if (this.bot.onGround() && !this.bot.dig(feet.below())) {
             this.useless.add(this.top);
@@ -129,14 +169,14 @@ public final class ShelterTask extends Task {
     }
 
     private Status close() {
-        BlockPos lid = this.top.below();
+        BlockPos lid = this.top.below(this.depth - DEPTH + 1);
         if (!this.bot.level().getBlockState(lid).canBeReplaced()) {
             return this.enter(Stage.WAITING);
         }
         if (this.ticks > LID_LIMIT) {
             return this.failed("it has no dirt or stone to close the hole with");
         }
-        if (this.ticks % 5 == 0 && Kit.holdThrowaway(this.bot)) {
+        if (this.ticks % 5 == 0 && Kit.holdLid(this.bot)) {
             for (Direction side : Direction.Plane.HORIZONTAL) {
                 BlockPos beside = lid.relative(side);
                 if (this.bot.level().getBlockState(beside).isFaceSturdy(this.bot.level(), beside, side.getOpposite())
@@ -146,6 +186,63 @@ public final class ShelterTask extends Task {
             }
         }
         return Status.RUNNING;
+    }
+
+    /** A side with room for one, solid all round, under something that doesn't come down. */
+    private @Nullable Direction nicheAt(BlockPos feet) {
+        Terrain terrain = new Terrain(this.bot);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos in = feet.relative(side);
+            Terrain.Cell roof = terrain.at(in.getX(), in.getY() + 2, in.getZ());
+            boolean fits = roof.kind() == Terrain.Kind.SOLID && !roof.falls()
+                && terrain.at(in.getX(), in.getY() - 1, in.getZ()).floor();
+            for (int up = 0; up <= 1 && fits; up++) {
+                Terrain.Cell cell = terrain.at(in.getX(), in.getY() + up, in.getZ());
+                fits = cell.kind() == Terrain.Kind.SOLID && cell.breakCost() < Double.POSITIVE_INFINITY
+                    && solidRoundBut(terrain, in.above(up), side.getOpposite());
+            }
+            if (fits) {
+                return side;
+            }
+        }
+        return null;
+    }
+
+    private static boolean solidRoundBut(Terrain terrain, BlockPos pos, Direction but) {
+        return Direction.Plane.HORIZONTAL.stream().filter(side -> side != but).allMatch(side ->
+            terrain.at(pos.getX() + side.getStepX(), pos.getY(), pos.getZ() + side.getStepZ()).kind() == Terrain.Kind.SOLID);
+    }
+
+    private Status niche(BlockPos feet) {
+        BlockPos pit = this.top.below(this.depth);
+        BlockPos in = pit.relative(this.niche);
+        if (this.ticks > NICHE_LIMIT) {
+            return this.failed("it could not get into the side of its hole");
+        }
+        for (BlockPos pos : List.of(in.above(), in)) {
+            if (!feet.equals(in) && !this.bot.level().getBlockState(pos).getCollisionShape(this.bot.level(), pos).isEmpty()) {
+                return this.bot.dig(pos) ? Status.RUNNING : this.failed("it can't dig here");
+            }
+        }
+        double dx = in.getX() + 0.5 + 0.15 * this.niche.getStepX() - this.bot.getX();
+        double dz = in.getZ() + 0.5 + 0.15 * this.niche.getStepZ() - this.bot.getZ();
+        if (Math.hypot(dx, dz) > 0.12) {
+            this.bot.actions.walk(dx, dz, false);
+            return Status.RUNNING;
+        }
+        this.bot.actions.stopAll();
+        for (BlockPos pos : List.of(pit, pit.above())) {
+            if (this.bot.level().getBlockState(pos).canBeReplaced()) {
+                if (this.ticks % 5 == 0) {
+                    if (!Kit.holdLoose(this.bot)) {
+                        return this.failed("it ran out of sand to close the hole with");
+                    }
+                    this.bot.actions.placeAgainst(pos.below(), Direction.UP);
+                }
+                return Status.RUNNING;
+            }
+        }
+        return this.enter(Stage.WAITING);
     }
 
     private Status waitThere(BlockPos feet) {
@@ -255,7 +352,7 @@ public final class ShelterTask extends Task {
     private static boolean suits(Terrain terrain, int x, int y, int z) {
         for (int down = 1; down <= DEPTH; down++) {
             Terrain.Cell cell = terrain.at(x, y - down, z);
-            if (cell.kind() != Terrain.Kind.SOLID || cell.falls() || !(cell.breakCost() < Double.POSITIVE_INFINITY)
+            if (cell.kind() != Terrain.Kind.SOLID || !(cell.breakCost() < Double.POSITIVE_INFINITY)
                 || !solidRound(terrain, x, y - down, z)) {
                 return false;
             }
@@ -286,6 +383,11 @@ public final class ShelterTask extends Task {
     @Override
     public void resume() {
         this.path = null;
+        this.depth = DEPTH;
+        if (this.fetching != null) {
+            this.fetching.resume();
+            return;
+        }
         if (this.making != null) {
             this.making.resume();
             return;
@@ -305,6 +407,9 @@ public final class ShelterTask extends Task {
         if (this.work != null) {
             this.work.stop();
         }
+        if (this.fetching != null) {
+            this.fetching.stop();
+        }
         if (this.making != null) {
             this.making.stop();
         }
@@ -314,8 +419,9 @@ public final class ShelterTask extends Task {
     @Override
     public String describe() {
         return switch (this.stage) {
-            case LOOKING -> "looking for a place to dig in";
-            case DIGGING, CLOSING -> "digging in";
+            case LOOKING -> this.fetching != null ? "getting something to close its shelter with: " + this.fetching.describe()
+                : "looking for a place to dig in";
+            case DIGGING, CLOSING, NICHE -> "digging in";
             case WORKING -> "using the night to dig" + (this.work == null ? "" : ": " + this.work.describe());
             case WAITING -> this.night() ? "sheltering until morning" : "sheltering until it is well again";
         };

@@ -51,6 +51,8 @@ public final class SmeltTask extends Task {
     /** Furnaces with something else in them. */
     private Set<BlockPos> busy = Set.of();
     private @Nullable FetchTask fetching;
+    /** What it was asked for is in a furnace already: only that is left to do. */
+    private @Nullable FetchTask awaiting;
     private boolean ownNow;
     private @Nullable String ending;
     private boolean worked;
@@ -80,10 +82,22 @@ public final class SmeltTask extends Task {
             }
             return this.worked ? this.done(this.ending) : this.failed(this.ending);
         }
+        if (this.awaiting != null) {
+            Status status = this.awaiting.tick();
+            return status == Status.RUNNING ? status : status == Status.DONE ? this.done(this.awaiting.result())
+                : this.failed(this.awaiting.result());
+        }
         if (this.input == null) {
             String problem = this.choose();
             if (problem != null) {
-                return this.failed(problem);
+                // It may be asking after what it has put in already.
+                Furnaces.Batch batch = this.bot.agent().furnaces().nearest(this.bot, 48.0,
+                    cooking -> cooking.holds(this.bot, stack -> !stack.isEmpty() && this.wanted.test(stack)));
+                if (batch == null) {
+                    return this.failed(problem);
+                }
+                this.awaiting = new FetchTask(this.bot, batch);
+                return Status.RUNNING;
             }
         }
         if (this.making != null) {
@@ -271,6 +285,9 @@ public final class SmeltTask extends Task {
 
     @Override
     public void stop() {
+        if (this.awaiting != null) {
+            this.awaiting.stop();
+        }
         if (this.fetching != null) {
             this.fetching.stop();
         }
@@ -295,6 +312,9 @@ public final class SmeltTask extends Task {
 
     @Override
     public void resume() {
+        if (this.awaiting != null) {
+            this.awaiting.resume();
+        }
         if (this.fetching != null) {
             this.fetching.resume();
         }
@@ -308,6 +328,9 @@ public final class SmeltTask extends Task {
 
     @Override
     public String describe() {
+        if (this.awaiting != null) {
+            return "waiting for what is in the furnace, then " + this.awaiting.describe();
+        }
         if (this.input == null) {
             return "smelting " + this.wanted;
         }

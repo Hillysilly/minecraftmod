@@ -39,11 +39,11 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | `place_block` | `block`, `x` `y` `z` |
 | `use_item` | a right click, [below](#using-items) |
 | `craft` | `item`, `count` (1): makes the in-between items and the crafting table too |
-| `smelt` | `item` (what goes in or what comes out), `count` (all), `wait` (true in a script, false as a tool): makes a furnace, finds fuel; [cooks by itself](#no-standing-around) |
+| `smelt` | `item` (what goes in or what comes out), `count` (all), `wait` (true in a script, false as a tool): makes a furnace, finds fuel; if it is in a furnace nearby already, waits there and takes it out; [cooks by itself](#no-standing-around) |
 | `open_container` | `x` `y` `z`, `take`, `put` (neither: take everything) |
 | `loot` | `structure` (the nearest), `anyway`: goes through a structure it has seen, see [looting](#looting) |
 | `enter_portal` (or `goto` onto a portal block) | goes through the nearest lit portal, Nether or End (`goto` walks up to one that is further off first); for the Nether it first wants gold armour, 64 blocks and 8 food, unless `anyway` |
-| `explore` | `find`, `direction`, `distance` (256): one way until it sees a block, creature, structure or biome. In the Nether with fewer than 40 blocks to build with it first digs until it has 48 |
+| `explore` | `find`, `direction`, `distance` (256), or `x` and `z` in place of the last two: one way, or towards there, until it sees a block, creature, structure or biome. In the Nether each leg of 48 blocks ends in a cavern: `goto` may tunnel past what is looked for. A search for farm animals that finds none names the salmon or cod it passed. In the Nether with fewer than 40 blocks to build with it first digs until it has 48 |
 | `drop_items` | `item`, `keep` (0), `anyway`: of blocks to build with 64 always stay in the Nether and the End, 16 in the Overworld; it leaves what it threw out alone for five minutes. It refuses to part with what the way to the dragon needs (`Kit.needed`: eyes, pearls, blaze rods and powder, diamonds, arrows, the last bed, boat, bow, shield, bucket, sword and pickaxe) unless told `anyway`; an order that fails on a full pack names what is of least use in it (`Kit.full`) |
 | `equip` | `item`, or `armor` for the best armour it has |
 | `eat` | |
@@ -88,7 +88,8 @@ Water and lava that only run from a source are called `flowing_water` and `flowi
 because a bucket can't be filled from them.
 
 **A bed** takes two free blocks in a row, so with a bed in hand `use_item` and `place_block` pick the spot themselves
-(`BedTask`), near the place given, and say so when there is none.
+(`BedTask`), near the place given, and say so when there is none. In the Overworld it is used as soon as it stands, so that it is
+where the player comes back to; Ben once went into the End with its new bed unused beside the portal.
 
 An order gets a tool of its own only when a click can't express it, as with menus and walking.
 
@@ -111,6 +112,10 @@ A new order without `queue` is refused while the running one is still moving or 
 Exceptions: `retreat`, `shelter`, `eat`, `equip`, an `attack` while something is after it, and the first 20 seconds after a new plan. Haiku used to
 break off good walks because they led away from the goal first.
 
+While `attack ["ender_dragon"]` or the script `dragon` is fighting the dragon, anything that takes the legs away is refused outright, whatever
+the reason given: Sonnet once sent Ben to stand beside the fountain, where the dragon landed on it. `DragonFight` eats and heals out of the
+dragon's way by itself. Other orders are taken again once nothing has come of it for six minutes; the script can be stopped with a reason.
+
 ### Looting
 
 `loot` (`LootTask`) walks a structure room by room (roofed spots at least 6 blocks apart, then the open ones), opens each chest it comes to see
@@ -125,13 +130,20 @@ against the game's own loot tables (26.2).
 
 - **Smelting** goes on without it (`Furnaces`). `smelt` fills the furnace and is done; the bot fetches the lot when it is ready and
   within 24 blocks of its way (64 when idle), and takes its own furnace along. `craft` fetches it first if that is what is
-  missing, or what was asked for. `open_container` leaves a furnace shut while its own batch cooks. A second thing to
+  missing, or what was asked for. `open_container` on a furnace whose own batch still cooks waits beside it for up to 100 seconds, then
+  takes everything; with longer to go it leaves it shut. A walk of more than 48 blocks with fewer than 6 meals is refused while food is cooking close by,
+  unless `anyway` is true. A second thing to
   smelt gets a furnace of its own, or waits. A furnace only cooks while somebody is within simulation distance. The update lists what is cooking.
 - **Nights:** in its `shelter`, with a pickaxe, 10 health and some food, it digs a staircase down to y 16 and strip mines there
   till morning, making itself a new stone pickaxe when the last one breaks. Below 10 health it digs in again and heals.
 
 ### What it put down, and what it carries
 
+- **It keeps count of where it has looked for a fortress** (`Searched`, in the memory file, vanilla only): the Nether has one fortress or
+  one bastion to every square of 432 blocks, and each update there says how much of the squares round it has been looked into and
+  which parts are left. A patch of 48 blocks counts once 3 of 48 lines from its eyes, up to 80 blocks long, get into it, so a tunnel
+  counts for nothing, and the update says so while it is in one. In a test it turned off 140 blocks short of a fortress, in the right square, having lost count. Which way to go
+  is still the models' affair.
 - **It remembers its places** (`Places`, in the memory file): crafting tables, furnaces, chests, barrels and beds that it put down or
   used, up to 60. `craft` and `smelt` walk back to one within 32 blocks if there is none nearby and none in the pack.
   Having slept in a bed, it is told that the bed still stands there if it carries no other: it left two behind that way.
@@ -281,5 +293,5 @@ lists and text have a largest size, so no code can hang the server.
 
 **Not there:** functions (use `run_script`), `for`, and `resume` after a failure: code always starts over.
 
-The ready-made script `dragon` is the whole dragon fight as code. `attack ["ender_dragon"]` is still the hand-written
-one: [how they compare](testing-and-roadmap.md#the-dragon-fought-by-code).
+The ready-made script `dragon` shoots the crystals, then hands the dragon itself to `attack ["ender_dragon"]`, the hand-written
+`DragonFight`, which knows better where to stand and when to leave. It used to do all of it as code: [how they compare](testing-and-roadmap.md#the-dragon-fought-by-code).

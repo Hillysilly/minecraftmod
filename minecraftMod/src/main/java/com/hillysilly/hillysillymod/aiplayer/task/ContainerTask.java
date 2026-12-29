@@ -24,11 +24,19 @@ public final class ContainerTask extends Task {
     private static final int TRIES = 20;
     /** Ticks it has the lid open before moving things. */
     private static final int LOOK = 10;
+    /**
+     * Seconds it stands by a furnace that is still at it. Refused, the operator took half a minute of trying again for
+     * many minutes, held the furnace for broken and left its only food in there.
+     */
+    private static final int WAIT = 100;
 
     private final BlockPos pos;
     private final Predicate<ItemStack> take;
     private final Predicate<ItemStack> put;
-    private final PathFollower path;
+    private PathFollower path;
+    /** Whether it has given up on finding a way without breaking anything. */
+    private boolean digs;
+    private boolean waits;
     private int tries;
     private int open;
     private final boolean onlyLooks;
@@ -51,6 +59,7 @@ public final class ContainerTask extends Task {
         this.pos = pos;
         this.take = stack -> !Kit.isJunk(stack);
         this.put = stack -> false;
+        this.digs = true;
         this.path = new PathFollower(bot, Goal.sees(bot.level(), pos, Station.middle(bot.level(), pos), 4.0),
             PathOptions.ANYTHING);
     }
@@ -59,7 +68,9 @@ public final class ContainerTask extends Task {
     public Status tick() {
         AbstractContainerMenu menu = this.menu();
         String cooking = this.onlyLooks && menu == null ? this.bot.agent().furnaces().cooking(this.bot, this.pos) : null;
-        if (cooking != null) {
+        int left = cooking == null ? 0 : this.bot.agent().furnaces().secondsLeft(this.bot, this.pos);
+        this.waits = left > 0 && left <= WAIT;
+        if (cooking != null && !this.waits) {
             return this.failed("left it shut, taking things out now would only stop the cooking: " + cooking
                 + ". Order what you want made of it with craft, which waits and fetches it, or do something else");
         }
@@ -72,8 +83,19 @@ public final class ContainerTask extends Task {
         }
         return switch (this.path.tick()) {
             case MOVING -> Status.RUNNING;
-            case FAILED -> this.failed(this.path.problem());
+            case FAILED -> {
+                if (this.digs) {
+                    yield this.failed(this.path.problem());
+                }
+                this.digs = true; // a furnace in a tunnel gets walled off by the digging that goes on round it
+                this.path = new PathFollower(this.bot,
+                    Goal.sees(this.bot.level(), this.pos, Station.middle(this.bot.level(), this.pos), 4.0), PathOptions.ANYTHING);
+                yield Status.RUNNING;
+            }
             case ARRIVED -> {
+                if (this.waits) {
+                    yield Status.RUNNING;
+                }
                 if (++this.tries > TRIES) {
                     yield this.failed("it won't open");
                 }
@@ -145,6 +167,8 @@ public final class ContainerTask extends Task {
 
     @Override
     public String describe() {
-        return "opening the container at " + this.pos.toShortString();
+        return this.waits ? "waiting at the furnace at " + this.pos.toShortString() + " until it is done, about "
+            + this.bot.agent().furnaces().secondsLeft(this.bot, this.pos) + " s, to take it all out"
+            : "opening the container at " + this.pos.toShortString();
     }
 }

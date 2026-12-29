@@ -7,13 +7,18 @@ import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
 import com.hillysilly.hillysillymod.fakeplayer.ActionPack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -62,6 +67,9 @@ final class FlyerFight {
 
     /** False when it can't get at it at all. */
     boolean tick() {
+        if (this.leaveFlames()) {
+            return true;
+        }
         Entity threat = this.threat();
         LivingEntity near = this.inReach();
         boolean close = near != null;
@@ -85,6 +93,38 @@ final class FlyerFight {
             return true;
         }
         return this.shoot() || this.chase();
+    }
+
+    /** What they throw sets the ground alight, and no shield helps against standing in that. */
+    private boolean leaveFlames() {
+        ServerLevel level = this.bot.level();
+        AABB body = this.bot.getBoundingBox();
+        if (BlockPos.betweenClosedStream(body).noneMatch(pos -> level.getBlockState(pos).is(BlockTags.FIRE))) {
+            return false;
+        }
+        BlockPos feet = this.bot.blockPosition();
+        BlockPos to = null;
+        for (BlockPos pos : BlockPos.betweenClosed(feet.offset(-3, -1, -3), feet.offset(3, 1, 3))) {
+            BlockPos floor = pos.below();
+            if (level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()
+                && level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)
+                && !level.getBlockState(floor).is(Blocks.MAGMA_BLOCK)
+                && (to == null || pos.distSqr(feet) < to.distSqr(feet))) {
+                to = pos.immutable();
+            }
+        }
+        if (to == null) {
+            return false;
+        }
+        this.endShot();
+        this.lower();
+        this.path = null;
+        this.bot.actions.setSneaking(false);
+        this.bot.actions.walk(to.getX() + 0.5 - this.bot.getX(), to.getZ() + 0.5 - this.bot.getZ(), false);
+        if (to.getY() > feet.getY() && this.bot.onGround()) {
+            this.bot.actions.start(ActionPack.Type.JUMP, ActionPack.Action.once());
+        }
+        return true;
     }
 
     /** Others it has killed in passing, each told once. */

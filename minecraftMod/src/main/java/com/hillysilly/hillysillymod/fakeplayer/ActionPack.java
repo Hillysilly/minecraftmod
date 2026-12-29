@@ -15,6 +15,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Input;
@@ -25,6 +30,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.component.UseEffects;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.ToolActions;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -239,8 +245,43 @@ public class ActionPack {
         return false;
     }
 
+    /**
+     * Whether a blow at this one now would also hit somebody who has no part
+     * in the fight: a sword at full swing, on the ground, sweeps whatever is
+     * beside its target, and one scratch on a zombified piglin brings all of
+     * them. A blow from a jump sweeps nothing. (Taking an axe or a pickaxe
+     * instead was tried: too weak, it nearly died in 3 fights of 8.)
+     */
+    public boolean wouldScratch(Entity target) {
+        if (!this.player.onGround() || this.player.isSprinting() || this.player.getAttackStrengthScale(0.5F) <= 0.9F
+            || !this.player.getMainHandItem().canPerformAction(ToolActions.SWORD_SWEEP)) {
+            return false;
+        }
+        List<LivingEntity> near = this.player.level().getEntitiesOfClass(LivingEntity.class,
+            this.player.getBoundingBox().inflate(4.0), entity -> entity.isAlive() && entity != this.player && entity != target);
+        AABB swept = target.getBoundingBox().inflate(1.2, 0.3, 1.2); // a little more than the game takes: they walk about
+        return near.stream().anyMatch(entity -> this.player.distanceToSqr(entity) < 10.0
+            && entity.getBoundingBox().intersects(swept) && this.standsBy(entity, near));
+    }
+
+    private boolean standsBy(LivingEntity entity, List<LivingEntity> near) {
+        if (entity instanceof AbstractVillager) {
+            return true;
+        }
+        if (!(entity instanceof NeutralMob) || !(entity instanceof Mob mob) || mob.getTarget() == this.player
+            || this.player.getLastHurtMob() == entity) {
+            return false;
+        }
+        // Once one of a pack is after it they all are. Endermen each keep to their own quarrel.
+        return entity instanceof EnderMan || near.stream().noneMatch(other -> other.getType() == entity.getType()
+            && other instanceof Mob angry && angry.getTarget() == this.player);
+    }
+
     /** One hit on this, if it is within reach. The server decides whether it lands. */
     public void hit(Entity entity) {
+        if (this.wouldScratch(entity)) {
+            return; // a moment later they stand differently
+        }
         this.player.connection.handleAttack(new ServerboundAttackPacket(entity.getId()));
         this.swing(InteractionHand.MAIN_HAND);
     }

@@ -113,11 +113,20 @@ Hit on the way it fights back, except against archers far off: walking on is the
 Calm endermen are left alone, and so are piglins while it wears gold (hit one, and all of them come), and monsters that
 [can't get here](fighting-and-reflexes.md#monsters-that-cant-get-here).
 
+## Harmful clouds
+
+`Clouds` knows where dragon's breath and lingering potions lie, and where a dragon's fireball in the air is about to
+come down. A step inside costs as much as 120 ticks of detour, for every kind of order. A cloud that comes to lie on the path
+being walked has the way worked out again; if there is none round it, the bot stands still in front of it for up to
+15 seconds. Before this, it left the breath by reflex and then walked back in, over and over, and died of it with
+most of its health left.
+
 ## Edges
 
 A drop into lava or the void is not the same as any other: there is no second try. `Footing` finds them,
 and three things use it. Walking beside one costs extra, bridging over one costs three times as much, and
-a fight that starts within two blocks of one is first moved to firm ground.
+a fight within three blocks of one is first moved to firm ground, with four clear blocks round it if there is such a place
+(it was two, until an enderman knocked the bot three blocks into lava).
 
 Lava level with its feet or head to any side costs four times as much as an edge: the body is 0.6 wide, and a jump
 past a corner brushes it.

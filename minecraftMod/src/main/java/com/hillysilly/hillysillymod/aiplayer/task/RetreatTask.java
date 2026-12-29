@@ -27,6 +27,12 @@ public final class RetreatTask extends Task {
     /** There is no outrunning an enderman; up on a pillar it is out of reach. */
     private AttackTask stand;
 
+    /** How far blazes and ghasts are looked for, and how near one may be to where it hides. */
+    private static final double SIGHT = 40.0;
+    private static final double APART = 5.0;
+    private boolean hides;
+    private boolean exposed;
+
     public RetreatTask(AiPlayer bot, double distance) {
         super(bot);
         this.distance = distance;
@@ -43,10 +49,10 @@ public final class RetreatTask extends Task {
         }
         if (this.ticks++ % LOOK == 0) {
             List<Vec3> threats = this.threats();
-            if (threats.isEmpty()) {
+            Goal away = this.goal(threats);
+            if (threats.isEmpty() && !this.hides) {
                 return this.done("nothing is after it any more");
             }
-            Goal away = Goal.away(threats, this.distance);
             if (this.path == null) {
                 this.path = new PathFollower(this.bot, away, PathOptions.WALK_ONLY);
             } else {
@@ -87,6 +93,11 @@ public final class RetreatTask extends Task {
         return switch (this.path.tick()) {
             case MOVING -> Status.RUNNING;
             case ARRIVED -> {
+                if (this.hides) {
+                    // Going back out while it burns, or while they are still waiting for it, is what kills it.
+                    this.bot.actions.setForward(0.0F);
+                    yield !this.bot.isOnFire() && this.bot.threat() == null ? this.done("got behind cover") : Status.RUNNING;
+                }
                 // Far from where they were when it last looked, that is. They have been coming after it since.
                 List<Vec3> threats = this.threats();
                 if (threats.stream().allMatch(threat -> threat.distanceTo(this.bot.position()) > this.distance - 1.0)) {
@@ -96,6 +107,11 @@ public final class RetreatTask extends Task {
                 yield Status.RUNNING;
             }
             case FAILED -> {
+                if (this.hides) {
+                    this.exposed = true; // no cover about: far away is the next best thing
+                    this.path = new PathFollower(this.bot, this.goal(this.threats()), PathOptions.WALK_ONLY);
+                    yield Status.RUNNING;
+                }
                 if (this.digging) {
                     yield this.failed("cornered: " + this.path.problem());
                 }
@@ -104,6 +120,16 @@ public final class RetreatTask extends Task {
                 yield Status.RUNNING;
             }
         };
+    }
+
+    /** Distance is no help against what throws fire as far as it can see: from those it hides. */
+    private Goal goal(List<Vec3> threats) {
+        List<Vec3> eyes = this.exposed ? List.of() : this.bot.level().getEntitiesOfClass(Mob.class,
+                this.bot.getBoundingBox().inflate(SIGHT),
+                mob -> FlyerFight.suits(mob) && mob.isAlive() && mob.getTarget() == this.bot)
+            .stream().map(Mob::getEyePosition).toList();
+        this.hides = !eyes.isEmpty();
+        return this.hides ? Goal.hidden(this.bot.level(), eyes, APART) : Goal.away(threats, this.distance);
     }
 
     private List<Vec3> threats() {

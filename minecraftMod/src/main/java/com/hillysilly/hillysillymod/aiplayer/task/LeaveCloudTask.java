@@ -1,11 +1,10 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
+import com.hillysilly.hillysillymod.aiplayer.path.Clouds;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
-import net.minecraft.world.entity.AreaEffectCloud;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -19,15 +18,12 @@ public final class LeaveCloudTask extends Task {
 
     public LeaveCloudTask(AiPlayer bot) {
         super(bot);
-        this.path = new PathFollower(bot, Goal.away(clouds(bot), 7.0), PathOptions.WALK_ONLY);
+        this.path = new PathFollower(bot, Goal.away(clouds(bot), 7.0), PathOptions.WALK_ONLY).bold();
     }
 
     /** The clouds it is in or about to be in, unless they are its own. */
     static List<Vec3> clouds(AiPlayer bot) {
-        return bot.level().getEntitiesOfClass(AreaEffectCloud.class, bot.getBoundingBox().inflate(8.0),
-                cloud -> cloud.getOwner() != bot && Math.abs(cloud.getY() - bot.getY()) < 3.0
-                    && Math.hypot(cloud.getX() - bot.getX(), cloud.getZ() - bot.getZ()) < cloud.getRadius() + 1.0F)
-            .stream().map(Entity::position).toList();
+        return Clouds.near(bot).round(bot.position());
     }
 
     public static boolean needed(AiPlayer bot) {

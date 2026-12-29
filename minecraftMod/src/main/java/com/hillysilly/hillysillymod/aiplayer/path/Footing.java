@@ -55,6 +55,45 @@ public final class Footing {
         return false;
     }
 
+    /** Whether being pushed off a pillar here costs no more than the pillar: nothing falls away by more than two blocks round it, and no lava. */
+    public boolean isLevel(BlockPos feet, int within) {
+        for (int dx = -within; dx <= within; dx++) {
+            for (int dz = -within; dz <= within; dz++) {
+                boolean found = false;
+                for (int y = feet.getY(); y >= feet.getY() - 3 && !found; y--) {
+                    Cell cell = this.terrain.at(feet.getX() + dx, y, feet.getZ() + dz);
+                    if (cell.kind() == Kind.DANGER) {
+                        return false;
+                    }
+                    found = cell.floor();
+                }
+                if (!found) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The nearest such place with so many blocks of air above it, or null. */
+    public @Nullable BlockPos levelGround(BlockPos from, int range, int within, int air) {
+        BlockPos best = null;
+        for (BlockPos pos : BlockPos.betweenClosed(from.offset(-range, -3, -range), from.offset(range, 3, range))) {
+            if (best != null && pos.distSqr(from) >= best.distSqr(from)
+                || !this.terrain.at(pos.getX(), pos.getY() - 1, pos.getZ()).floor()) {
+                continue;
+            }
+            boolean open = true;
+            for (int up = 0; up < air && open; up++) {
+                open = this.terrain.at(pos.getX(), pos.getY() + up, pos.getZ()).kind() == Kind.OPEN;
+            }
+            if (open && this.isLevel(pos, within)) {
+                best = pos.immutable();
+            }
+        }
+        return best;
+    }
+
     /** The nearest place to stand well away from any such drop, rather away from this than toward it. */
     public @Nullable BlockPos firmGround(BlockPos from, BlockPos awayFrom, int range, int within) {
         BlockPos best = null;

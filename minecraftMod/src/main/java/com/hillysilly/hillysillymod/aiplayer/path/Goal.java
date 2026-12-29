@@ -210,6 +210,29 @@ public interface Goal {
         };
     }
 
+    /** Where none of these eyes can see it, and not right beside them either. The nearest such place will do. */
+    static Goal hidden(ServerLevel level, List<Vec3> eyes, double apart) {
+        return new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                Vec3 feet = new Vec3(x + 0.5, y + 0.3, z + 0.5);
+                Vec3 head = feet.add(0.0, 1.4, 0.0);
+                return eyes.stream().allMatch(eye -> eye.distanceToSqr(feet) >= apart * apart
+                    && blocked(level, eye, feet) && blocked(level, eye, head));
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return 0.0;
+            }
+        };
+    }
+
+    private static boolean blocked(ServerLevel level, Vec3 from, Vec3 to) {
+        return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+            CollisionContext.empty())).getType() != HitResult.Type.MISS;
+    }
+
     private static double guess(int x, int y, int z, BlockPos to) {
         double dy = to.getY() - y;
         return flat(x - to.getX(), z - to.getZ()) + (dy > 0 ? dy * 2.0 : -dy);

@@ -672,6 +672,13 @@ public class FightBrain {
         }
 
         boolean wild = this.difficulty == Difficulty.EASY && distance < reach && this.random.nextFloat() < 0.15F;
+        if (charge >= this.nextCharge && (onTarget || wild) && this.pack.wouldScratch(target)) {
+            if (!this.bot.isInWater() && !this.pack.isRunning(ActionPack.Type.JUMP)) {
+                this.critPlanned = true; // from a jump it hits this one alone
+                this.pack.start(ActionPack.Type.JUMP, ActionPack.Action.once());
+            }
+            return;
+        }
         if (charge >= this.nextCharge && (onTarget || wild)) {
             boolean sprintHit = this.bot.isSprinting();
             this.hit(target, false);

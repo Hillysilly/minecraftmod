@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -41,6 +42,10 @@ public final class BedTask extends Task {
     private @Nullable Deque<Spot> spots;
     private @Nullable PathFollower path;
     private int centring;
+    /** The foot of it once it stands, and the ticks spent on making it count. */
+    private @Nullable BlockPos placed;
+    private int using;
+    private static final int USING = 40;
 
     BedTask(AiPlayer bot, ItemFilter bed, @Nullable BlockPos near) {
         super(bot);
@@ -48,8 +53,33 @@ public final class BedTask extends Task {
         this.near = near == null ? PathFollower.feet(bot) : near;
     }
 
+    /**
+     * By day that is all there is to it; by night it lies down, too. Not in the
+     * same tick: it may still be sneaking from getting to the middle of its
+     * block, and whoever sneaks with a shield on the arm doesn't use the bed.
+     */
+    private Status makeHome(BlockPos foot) {
+        boolean home = this.bot.getRespawnConfig() != null
+            && this.bot.getRespawnConfig().respawnData().pos().closerThan(foot, 3.0);
+        if (home) {
+            return this.done("the bed is at " + foot.toShortString() + ", and it is where you come back to now");
+        }
+        this.bot.actions.stopAll();
+        if (++this.using > USING) {
+            return this.done("the bed is at " + foot.toShortString() + ", but it does NOT count as where you come back to yet: "
+                + "use_item on it with no item");
+        }
+        if (this.using % 5 == 0 && !this.bot.isShiftKeyDown()) {
+            this.bot.actions.click(foot, Direction.UP, Vec3.atCenterOf(foot));
+        }
+        return Status.RUNNING;
+    }
+
     @Override
     public Status tick() {
+        if (this.placed != null) {
+            return this.makeHome(this.placed);
+        }
         int slot = Kit.find(this.bot, this.bed);
         if (slot < 0) {
             return this.failed("it has no " + this.bed);
@@ -86,8 +116,11 @@ public final class BedTask extends Task {
         if (this.bot.level().getBlockState(spot.foot()).is(BlockTags.BEDS)) {
             // Two blocks at once, which the event that records the others does not cover.
             this.bot.agent().places().add(this.bot, spot.foot(), this.bot.level().getBlockState(spot.foot()));
-            return this.done("the bed is at " + spot.foot().toShortString() + "; use_item on it with no item to sleep, "
-                + "or by day to make it where you come back");
+            if (this.bot.level().dimension() != Level.OVERWORLD) {
+                return this.done("the bed is at " + spot.foot().toShortString() + ". It EXPLODES when used here");
+            }
+            this.placed = spot.foot();
+            return Status.RUNNING;
         }
         return this.next();
     }

@@ -42,7 +42,7 @@ Without, it fights with a sword. It holds the shield up to archers for 1.5 secon
 | `DragonFight` | the Ender Dragon | arrows while it flies, the weapon with the heaviest blow (an axe rather than a sword) to the head and nothing but the head while it perches, and down from any pillar first. It waits 9 to 14 blocks from the fountain. It stands in front of the head, as far off as a blow still reaches (head and neck hurt whatever is within a block of them), leaves when the dragon has roared for 1½ seconds, before the breath comes, and keeps out of its way while it lands and takes off. Every hit it takes is in the debug log with the dragon's phase and distance |
 | `FlyerFight` | blazes, ghasts | shield up while a shot is coming or about to, arrows in between, sword for whichever is in reach |
 | `CrystalTask` | end crystals, without arrows | climbs up to three blocks beside one, puts a block in between and strikes over it. The blast comes from floor height, so that one block keeps all of it off |
-| `EndermanFight` | endermen | from a pillar four blocks high, where they can't reach it: it looks one in the eye to call it over, then hits its body from above |
+| `EndermanFight` | endermen | from a pillar four blocks high, on level ground if there is any within 10 blocks, where they can't reach it: it looks one in the eye to call it over, then hits its body from above |
 
 `CrystalTask` runs when `attack` names `end_crystal` and the arrows are used up. It digs the blocks for the climb first, opens cages, and gets
 down between crystals, by its own pillar or with a leap and a boat to land in. In a test it broke all of 5, one of them caged, without a scratch.
@@ -54,9 +54,10 @@ the other, so it goes down to it. After 8 seconds without a hit it tries it on t
 
 **With a boat in the pack** `BoatTrap` comes before all that, against endermen, wither skeletons, piglin brutes and
 vindicators. A boat takes aboard whatever stands right beside it, and a monster can't get out, nor teleport out. So it goes
-down at the monster's side, a hand's breadth off (on top the game doesn't allow it, and one that walks at a boat steps up
+down at the monster's side, a hand's breadth off, on top of roots and sprouts if there are any (on top the game doesn't allow it, and one that walks at a boat steps up
 and over it). Then the bot stands 2.3 to 2.9 blocks off, past the monster's arms, and hits it, and afterwards breaks the
-boat and takes it along. Not while anything else is within 6 blocks, since each try costs it the swing of its sword.
+boat and takes it along. An `attack` order against endermen without a boat is answered with a note that one is missing, and in what order to
+make it: told only that it is missing, Haiku queued the boat behind the hunt, where its turn never came. Not while anything else is within 6 blocks, since each try costs it the swing of its sword.
 
 **Badly hurt, it doesn't go after the next one.** In an attack that was ordered, below 45% health and with nothing after it
 within 7 blocks, it eats, digs in and heals to 80% first. If it can't, the order fails and says why.
@@ -115,15 +116,22 @@ These interrupt a task and give it back afterwards:
   within 14 blocks when it can shoot.
 - **Retreats** when health falls to `retreat_below`, if that is set. Also when the fight would not end well (`outmatched`):
   it adds up what each monster after it does until it is that one's turn to be killed, less armour, and wants 5 health left at the end
-  (with only its fists: to be alive). With no way out it digs.
+  (with only its fists: to be alive). With no way out it digs. Health counts here as what will be left once the fire it is on has burnt
+  out (`healthLeft`), since in the Nether nothing puts it out: at 7 health with 8 seconds to burn, running is too late.
+  From blazes and ghasts, which shoot as far as they see, it doesn't run far but to the nearest spot none of them can see
+  (`Goal.hidden`), and stays there until it has stopped burning and nothing has hit it for 5 seconds. With no such spot it runs as from the rest.
+- **Spares bystanders** (`ActionPack.wouldScratch`): a sword at full swing also hits what stands beside its target, and one scratch on a
+  zombified piglin brings the pack. When a swing would, it hits from a jump, which sweeps nothing, or waits a moment.
 - **Walls itself in** (`BunkerTask`) instead of running when that happens below 14 health and nothing is within reach yet: a block on each
   side of its legs and head and one on top, about ten in all. In there it eats and heals to 18, then digs out on the side away from
-  them. Not in the End, nor against endermen.
+  them. Not in the End, nor against endermen: they are there before the walls are up. At 8 health
+  against two of them, 16 of 16 bots lived by standing and fighting, 11 of 16 with walls. Against several that bite, only if they are far
+  enough off for all the walls to go up, and once one of them hits it meanwhile it drops the walls and fights.
 - **Takes an animal it comes past** (`ForageTask`) on a walk by day, when it carries fewer than 6 meals, or a sheep when it has no bed.
 - **Lets go of a fight it can't get at.** After failing to reach something it doesn't hit back for 4 seconds, so
   that getting away, eating or an order gets its turn. A creeper within 7 blocks, or anything within 2.5, doesn't wait.
 - **Eats** when food is at 14 or less, or sooner when hurt, since only a full stomach heals (at 17 or less with any
-  scratch, if it has 8 food or more, and below 17 health with 2 or more: it heals on nothing less than 18 food). Raw meat
+  scratch, if it has 8 food or more or is about to fight on an `attack` order, and below 17 health with 2 or more: it heals on nothing less than 18 food). Raw meat
   is kept for cooking unless it is starving; rotten flesh is for when it is hurt and has nothing else.
 - **Rests** after a fight: below 10 health, on a full stomach and with nothing after it, it stands still until it is
   at 17 (`RestTask`).
@@ -139,7 +147,10 @@ These interrupt a task and give it back afterwards:
   these that it carries: a bucket of water (not in the Nether, nor onto what soaks it up), a slime block, a boat to land
   in, a hay bale. Water and boat it takes along again.
 - **Leaves harmful clouds**, such as dragon's breath (`LeaveCloudTask`). It never eats or rests in one.
+  `DragonFight` does this itself, and [paths go round clouds](pathfinding.md#harmful-clouds).
 
+- **Breaks spawners** (`SpawnerTask`) that it can see within 16 blocks, with a pickaxe in the pack: at once if silverfish come out of it, since
+  those never stop, else when nothing is after it. Blaze spawners it leaves alone, for the rods.
 - **Leaves a fight to code.** While a script [written as code](tools-and-scripts.md#code) is making moves, it doesn't
   hit back at what the code has asked about, retreat, rest, or eat if the code does that itself. Lava, fire, air and
   `retreat_below` still come first.
@@ -157,12 +168,17 @@ numbers are guesses, set by hand from the deaths so far. They are used in three 
 - The update says `Fit for: ... NOT yet for: ...` and what would help, and `Running low:` for food, blocks, pickaxes, a sword and a bed.
 - `mine_blocks` doesn't go looking through caves it is not fit for, `goto` and `explore` don't set out more than 48 blocks at night, and
   `enter_portal` and `loot` (of a bastion) check too. The answer says what is missing.
+- For the End `enter_portal` wants a pickaxe, 64 blocks, 16 food, an axe, a bow with 32 arrows, a bed within 64 blocks of the portal, and to be
+  fit for it.
 - `anyway: true` overrules each of them. Scripts and `/aiplayer do` are not checked for the night.
 
 ## Shelter
 
 `shelter` is an order (`ShelterTask`), and with a pickaxe [it mines meanwhile](tools-and-scripts.md#no-standing-around): it finds dry, solid ground within reach, digs three down, closes the hole
 overhead and stays until morning, or by day until it is healed. Walled in already, it only waits.
+
+Any whole block that stays where it is put makes the lid: rock, planks, logs, wool. With none at all it first digs up some dirt or sand. Sand
+falls, so with nothing but sand it digs down to rock that holds, a niche to the side, and stacks the sand in the hole.
 
 ## What the update points out
 

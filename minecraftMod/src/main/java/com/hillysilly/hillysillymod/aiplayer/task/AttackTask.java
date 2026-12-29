@@ -13,6 +13,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.monster.EnderMan;
@@ -52,6 +54,8 @@ public final class AttackTask extends Task {
     private @Nullable LivingEntity target;
     private @Nullable PathFollower path;
     private BlockPos aimed = BlockPos.ZERO;
+    /** How far a hit carries it. */
+    private static final int SHOVE = 3;
     private @Nullable PathFollower firm;
     private int firmUntil;
     private int nextFooting;
@@ -72,6 +76,11 @@ public final class AttackTask extends Task {
     private @Nullable DragonFight dragon;
     private @Nullable FlyerFight flyer;
     private @Nullable MobFight mobs;
+
+    public @Nullable DragonFight dragonFight() {
+        return this.target instanceof EnderDragon ? this.dragon : null;
+    }
+
     /** How near something on foot has to be to come before a blaze. */
     private static final double WALKERS = 7.0;
     private @Nullable EndermanFight pillar;
@@ -295,7 +304,9 @@ public final class AttackTask extends Task {
 
     /** An animal that can't hurt it: what it needs most when it is hurt and has nothing to eat. */
     private boolean prey(@Nullable LivingEntity entity) {
-        return entity instanceof Animal && entity.getAttribute(Attributes.ATTACK_DAMAGE) == null;
+        // Rabbits have an attack for the sake of the killer rabbit, which never appears by itself.
+        return entity instanceof Rabbit || entity instanceof AbstractFish
+            || entity instanceof Animal && entity.getAttribute(Attributes.ATTACK_DAMAGE) == null;
     }
 
     /** Whether something is after it within so many blocks. */
@@ -401,16 +412,16 @@ public final class AttackTask extends Task {
         this.nextFooting = this.bot.tickCount + 40;
         Footing footing = new Footing(new Terrain(this.bot));
         BlockPos feet = PathFollower.feet(this.bot);
-        // These toss it through the air; anything else only shoves.
+        // These toss it through the air; anything else only shoves, but that is three blocks when it is in the middle of a jump.
         boolean tossed = !this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(16.0),
             mob -> (mob instanceof HoglinBase || mob instanceof Ravager || mob instanceof IronGolem)
                 && mob.getTarget() == this.bot).isEmpty();
-        if (!footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), tossed ? 5 : 2)) {
+        if (!footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), tossed ? 5 : SHOVE)) {
             return false;
         }
         BlockPos spot = tossed ? footing.firmGround(feet, this.target.blockPosition(), 16, 6) : null;
-        if (spot == null && footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), 2)) {
-            spot = footing.firmGround(feet, this.target.blockPosition(), 12, 3);
+        for (int clear = SHOVE + 1; spot == null && clear > 2 && footing.atEdge(feet.getX(), feet.getY(), feet.getZ(), clear - 1); clear--) {
+            spot = footing.firmGround(feet, this.target.blockPosition(), 12, clear);
         }
         if (spot == null) {
             return false;

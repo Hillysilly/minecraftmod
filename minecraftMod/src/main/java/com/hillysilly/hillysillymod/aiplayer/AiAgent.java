@@ -122,6 +122,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     private final String name;
     private final AiMemory memory;
     private final Places places;
+    private final Searched searched;
     private final EndFrames frames;
     private final Mind strategist = new Mind(AiTools.Role.STRATEGIST);
     private final Mind operator = new Mind(AiTools.Role.OPERATOR);
@@ -183,6 +184,7 @@ public final class AiAgent implements ClaudeSession.Listener {
         this.memory = new AiMemory(server.getWorldPath(LevelResource.ROOT).resolve("aiplayer")
             .resolve(name.toLowerCase(Locale.ROOT) + ".json"));
         this.places = new Places(this.memory);
+        this.searched = new Searched(this.memory);
         this.frames = new EndFrames(this.memory);
         this.body = AiPlayer.spawn(server, this, level, pos, yRot);
         this.recallHome();
@@ -207,6 +209,10 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     EndFrames frames() {
         return this.frames;
+    }
+
+    Searched searched() {
+        return this.searched;
     }
 
     public Places places() {

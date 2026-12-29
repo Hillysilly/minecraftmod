@@ -47,6 +47,8 @@ public final class PathFollower {
     /** Searches in a row that get it nowhere before it gives up. */
     private static final int MAX_FAILURES = 3;
     /** Ticks without getting anywhere new, mining aside, before it gives up. */
+    /** So long it waits for a cloud to go. */
+    private static final int HELD = 300;
     private static final int GOING_NOWHERE = 300;
     private static final int MAX_BEEN = 400;
 
@@ -300,6 +302,9 @@ public final class PathFollower {
         if (this.index >= this.steps.size()) {
             return Status.MOVING;
         }
+        if (settled && this.beforeCloud()) {
+            return Status.MOVING;
+        }
         this.cutCorners(feet);
         Step step = this.steps.get(this.index);
         if (this.careful && this.floorGone(step)) {
@@ -407,6 +412,41 @@ public final class PathFollower {
         }
     }
 
+    /** Ticks it has stood before a cloud that lies across its way. */
+    private int held;
+    private int roundAt;
+
+    /** True while it had better stand still: the next step leads into something harmful that wasn't there when it set out. */
+    private boolean beforeCloud() {
+        Clouds clouds = Clouds.near(this.bot);
+        if (clouds.isEmpty() || clouds.at(this.bot.position())) {
+            this.held = 0;
+            return false; // none, or in it already: then on, and out
+        }
+        for (int i = this.index; i < Math.min(this.steps.size(), this.index + 4); i++) {
+            if (!clouds.at(this.steps.get(i).to())) {
+                continue;
+            }
+            if (this.bot.tickCount >= this.roundAt) {
+                this.roundAt = this.bot.tickCount + 20;
+                this.replan();
+                return true;
+            }
+            if (i > this.index + 1) {
+                return false;
+            }
+            this.halt();
+            this.moveTicks = 0;
+            this.nowhere = 0;
+            if (++this.held > HELD) {
+                this.gaveUp = true;
+                this.problem = "a harmful cloud lies across the way and stays";
+            }
+            return true;
+        }
+        return false;
+    }
+
     private boolean pushed() {
         return this.bot.tickCount - this.pushedAt < 20;
     }
@@ -416,6 +456,7 @@ public final class PathFollower {
             options.mayPlace() ? Kit.throwaways(this.bot) : 0)
             .shunning(this.shunned)
             .fallingHard(this.bot.getHealth() > WELL)
+            .avoiding(Clouds.near(this.bot))
             .avoiding(this.wary && this.bot.tickCount >= this.unafraidUntil ? Foes.near(this.bot) : Foes.NONE);
     }
 

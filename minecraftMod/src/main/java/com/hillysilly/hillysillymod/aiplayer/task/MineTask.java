@@ -695,7 +695,8 @@ public final class MineTask extends Task {
                 for (Direction side : Direction.values()) {
                     BlockPos beside = this.last.relative(side);
                     BlockState state = level.getBlockState(beside);
-                    if (isOre(name(state)) && !this.veins.contains(beside) && !MineTask.this.skipped.contains(beside)
+                    // Copper comes in heaps that fill the pack. It is there for whoever asks for it.
+                    if (isOre(name(state)) && !name(state).endsWith("copper_ore") && !this.veins.contains(beside) && !MineTask.this.skipped.contains(beside)
                         && Kit.canHarvest(MineTask.this.bot, state) && !Terrain.touchesLava(level, beside)) {
                         this.veins.add(beside);
                     }

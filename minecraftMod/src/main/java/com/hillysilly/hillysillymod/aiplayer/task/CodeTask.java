@@ -547,6 +547,11 @@ public final class CodeTask extends Task {
 
     // ---- as a task ----------------------------------------------------------------------
 
+    /** The fight with the dragon, if an attack order of the code is in it. */
+    public @Nullable DragonFight dragonFight() {
+        return this.current() instanceof AttackTask attack ? attack.dragonFight() : null;
+    }
+
     private @Nullable Task current() {
         return this.runs.peek() == null ? null : this.runs.peek().action;
     }

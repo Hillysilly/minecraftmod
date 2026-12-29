@@ -10,6 +10,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.tags.ItemTags;
@@ -45,7 +50,7 @@ public final class Kit {
     private static final Set<Item> JUNK = Set.of(Items.GRAVEL, Items.WHEAT_SEEDS, Items.SPIDER_EYE, Items.POISONOUS_POTATO,
         Items.POINTED_DRIPSTONE, Items.WARPED_FUNGUS, Items.CRIMSON_FUNGUS, Items.WARPED_ROOTS, Items.CRIMSON_ROOTS,
         Items.WARPED_NYLIUM, Items.CRIMSON_NYLIUM, Items.WARPED_WART_BLOCK, Items.NETHER_WART_BLOCK, Items.RAIL,
-        Items.INK_SAC, Items.NETHER_SPROUTS, Items.TWISTING_VINES, Items.WEEPING_VINES);
+        Items.INK_SAC, Items.NETHER_SPROUTS, Items.TWISTING_VINES, Items.WEEPING_VINES, Items.RAW_COPPER);
 
     /** Worth going back for, besides gear better than stone. */
     private static final Set<Item> VALUABLE = Set.of(Items.IRON_INGOT, Items.GOLD_INGOT, Items.DIAMOND, Items.OBSIDIAN,
@@ -133,6 +138,31 @@ public final class Kit {
     public static boolean holdThrowaway(AiPlayer bot) {
         return THROWAWAY.contains(bot.getMainHandItem().getItem())
             || hold(bot, find(bot, stack -> THROWAWAY.contains(stack.getItem())));
+    }
+
+    /** Any whole block that stays where it is put, to shut a hole with: rock if there is some, else planks, logs, wool. */
+    public static boolean holdLid(AiPlayer bot) {
+        return holdThrowaway(bot) || hold(bot, find(bot, Kit::isLid));
+    }
+
+    public static boolean hasLid(AiPlayer bot) {
+        return throwaways(bot) > 0 || find(bot, Kit::isLid) >= 0;
+    }
+
+    private static boolean isLid(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem item && !VALUABLE.contains(item) && !(item.getBlock() instanceof FallingBlock)
+            && !(item.getBlock() instanceof EntityBlock) && item.getBlock().defaultBlockState()
+                .isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    /** Sand and gravel: no roof, but they shut a tunnel, one on top of the other. */
+    public static boolean isLoose(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof FallingBlock
+            && item.getBlock().defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    public static boolean holdLoose(AiPlayer bot) {
+        return isLoose(bot.getMainHandItem()) || hold(bot, find(bot, Kit::isLoose));
     }
 
     /** Whether it has more than enough of this common rock already. */

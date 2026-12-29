@@ -6,9 +6,34 @@ What was tried and how it went, what nobody has tried, and what an AI player can
 
 ## Can it beat the game?
 
-**Not yet from nothing**, in this mod or in vanilla. The furthest so far is
-[eight blaze rods and five ender pearls brought home](#vanilla-december-28-2026). Given iron gear and eyes of ender, it
-found a stronghold and killed the dragon in vanilla: see [below](#vanilla-december-27-2026).
+**Once, in vanilla, from nothing, with many hints and 22 deaths**, in [11 hours 37 minutes](#vanilla-december-28-2026). Not yet without
+hints, and not in this mod. The goal is under 5 hours with at most one death.
+
+### Checkpoints
+
+Whole games take too long to learn from, so the way is tested in four parts, each in a new world, with Claude playing and no hints. A part ends
+early at the second death.
+
+| Part | From, to | Starts with | Time |
+| --- | --- | --- | --- |
+| 1 | nothing, to the end of the first night | nothing | 20 min |
+| 2 | first night, to the Nether | what part 1 ended with: iron pickaxe and sword, shield, helmet, bucket, 112 cobblestone, 2 cooked chicken, no bed | 60 min |
+| 3 | Nether, to 7 blaze rods and 14 pearls brought home | the save part 2 ended with | 80 min |
+| 4 | rods and pearls, to the dragon dead | the save part 3 ended with | 130 min |
+
+| World | Part | Result | Notes |
+| --- | --- | --- | --- |
+| 4101 | 1 | done, no deaths | iron pickaxe at 11:36, shield 15:28, then sword, helmet, bucket. 3 minutes lost looking for iron on the surface instead of digging down; 6 cooked beef left behind in a furnace 214 blocks away |
+| 4102 | 1 | done, no deaths, badly equipped | iron pickaxe at 14:58, a shield, nothing else of iron, 1 raw cod. 8 minutes of walking for animals with a full food bar, because its instructions said food comes before iron; they weigh the two now. Couldn't open its own furnace once the tunnel round it was walled off; it digs its way there now |
+| 4201 | 2 | done in 68:30, 8:30 over the limit, no deaths | Full iron armour, shield, two buckets, flint and steel after 21 minutes. Then half an hour lost: down to the lava with no food, into a trial chamber, out again at 8 health, and refused to hunt a rabbit for being "too hurt" (fixed: harmless animals, rabbits and fish are always fair game). Lit a ruined portal with the diamond pickaxe it had made on the way: its own plan, not one it was given. Its pack kept filling up with copper (left in the walls now) |
+| 4201 | 3 | **failed**: second death at 53:33, 11 of 14 pearls, no fortress found | First death at 17:56: an enderman knocked it three blocks into lava, and the fire did the rest. It had no bed, so it came back 400 blocks from the portal, and needed 23 minutes to have its gear again; nobody told it how. Second: its pillar against two endermen stood on a slope, a hit took it down ten blocks, and it ran from them, which is no use (walls against endermen were tried after this, and were worse). Haiku tried a furnace again and again for half a minute, reported it as "many minutes", and left its only food in there |
+| 4201 | 3, again from the same save | stopped after a death at 2:51 | One enderman, a fight begun at 17 health with too little food to heal, resting and eating in between |
+| 4201 | 3, again from the same save | stopped after a death at 27:01, 4 pearls, no fortress | 10 minutes in the Overworld for food. Then its sword, sweeping, scratched a zombified piglin beside the enderman, the pack came, and it stood building walls while they bit |
+| 4201 | 3, again from the same save | stopped at 70 min, 1 death: 6 of 7 rods, 4 of 14 pearls | Fortress at 33:13, the first in four tries. At 38:41 it burned to death by the blaze spawner: it fought on in the flames, and pulled out with less health than the fire still had to take. It came back at the world's spawn: the bed by the portal had not counted, having been used while sneaking, as with 11 of 13 beds before |
+| 4201 | 3, fifth try, same save | stopped at 29 min, 1 death: 3 of 7 rods, 2 of 14 pearls, all lost | Fortress at 21:19, twelve minutes sooner: it now sees what it has searched. Burned to death by the blazes at 27:34. It went in with 17 food, too little to heal, and porkchops in the pack; it broke off at 10 health and ran down a straight corridor with five of them shooting after it. |
+| 4201 | 3, sixth try, same save | stopped at 30 min, no death: 0 rods, 1 pearl | It looked for the fortress through tunnels at y 4 to 16 and called every place it came by "still no fortress"; it went right under the real one. The search record counted by distance and agreed. Now it counts what lines of sight reach, and `explore` takes a place to go to. |
+
+What the body does wrong gets fixed in code. What was a bad decision gets better information or a better tool, not a script that decides.
 
 ### In this mod
 
@@ -125,6 +150,60 @@ Ada still goes back into the same cave without armour.
 | Out of a flooded shaft | 0 of 3 | 3 of 3 |
 | `cast_portal` | 2 of 3 | 6 of 6 |
 
+Two endermen against a bot in iron armour that starts at 8 health, on flat ground, December 29. Changes that sounded right and were
+measured before they were kept:
+
+| Idea | With it | Without it |
+| --- | --- | --- |
+| Walls itself in when they come | 11 of 16 lived | 16 of 16 |
+| Never runs from one (a single enderman, 7 health) | 11 of 12 | 12 of 12, three of those rounds disturbed by another one |
+
+Neither was kept, but this one was, on December 29, for one enderman on the ground in a crowd of 20 calm zombified piglins:
+
+| Build | Fights in which the piglins were angered | Lowest health in any fight |
+| --- | --- | --- |
+| Before | 3 of 10 | 9.3 |
+| Holds an axe or a pickaxe near them (8 fights, 12 piglins) | 0 of 8 | 2.5: too weak, dropped |
+| Checks each swing: jumps, or waits, if the sweep would catch one | 0 of 10 | 15.8 |
+
+And four angry zombified piglins against a bot at 13 health: 8 of 8 lived, never under 12 health, since it no longer starts on walls that
+take longer than they do. Before, 7 of 8: in one fight it built walls, and that is the one it died in.
+
+The one death in the first table's second row showed a real fault instead: resting to heal in the middle of an attack order, it
+counted as fighting already, and nobody hit back. Now a rest or a bite gives way.
+
+Blazes, December 29: iron armour, shield, iron sword, right beside a real spawner for 200 seconds of game time.
+
+| Build | Lived | Lowest health, on average | Rods |
+| --- | --- | --- | --- |
+| Steps out of flames, and counts the fire still to burn | 6 of 6 | 11.8 | 10 to 17 |
+| Before | 5 of 6 (one burned to death) | 9.4 | 10 to 14 |
+
+With the spawner four times as fast 6 of 7 died either way. A fireball costs about 8 health, fire included, and the shield only covers
+the front. Walls round it would not do: a blaze that sees its target stays where it is and shoots.
+
+As in the fight that killed it in the fifth try: 17 food, 18 health, two porkchops, up to six blazes, a corridor with one side passage.
+Told to go straight back in each time, for 200 seconds:
+
+| Build | Lived | Rods of those that lived |
+| --- | --- | --- |
+| Hides from blazes, eats before a fight | 4 of 8 | 5, 9, 10, 10 |
+| Runs 24 blocks away | 1 of 8 | 7 |
+
+Three of the four that died hiding had got behind walls first, with nothing to eat: they came out as hurt as they went in. So an
+`attack` on blazes now answers with how many meals it carries when that is fewer than 6, and what they usually cost.
+
+Boats on the floor of a warped forest, covered in roots and sprouts, one enderman a round: 8 of 8 lived without losing any health, the boat
+caught it in 6. Before, a boat only went down where bare floor was in sight, and in the Nether none ever caught anything. The old build
+has not been through this scene, so there is no comparison yet.
+
+**Where this stopped (December 29).** Checkpoint 3 has not been passed in six tries. Not yet tried in play: hiding from blazes, eating before a
+fight, the note on meals, `smelt` waiting for what is cooking, boats on roots, `explore` towards a place and the search by sight. Next:
+`explore` alone from the portal of world 4201 towards x -408 z 120 (does it stay in the open and see the fortress?), then a seventh try
+at checkpoint 3, then checkpoint 4, then other worlds.
+
+A bed put down by day with a shield on the arm: 4 of 4 count as home, against 2 of 13 in the logs before.
+
 ### The dragon, fought by code
 
 In vanilla, in a new End each time: iron armour, sword, shield, bow, arrows, food, golden apples and blocks, no Claude.
@@ -138,8 +217,15 @@ In vanilla, in a new End each time: iron armour, sword, shield, bow, arrows, foo
 | No perch within 26 blocks of the middle, and a pickaxe to come down with | **2 of 2**, in 8 and 11 minutes, without a death | 0 of 2: one death, one still at it after 15 minutes |
 
 The last two rows of fixes are in the shared code too (the blast, the perch), so the comparison in the last row is fair, but
-two fights each is few. `DragonFight` stays until the code has won more often, and in the mod with its own health scaling, where
-nobody has tried it. Sonnet has not written a script like this by itself in a game yet either.
+two fights each is few. In the mod, with its own health scaling, nobody has tried it. Sonnet has not written a script like this by itself in a game yet either.
+
+On December 29, with a stone axe, no golden apples, 64 arrows and the clock at double speed, each fight in a new End:
+
+| Script | Result |
+| --- | --- |
+| All of it as code, as above | 3 of 5. One gave up on the last crystal, which healed the dragon again; one died in the breath under its head |
+| The crystals as code, then `DragonFight` | 2 of 4, both deaths by breath: it stepped out of the cloud and walked back in, or its reflex and the fight took turns at the edge |
+| The same, with [paths round clouds](pathfinding.md#harmful-clouds) and the fight alone in charge of leaving them | **4 of 4**, with 20 health at the end each time |
 
 With the sword alone, no bow, after `DragonFight` was rewritten (December 28; crystals taken away beforehand, or one left to climb for; iron
 armour, shield, about 20 cooked food, no Claude):

@@ -9,16 +9,21 @@ import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.fish.AbstractFish;
+import net.minecraft.world.entity.animal.fish.Cod;
+import net.minecraft.world.entity.animal.fish.Salmon;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Walks one way until it sees something it is looking for: a block, a
@@ -30,6 +35,9 @@ public final class ExploreTask extends Task {
     private static final int BLOCKS = 20;
     private static final int SIGHT = 72;
     private static final int STRUCTURES = 128;
+    /** In the Nether: how near each leg has to end, and the free height above that makes a cavern. */
+    private static final double AIRY = 12.0;
+    private static final int HEADROOM = 8;
     /** Blocks walked before the next bit is planned. */
     private static final int LEG = 48;
     /** With fewer blocks to build with than this it stops to dig, for this many. */
@@ -40,7 +48,9 @@ public final class ExploreTask extends Task {
 
     private final List<String> names;
     private final @Nullable BlockFilter blocks;
-    private final Direction direction;
+    /** Which way, one block long and flat, and in words. */
+    private final Vec3 way;
+    private final String heading;
     private final int distance;
     private final BlockPos start;
     private @Nullable PathFollower path;
@@ -52,6 +62,17 @@ public final class ExploreTask extends Task {
     private int ticks;
 
     public ExploreTask(AiPlayer bot, List<String> names, Direction direction, int distance) {
+        this(bot, names, Vec3.atLowerCornerOf(direction.getUnitVec3i()), direction.getName(), distance);
+    }
+
+    /** Towards a place, looking about on the way. */
+    public static ExploreTask towards(AiPlayer bot, List<String> names, int x, int z) {
+        Vec3 off = new Vec3(x + 0.5 - bot.getX(), 0.0, z + 0.5 - bot.getZ());
+        return new ExploreTask(bot, names, off.lengthSqr() < 1.0 ? new Vec3(1.0, 0.0, 0.0) : off.normalize(),
+            "towards x " + x + " z " + z, Math.max(16, (int) Math.round(off.length())));
+    }
+
+    private ExploreTask(AiPlayer bot, List<String> names, Vec3 way, String heading, int distance) {
         super(bot);
         this.names = names.stream().map(name -> name.strip().toLowerCase(Locale.ROOT).replace(' ', '_')
             .replace("minecraft:", "")).toList();
@@ -59,14 +80,20 @@ public final class ExploreTask extends Task {
             || Identifier.tryParse(name) != null && BuiltInRegistries.BLOCK.containsKey(Identifier.parse(name)))
             .toList();
         this.blocks = blocks.isEmpty() ? null : new BlockFilter(blocks);
-        this.direction = direction;
+        this.way = way;
+        this.heading = heading;
         this.distance = distance;
         this.start = bot.blockPosition();
     }
 
+    private static final Set<String> MEAT = Set.of("cow", "sheep", "pig", "chicken", "rabbit");
+    private @Nullable BlockPos fishAt;
+    private String fishKind = "";
+
     @Override
     public Status tick() {
         if (this.ticks++ % LOOK_EVERY == 0) {
+            this.lookForFish();
             String found = this.look();
             if (found != null) {
                 return this.done("found " + found);
@@ -85,15 +112,16 @@ public final class ExploreTask extends Task {
             return Status.RUNNING;
         }
         if (this.path == null) {
-            if (this.walked()
- >= this.distance - 5) { // each leg ends within 4 blocks of where it was going
+            // Each leg ends within 4 blocks of where it was going, or in the Nether within 12.
+            if (this.walked() >= this.distance - (this.bot.level().dimensionType().hasCeiling() ? AIRY + 2.0 : 5.0)) {
 
-                return this.failed("went " + this.walked() + " blocks " + this.direction.getName()
-                    + " and saw none of " + String.join(", ", this.names));
+                return this.failed("went " + this.walked() + " blocks " + this.heading
+                    + " and saw none of " + String.join(", ", this.names) + this.fish());
             }
             this.leg++;
-            BlockPos to = this.start.relative(this.direction, Math.min(this.distance, this.walked() + LEG))
-                .relative(this.direction.getClockWise(), this.aside);
+            int on = Math.min(this.distance, this.walked() + LEG);
+            BlockPos to = this.start.offset((int) Math.round(this.way.x * on - this.way.z * this.aside), 0,
+                (int) Math.round(this.way.z * on + this.way.x * this.aside));
             this.path = new PathFollower(this.bot, this.leg(to), PathOptions.ANYTHING);
         }
         switch (this.path.tick()) {
@@ -106,7 +134,7 @@ public final class ExploreTask extends Task {
             case FAILED -> {
                 // Blocked: try again further to one side, then the other.
                 if (++this.misses > 6) {
-                    return this.failed("it can't get any further " + this.direction.getName() + ": "
+                    return this.failed("it can't get any further " + this.heading + ": "
                         + this.path.problem());
                 }
                 this.aside += (this.misses % 2 == 0 ? -1 : 1) * this.misses * 24;
@@ -116,6 +144,22 @@ public final class ExploreTask extends Task {
         return Status.RUNNING;
     }
 
+    /** Meat is what it goes looking for; that the river it wades through is full of it goes unnoticed. */
+    private void lookForFish() {
+        if (this.names.stream().anyMatch(MEAT::contains)) {
+            for (AbstractFish fish : this.bot.level().getEntitiesOfClass(AbstractFish.class, this.bot.getBoundingBox().inflate(24.0),
+                    fish -> (fish instanceof Salmon || fish instanceof Cod) && this.bot.hasLineOfSight(fish))) {
+                this.fishAt = fish.blockPosition();
+                this.fishKind = fish instanceof Salmon ? "salmon" : "cod";
+            }
+        }
+    }
+
+    private String fish() {
+        return this.fishAt == null ? "" : ". But there was " + this.fishKind + " in the water at " + this.fishAt.toShortString()
+            + ", and cooked that is as good as meat: attack [\"" + this.fishKind + "\"] there, half a dozen or more, and smelt them on land";
+    }
+
     /** In the Nether, being out of blocks on the wrong side of a lava sea is the end of it. */
     private boolean shortOfBlocks() {
         return this.bot.level().dimensionType().hasCeiling() && Kit.throwaways(this.bot) < FEW_BLOCKS;
@@ -123,7 +167,7 @@ public final class ExploreTask extends Task {
 
     private int walked() {
         BlockPos here = this.bot.blockPosition().subtract(this.start);
-        return here.getX() * this.direction.getStepX() + here.getZ() * this.direction.getStepZ();
+        return (int) Math.round(here.getX() * this.way.x + here.getZ() * this.way.z);
     }
 
     private @Nullable String look() {
@@ -187,13 +231,40 @@ public final class ExploreTask extends Task {
         };
     }
 
+    /** Only where there is a cavern overhead: from a tunnel there is nothing to be seen. */
+    private Goal airy(ServerLevel level, Goal goal) {
+        return new Goal() {
+            @Override
+            public boolean reached(int x, int y, int z) {
+                if (!goal.reached(x, y, z)) {
+                    return false;
+                }
+                BlockPos.MutableBlockPos up = new BlockPos.MutableBlockPos();
+                for (int off = 2; off < HEADROOM; off++) {
+                    if (!level.getBlockState(up.set(x, y + off, z)).getCollisionShape(level, up).isEmpty()) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            @Override
+            public double heuristic(int x, int y, int z) {
+                return goal.heuristic(x, y, z);
+            }
+        };
+    }
+
     /** Trees, animals and villages are up in the open, however deep down it starts out; ore and lava are not. */
     private Goal leg(BlockPos to) {
         ServerLevel level = this.bot.level();
-        boolean above = level.dimensionType().hasSkyLight() && !level.dimensionType().hasCeiling()
-            && this.names.stream().noneMatch(name -> name.contains("ore") || name.contains("lava")
+        boolean open = this.names.stream().noneMatch(name -> name.contains("ore") || name.contains("lava")
                 || name.contains("debris") || name.contains("mineshaft") || name.contains("stronghold")
                 || name.contains("spawner") || name.contains("end_portal") || name.contains("diamond"));
+        if (open && level.dimensionType().hasCeiling()) {
+            return this.airy(level, Goal.column(to.getX(), to.getZ(), AIRY));
+        }
+        boolean above = open && level.dimensionType().hasSkyLight();
         if (above && this.bot.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, this.bot.getBlockX(),
                 this.bot.getBlockZ()) - 8.0) {
             return this.outside(level); // first of all, and not through the caves in between
@@ -210,7 +281,7 @@ public final class ExploreTask extends Task {
     @Override
     public String describe() {
         List<String> names = new ArrayList<>(this.names);
-        return "exploring " + this.direction.getName() + " for " + String.join(" or ", names) + ", " + this.walked()
+        return "exploring " + this.heading + " for " + String.join(" or ", names) + ", " + this.walked()
             + " of " + this.distance + " blocks" + (this.digging != null
             ? "; first getting blocks to bridge lava with (keep them, it goes on by itself after): " + this.digging.describe() : "");
 
