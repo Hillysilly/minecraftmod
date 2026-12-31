@@ -6,6 +6,8 @@ The Saiyan advancements, the brewing lock, and Enhanced Glowstone.
 
 ## Awakening and the brewing lock
 
+**agent instructions** the first transofmrations can only occur after the palyer has enetered ring 3
+
 **Unlocks** (`transform/SaiyanAwakening`). The user wants each level locked
 behind an achievement, with brewing refused until it is earned; so far only
 Super Saiyan's unlock is decided, and the rest are to come. The Saiyan

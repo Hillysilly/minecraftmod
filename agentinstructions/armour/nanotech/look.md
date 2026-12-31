@@ -83,3 +83,8 @@ therefore always empty. First person worked because it reads the player's own
 slot. The layer now asks the entity (`AvatarRenderState.id` → level) for its
 chest item. Any future armour piece without a vanilla asset will hit the same
 trap.
+
+
+Agent instructions:
+
+Update the lasers so they aren't just beacon beams, make a gradient with solid beam in the center and a flare as you go out
