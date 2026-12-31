@@ -1,5 +1,6 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
+import net.minecraft.world.effect.MobEffects;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
@@ -50,15 +51,23 @@ final class FlyerFight {
     private final Set<LivingEntity> struck = new HashSet<>();
     /** When each blaze about was first seen burning. */
     private final Map<Integer, Integer> burning = new HashMap<>();
-    /** Whether digging and building may take it there, walking having failed. */
+    /** Whether digging may take it there, walking having failed. */
     private boolean digging;
+    /** How far off it goes to a spawner of blazes, those about being out of reach, and how near to it. */
+    private static final double SPAWNER = 32.0;
+    private static final double BESIDE = 2.5;
+    private final boolean hunting;
+    private @Nullable BlockPos spawner;
     private boolean unshootable;
     private @Nullable PathFollower path;
     private BlockPos aimed = BlockPos.ZERO;
+    private @Nullable Cover cover;
 
-    FlyerFight(AiPlayer bot, LivingEntity target) {
+    /** @param hunting it was sent after them, and isn't only hitting back */
+    FlyerFight(AiPlayer bot, LivingEntity target, boolean hunting) {
         this.bot = bot;
         this.target = target;
+        this.hunting = hunting;
     }
 
     static boolean suits(LivingEntity target) {
@@ -67,6 +76,19 @@ final class FlyerFight {
 
     /** False when it can't get at it at all. */
     boolean tick() {
+        if (this.target instanceof Blaze) {
+            if (this.cover == null) {
+                this.cover = new Cover(this.bot);
+            }
+            if (this.cover.tick(this.inReach())) {
+                this.endShot();
+                this.path = null;
+                return true;
+            }
+            if (this.cover.spent() != null) {
+                return false;
+            }
+        }
         if (this.leaveFlames()) {
             return true;
         }
@@ -93,6 +115,15 @@ final class FlyerFight {
             return true;
         }
         return this.shoot() || this.chase();
+    }
+
+    boolean takesCover() {
+        return this.cover != null && this.cover.hiding();
+    }
+
+    /** Why it is no use going on, if it isn't. */
+    @Nullable String spent() {
+        return this.cover == null ? null : this.cover.spent();
     }
 
     /** What they throw sets the ground alight, and no shield helps against standing in that. */
@@ -135,6 +166,9 @@ final class FlyerFight {
     }
 
     void stop() {
+        if (this.cover != null) {
+            this.cover.stop();
+        }
         this.endShot();
         this.bot.actions.stopAll();
     }
@@ -220,13 +254,19 @@ final class FlyerFight {
 
     private boolean chase() {
         this.lower();
+        if (this.cover != null && this.cover.tooFar(this.target)) {
+            return this.cover.waitAtHome();
+        }
         Vec3 at = this.target.position();
         BlockPos to = BlockPos.containing(at);
+        if (this.spawner != null) {
+            return this.toSpawner();
+        }
         if (this.path == null || to.distSqr(this.aimed) > 9.0) {
             this.aimed = to;
             // It comes down to its prey now and then; being under it is what counts.
             this.path = new PathFollower(this.bot, Goal.column(to.getX(), to.getZ(), 1.5),
-                this.digging ? PathOptions.ANYTHING : PathOptions.WALK_ONLY).bold();
+                this.digging ? PathOptions.DIG : PathOptions.WALK_ONLY).bold();
         }
         PathFollower.Status status = this.path.tick();
         if (status == PathFollower.Status.MOVING) {
@@ -237,6 +277,33 @@ final class FlyerFight {
             this.digging = true;
             return true;
         }
+        if (status == PathFollower.Status.FAILED && this.target instanceof Blaze && this.hunting
+            && (this.bot.hasEffect(MobEffects.FIRE_RESISTANCE) || Kit.find(this.bot, Kit::isFireproof) >= 0)) {
+            this.spawner = SpawnerTask.blazes(this.bot, SPAWNER);
+            return this.spawner != null;
+        }
         return status == PathFollower.Status.ARRIVED;
+    }
+
+    /**
+     * To the floor by the spawner, building if need be, as that ends on firm ground. It once went after the blazes themselves,
+     * on a bridge twelve blocks above it, and was shot off that. They only rise as high as what they are after, and new ones
+     * come out beside it.
+     */
+    private boolean toSpawner() {
+        if (this.path == null) {
+            Goal beside = Goal.near(this.spawner, BESIDE);
+            BlockPos feet = PathFollower.feet(this.bot);
+            if (beside.reached(feet.getX(), feet.getY(), feet.getZ())) {
+                this.bot.actions.setForward(0.0F);
+                return true;
+            }
+            this.path = new PathFollower(this.bot, beside, PathOptions.ANYTHING).bold();
+        }
+        PathFollower.Status status = this.path.tick();
+        if (status != PathFollower.Status.MOVING) {
+            this.path = null;
+        }
+        return status != PathFollower.Status.FAILED;
     }
 }

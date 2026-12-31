@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Block;
@@ -66,9 +67,12 @@ public final class Terrain {
 
     /** Ticks of mining that are no way through: obsidian without a diamond pickaxe. */
     private static final double ENDLESS = 600.0;
+    private static final double GUARDED = 200.0;
     private static final Cell UNKNOWN = new Cell(Kind.UNKNOWN, false, Double.POSITIVE_INFINITY, false);
     private static final Cell DANGER = new Cell(Kind.DANGER, false, Double.POSITIVE_INFINITY, false);
     private static final Cell WATER = new Cell(Kind.WATER, false, Double.POSITIVE_INFINITY, false);
+    /** The same with bubbles going up in it, where a swimmer can breathe. */
+    private static final Cell BUBBLES = new Cell(Kind.WATER, false, Double.POSITIVE_INFINITY, false);
     private static final Cell STREAM = new Cell(Kind.WATER, false, Double.POSITIVE_INFINITY, false, 0.0, true);
     private static final Cell OPEN = new Cell(Kind.OPEN, false, 0.0, false);
 
@@ -121,6 +125,12 @@ public final class Terrain {
         return this.classify(this.chunk.getBlockState(this.cursor), this.cursor);
     }
 
+    /** Whether a head in here gets no air. */
+    boolean smothers(int x, int y, int z) {
+        Cell cell = this.at(x, y, z);
+        return cell.kind() == Kind.WATER && cell != BUBBLES;
+    }
+
     private Cell classify(BlockState state, BlockPos pos) {
         if (state.isAir()) {
             return OPEN;
@@ -130,6 +140,9 @@ public final class Terrain {
         }
         VoxelShape shape = state.getCollisionShape(this.level, pos);
         if (shape.isEmpty()) {
+            if (state.is(Blocks.BUBBLE_COLUMN)) {
+                return Swimmer.smothers(this.level, pos) ? STREAM : BUBBLES; // one kind pulls down
+            }
             return state.getFluidState().isEmpty() ? OPEN : state.getFluidState().isSource() ? WATER : STREAM;
         }
         if (shutByHand(state)) {
@@ -171,7 +184,9 @@ public final class Terrain {
         if (hardness < 0.0F || this.hopeless.contains(pos) || state.hasBlockEntity() || state.is(BlockTags.DOORS) || state.is(BlockTags.BEDS)) {
             return Double.POSITIVE_INFINITY;
         }
-        double ticks = this.breakCosts.computeIfAbsent(state, key -> Kit.breakTicks(this.bot, key, hardness));
+        // A path has no business taking gold: that turns every piglin within 16 blocks on it.
+        double ticks = this.breakCosts.computeIfAbsent(state, key -> Kit.breakTicks(this.bot, key, hardness)
+            + (key.is(BlockTags.GUARDED_BY_PIGLINS) && this.level.dimension() == Level.NETHER ? GUARDED : 0.0));
         return ticks > ENDLESS ? Double.POSITIVE_INFINITY : ticks;
     }
 

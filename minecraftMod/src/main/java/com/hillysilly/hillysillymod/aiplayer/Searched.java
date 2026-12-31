@@ -138,16 +138,26 @@ final class Searched {
         if (left.isEmpty()) {
             return name + "all searched, nothing seen";
         }
-        left.sort(Comparator.comparingDouble(patch -> away(bot, patch[0], patch[1])));
-        List<String> next = new ArrayList<>();
+        // Not the nearest one first: that is a hop of one patch at a time, when it sees further than that.
+        List<int[]> unseen = List.copyOf(left); // counting in the very list being sorted goes wrong
+        left.sort(Comparator.comparingDouble(patch -> -shows(unseen, patch) / (away(bot, patch[0], patch[1]) + PATCH)));
+        List<int[]> best = new ArrayList<>();
         for (int[] patch : left) {
             // Three beside each other would say no more than one.
-            if (next.size() < PATCHES && left.indexOf(patch) % Math.max(1, left.size() / PATCHES) == 0) {
-                next.add("x " + (patch[0] * PATCH + PATCH / 2) + " z " + (patch[1] * PATCH + PATCH / 2));
+            if (best.size() < PATCHES && best.stream().allMatch(other ->
+                    Math.max(Math.abs(other[0] - patch[0]), Math.abs(other[1] - patch[1])) > 1)) {
+                best.add(patch);
             }
         }
+        List<String> next = best.stream()
+            .map(patch -> "x " + (patch[0] * PATCH + PATCH / 2) + " z " + (patch[1] * PATCH + PATCH / 2)).toList();
         return name + (all - left.size()) * 100 / all + "% looked into, nothing yet; not yet seen " + String.join(", ", next)
-            + " (nearest first; explore with that x and z keeps to the open and looks, goto may tunnel past)";
+            + " (first the one that shows most for the walk; explore with that x and z keeps to the open and looks, goto may tunnel past)";
+    }
+
+    /** How many patches nobody has looked into yet lie round this one, itself included. */
+    private static double shows(List<int[]> left, int[] patch) {
+        return left.stream().filter(other -> Math.abs(other[0] - patch[0]) <= 1 && Math.abs(other[1] - patch[1]) <= 1).count();
     }
 
     private static double away(AiPlayer bot, int patchX, int patchZ) {

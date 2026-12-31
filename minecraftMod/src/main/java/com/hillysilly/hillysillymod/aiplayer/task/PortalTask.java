@@ -18,6 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,22 +39,32 @@ public final class PortalTask extends Task {
     private static final int ARROWS = 32;
 
     private final boolean anyway;
-    private final ServerLevel from;
+    /** Where to look for the portal: about here, or if null about wherever it is by the time this order's turn comes. */
+    private final @Nullable BlockPos where;
 
     private final List<BlockPos> portal = new ArrayList<>();
-    private final PathFollower path;
+    /** These two from the first tick on: what is queued on the way to a portal is given long before it gets there. */
+    private ServerLevel from;
+    private @Nullable PathFollower path;
+    private @Nullable BlockPos doorstep;
     private boolean there;
     private int ticks;
 
     public PortalTask(AiPlayer bot, boolean anyway) {
-        this(bot, anyway, bot.blockPosition());
+        this(bot, anyway, null);
     }
 
-    /** @param here where to look for the portal: round itself, or where it was told that it is */
-    PortalTask(AiPlayer bot, boolean anyway, BlockPos here) {
+    /** @param where where it was told that the portal is, or null for round itself */
+    PortalTask(AiPlayer bot, boolean anyway, @Nullable BlockPos where) {
         super(bot);
         this.anyway = anyway;
+        this.where = where;
         this.from = bot.level();
+    }
+
+    private PathFollower look() {
+        AiPlayer bot = this.bot;
+        BlockPos here = this.where == null ? bot.blockPosition() : this.where;
         for (BlockPos pos : BlockPos.betweenClosed(here.offset(-FAR, -24, -FAR), here.offset(FAR, 24, FAR))) {
             if (isPortal(pos) && !isPortal(pos.below())) {
                 this.portal.add(pos.immutable());
@@ -64,7 +75,7 @@ public final class PortalTask extends Task {
         // Only the one it belongs to, or the way to it could lead past to another.
         this.portal.removeIf(pos -> pos.distSqr(nearest) > 16.0);
         Goal near = Goal.near(nearest, 1.0);
-        this.path = new PathFollower(bot, new Goal() {
+        return new PathFollower(bot, new Goal() {
             @Override
             public boolean reached(int x, int y, int z) {
                 for (BlockPos pos : PortalTask.this.portal) {
@@ -94,7 +105,7 @@ public final class PortalTask extends Task {
         List<String> missing = new ArrayList<>();
         if (!PiglinAi.isWearingSafeArmor(this.bot)
                 && Kit.count(this.bot, stack -> stack.is(ItemTags.PIGLIN_SAFE_ARMOR)) == 0) {
-            missing.add("it has no gold armour, so every piglin attacks (one piece is enough)");
+            missing.add("it has no gold armour, so every piglin attacks (one piece is enough: 5 gold ingots make a helmet)");
         }
         int blocks = Kit.throwaways(this.bot);
         if (blocks < BLOCKS) {
@@ -132,6 +143,9 @@ public final class PortalTask extends Task {
         if (Kit.find(this.bot, stack -> stack.is(Items.BOW)) < 0 || arrows < ARROWS) {
             missing.add("no bow with " + ARROWS + " arrows (for the crystals on the towers; not needed once those are gone)");
         }
+        if (Kit.find(this.bot, stack -> stack.is(ItemTags.BOATS) || stack.is(Items.WATER_BUCKET)) < 0) {
+            missing.add("no boat or water bucket (to land in by reflex when the dragon knocks it off a tower)");
+        }
         String unfit = Risk.against(this.bot, Risk.Place.END);
         if (unfit != null) {
             missing.add(unfit);
@@ -162,6 +176,10 @@ public final class PortalTask extends Task {
 
     @Override
     public Status tick() {
+        if (this.path == null) {
+            this.from = this.bot.level();
+            this.path = this.look();
+        }
         if (this.bot.level() != this.from) {
             this.bot.actions.stopAll();
             if (this.bot.level().dimension() == Level.NETHER || this.from.dimension() == Level.NETHER) {
@@ -185,7 +203,7 @@ public final class PortalTask extends Task {
             List<String> missing = this.missing();
             if (!missing.isEmpty()) {
                 return this.failed("not going to the Nether yet: " + String.join(", ", missing)
-                    + ". Those who went in like that mostly died within minutes, so get it first: 5 gold ingots make a helmet. "
+                    + ". Those who went in like that mostly died within minutes, so get it first. "
                     + "Only if it can't be had anywhere, ask the strategist about going \"anyway\"");
             }
         }
@@ -196,6 +214,18 @@ public final class PortalTask extends Task {
                 return this.failed("not going to the End yet: " + String.join("; ", missing)
                     + ". There is nothing to be had in there, and most who went without died of it. Get what can be got within "
                     + "reason; anyway true goes all the same");
+            }
+        }
+        if (!this.anyway && !this.there && this.from.dimension() == Level.NETHER) {
+            String cooking = Risk.meals(this.bot) < 6 ? this.bot.agent().furnaces().mealCooking(this.bot) : null;
+            if (cooking != null) {
+                return this.failed("not going yet: it carries little to eat and its food is still cooking: " + cooking
+                    + ". It stops cooking when it leaves. Wait for it close by, or go with anyway true");
+            }
+            String night = Risk.nightOutside(this.bot);
+            if (night != null) {
+                return this.failed("not going out yet: " + night + ". Monsters are about, by water drowned with tridents. Eat and heal "
+                    + "in here first (shelter), or wait for the morning; if it can't wait, anyway true goes all the same");
             }
         }
         if (isPortal(this.bot.blockPosition()) || this.there) {
@@ -222,6 +252,9 @@ public final class PortalTask extends Task {
             return this.failed("nothing happened in the portal");
         }
         ActionPack actions = this.bot.actions;
+        if (this.bot.isOnPortalCooldown()) {
+            return this.stepOut();
+        }
         if (isPortal(this.bot.blockPosition()) && this.bot.portalProcess != null) {
             actions.stopAll();
             return Status.RUNNING;
@@ -246,11 +279,49 @@ public final class PortalTask extends Task {
         return Status.RUNNING;
     }
 
+    /** Just come through: a portal takes nobody back who hasn't been out of it for a moment. */
+    private Status stepOut() {
+        ActionPack actions = this.bot.actions;
+        if (this.doorstep == null && isPortal(this.bot.blockPosition())) {
+            this.doorstep = this.beside(this.bot.blockPosition());
+        }
+        if (this.doorstep == null || this.doorstep.distToCenterSqr(this.bot.getX(), this.doorstep.getY() + 0.5, this.bot.getZ()) < 0.04) {
+            actions.stopAll();
+            return Status.RUNNING;
+        }
+        actions.lookAt(Vec3.atCenterOf(this.doorstep).add(0.0, 1.0, 0.0));
+        actions.setForward(1.0F);
+        return Status.RUNNING;
+    }
+
+    /** Somewhere to stand next to the portal, level with it or one down. */
+    private @Nullable BlockPos beside(BlockPos in) {
+        for (int down = 0; down <= 1; down++) {
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                BlockPos out = in.relative(side).below(down);
+                BlockPos floor = out.below();
+                if (this.isFree(in.relative(side).above()) && this.isFree(in.relative(side)) && this.isFree(out)
+                    && this.from.getBlockState(floor).isFaceSturdy(this.from, floor, Direction.UP)) {
+                    return out;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isFree(BlockPos pos) {
+        return !isPortal(pos) && this.from.getFluidState(pos).isEmpty()
+            && this.from.getBlockState(pos).getCollisionShape(this.from, pos).isEmpty();
+    }
+
     @Override
     public void resume() {
+        this.doorstep = null;
         this.there = false;
         this.ticks = 0;
-        this.path.replan();
+        if (this.path != null) {
+            this.path.replan();
+        }
     }
 
     @Override

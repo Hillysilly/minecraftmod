@@ -28,6 +28,8 @@ public final class Risk {
     /** Damage a second of a stone sword, the least to go looking for trouble with. */
     private static final double STONE_SWORD = 8.0;
     private static final double SHIELD = 1.3;
+    /** With less health than this nobody goes out into the night, whatever he wears. */
+    private static final float HURT = 14.0F;
 
     /** Sorts of places, with roughly the health a trip there costs somebody without armour. */
     public enum Place {
@@ -57,6 +59,18 @@ public final class Risk {
     public static boolean isNight(ServerLevel level) {
         long time = Math.floorMod(level.getDefaultClockTime(), 24000L);
         return level.dimension() == Level.OVERWORLD && time > 12300 && time < 23000;
+    }
+
+    /** Why it had better not leave the Nether now, or null: it is night out there, and it is in no state for that. */
+    public static @Nullable String nightOutside(AiPlayer bot) {
+        ServerLevel outside = bot.level().getServer().overworld();
+        if (bot.level().dimension() != Level.NETHER || !isNight(outside)) {
+            return null;
+        }
+        String against = bot.getHealth() < HURT ? String.format(Locale.ROOT, "it has only %.0f health and carries %d meals",
+            bot.getHealth(), meals(bot)) : against(bot, Place.NIGHT);
+        return against == null ? null : against + ", and it is night out there for another "
+            + Math.max(1, Math.round((23000 - Math.floorMod(outside.getDefaultClockTime(), 24000L)) / 1200.0)) + " min";
     }
 
     /** How much it can take before it is dead: health and food, stretched by armour, shield and a weapon. */

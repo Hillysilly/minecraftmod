@@ -21,6 +21,8 @@ public final class EyeBearings {
     }
 
     private final List<Bearing> bearings = new ArrayList<>();
+    /** Where the lines crossed at the last throw that crossed one. Null before that. */
+    private Vec3 stronghold;
 
     /** Adds one, and says what they all come to. */
     public String add(Vec3 from, Vec3 way) {
@@ -43,6 +45,7 @@ public final class EyeBearings {
         }
         this.bearings.add(now);
         if (crossing != null) {
+            this.stronghold = crossing;
             return String.format(Locale.ROOT, "this line and an earlier one cross at x=%.0f z=%.0f, %.0f blocks from here: "
                     + "the stronghold is right under that place, anywhere from 20 to 100 blocks down. No more throws are needed: go there, then goto the same x and z with y=0 and dig true, which digs its way down, until stone bricks show",
                 crossing.x, crossing.z, Math.hypot(crossing.x - from.x, crossing.z - from.z));
@@ -51,5 +54,21 @@ public final class EyeBearings {
                 + "side, to x=%.0f z=%.0f or x=%.0f z=%.0f, and throw one there, and you will be told where the lines cross",
             ASIDE, from.x - ASIDE * now.way.z, from.z + ASIDE * now.way.x, from.x + ASIDE * now.way.z,
             from.z - ASIDE * now.way.x);
+    }
+
+    /** One thrown here went down instead of away: it is right below. */
+    public String below(Vec3 here) {
+        this.stronghold = here;
+        return "it went down, so the stronghold is right below here";
+    }
+
+    /** For every update: told once, the place got lost between the two models. Empty while no lines have crossed. */
+    public String describe(Vec3 from) {
+        if (this.stronghold == null) {
+            return "";
+        }
+        return String.format(Locale.ROOT, "by the way your eyes of ender flew it is under x=%.0f z=%.0f, %.0f blocks from here. Where an eye "
+                + "came down says nothing: thrown from further off, they all come down after about 12 blocks",
+            this.stronghold.x, this.stronghold.z, Math.hypot(this.stronghold.x - from.x, this.stronghold.z - from.z));
     }
 }

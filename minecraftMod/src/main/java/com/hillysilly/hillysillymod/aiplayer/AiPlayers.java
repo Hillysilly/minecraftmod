@@ -144,6 +144,7 @@ public final class AiPlayers {
                     : agent.name() + " will hear it once it is thinking (/aiplayer goal or think)");
             }))))
             .then(Commands.literal("status").then(name().executes(ctx -> ok(ctx, agent(ctx).status()))))
+            .then(Commands.literal("record").then(name().executes(ctx -> ok(ctx, agent(ctx).record()))))
             .then(Commands.literal("think").then(name().then(Commands.argument("on", BoolArgumentType.bool())
                 .executes(ctx -> {
                     AiAgent agent = agent(ctx);
@@ -171,6 +172,13 @@ public final class AiPlayers {
                         : agent.name() + "'s models are quiet again");
                 }))))
             .then(Commands.literal("lesson").then(text("text").executes(AiPlayers::lesson)))
+            .then(Commands.literal("view").then(name().executes(ctx -> {
+                try {
+                    return ok(ctx, ViewCheck.save(body(ctx), ctx.getSource().getServer().getServerDirectory().resolve("aiplayer-views")));
+                } catch (java.io.IOException e) {
+                    return fail(ctx, "It could not be written down: " + e.getMessage());
+                }
+            })))
             .then(Commands.literal("do").then(name().then(text("order").executes(AiPlayers::order))))
             .then(Commands.literal("stop").then(name().executes(ctx -> {
                 body(ctx).stopTasks();
@@ -245,6 +253,10 @@ public final class AiPlayers {
             }
             Task task = Steps.parse(body, order);
             body.agent().box().note("order by hand", order.toString());
+            if (order.has("queue") && order.get("queue").getAsBoolean()) {
+                body.enqueue(task);
+                return ok(ctx, "Queued " + task.describe());
+            }
             body.perform(task);
             return ok(ctx, "Started " + task.describe());
         } catch (BadStep | JsonParseException | IllegalStateException | UnsupportedOperationException

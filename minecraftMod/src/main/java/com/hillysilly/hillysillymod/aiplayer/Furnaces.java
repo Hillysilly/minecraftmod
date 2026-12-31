@@ -9,8 +9,10 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -47,6 +49,12 @@ public final class Furnaces {
             return furnace != null && (wanted.test(furnace.getItem(0)) || wanted.test(furnace.getItem(2)));
         }
 
+        /** Whether somebody took it all out, so that there is nothing to come back for. */
+        boolean emptied(AiPlayer bot) {
+            AbstractFurnaceBlockEntity furnace = this.furnace(bot);
+            return furnace != null && furnace.getItem(0).isEmpty() && furnace.getItem(2).isEmpty();
+        }
+
         public boolean gone(AiPlayer bot) {
             return this.here(bot) && this.furnace(bot) == null;
         }
@@ -62,6 +70,23 @@ public final class Furnaces {
 
     private final List<Batch> batches = new ArrayList<>();
     private final List<Batch> told = new ArrayList<>();
+    /** What it last took out of a container, and when: a plan goes on about things in there long after. */
+    private final Map<BlockPos, Taken> taken = new HashMap<>();
+
+    private record Taken(String what, long at) {
+    }
+
+    /** It took these out of the container there. */
+    public void took(AiPlayer bot, BlockPos pos, String what) {
+        this.taken.put(pos.immutable(), new Taken(what, bot.level().getGameTime()));
+    }
+
+    /** What to say when there is nothing in there; empty if it never took anything out. */
+    public String takenBefore(AiPlayer bot, BlockPos pos) {
+        Taken before = this.taken.get(pos);
+        return before == null ? "" : ". You took " + before.what() + " out of there yourself "
+            + Math.max(1, (bot.level().getGameTime() - before.at()) / 1200) + " min ago: nothing is left to come back for, whatever the plan says";
+    }
 
     public void add(Batch batch) {
         this.forget(batch.pos());
@@ -99,7 +124,7 @@ public final class Furnaces {
     }
 
     /** The food that is still cooking close by, in words; null when there is none. */
-    @Nullable String mealCooking(AiPlayer bot) {
+    public @Nullable String mealCooking(AiPlayer bot) {
         for (Batch batch : this.batches) {
             if ((batch.what().startsWith("cooked_") || batch.what().equals("baked_potato")) && batch.furnace(bot) != null
                 && !batch.ready(bot) && batch.pos().closerToCenterThan(bot.position(), 48.0)) {
@@ -139,6 +164,8 @@ public final class Furnaces {
             if (batch.gone(bot)) {
                 this.forget(batch.pos());
                 bot.agent.event("The furnace at " + batch.pos().toShortString() + " with your " + batch.what() + " is gone");
+            } else if (batch.emptied(bot)) {
+                this.forget(batch.pos()); // or every update would go on saying that it is all in there, ready
             } else if (!this.told.contains(batch) && batch.ready(bot)) {
                 this.told.add(batch);
                 bot.agent.event("Ready: " + batch.describe(bot) + ". You fetch it by yourself when you are near");

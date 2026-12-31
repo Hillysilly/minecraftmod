@@ -37,7 +37,7 @@ final class TalkLog {
 
     /** Not instructions: looking things up, taking notes, and what is in chat already. */
     private static final Set<String> QUIET =
-        Set.of("look", "find_blocks", "view_blocks", "script_help", "save_note", "say");
+        Set.of("look", "find_blocks", "view_blocks", "script_help", "save_note", "say", "write_scratchpad");
     /** Longest text in chat. The rest is in the tooltip. */
     private static final int MAX_SHOWN = 300;
 
@@ -80,6 +80,7 @@ final class TalkLog {
         String who = model(role);
         String what = switch (tool) {
             case "set_plan" -> who + " to " + model(AiTools.Role.OPERATOR) + ", the plan";
+            case "write_scratchpad" -> who + "'s scratchpad";
             case "set_goals" -> who + " to " + model(AiTools.Role.OPERATOR) + ", the goals";
             case "ask_strategist" -> who + " asks " + model(AiTools.Role.STRATEGIST);
             default -> who + " uses " + tool;

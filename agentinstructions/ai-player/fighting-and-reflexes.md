@@ -4,6 +4,11 @@
 
 Attack lists, the tactics Claude can change in a fight, and what the body does without being told.
 
+## Against players
+
+It hits back by reflex. It doesn't wall itself in or run from a player who is after it: they have a pickaxe and are as fast
+as it is. It stops pillaring as soon as it is hit or they are in reach, since with blocks in its hand it can't strike.
+
 ## Design
 
 `AttackTask` picks the next target from the list and walks there with the pathfinder. Against monsters
@@ -47,6 +52,14 @@ Without, it fights with a sword. It holds the shield up to archers for 1.5 secon
 `CrystalTask` runs when `attack` names `end_crystal` and the arrows are used up. It digs the blocks for the climb first, opens cages, and gets
 down between crystals, by its own pillar or with a leap and a boat to land in. In a test it broke all of 5, one of them caged, without a scratch.
 
+With a bow, it builds itself a perch where the ground gives no view: from the ground up, never higher than the crystal. Measured from where it
+stood, one pillar was built on another, up to y 133 for a crystal at y 81, and it was stuck up there in the game it won (`climb.sh`: y 89 to 93 now,
+all ten crystals gone in 2 of 2). What can't be seen from that height is in a cage, and gets broken by hand.
+
+A `goto` from a pillar or tower gets down first, unless the place is up there too: by digging, or with a leap into water, a boat or a slime block it
+carries. Before, it built a bridge through the sky until its blocks ran out. Stranded 68 blocks up (`down.sh`): with a bucket and with a boat both
+down unhurt, neither before. With nothing but blocks it still stays up there.
+
 For the endermen, the pillar only goes up while every angry enderman is at least 18 blocks off, and only when nothing else is after
 it. If one arrives before it is up, it fights with sword and shield instead, and may climb again once that one has
 teleported off. Three blocks high is not enough: hit, an enderman hops. Higher than that, on a cliff say, neither can hit
@@ -59,11 +72,52 @@ and over it). Then the bot stands 2.3 to 2.9 blocks off, past the monster's arms
 boat and takes it along. An `attack` order against endermen without a boat is answered with a note that one is missing, and in what order to
 make it: told only that it is missing, Haiku queued the boat behind the hunt, where its turn never came. Not while anything else is within 6 blocks, since each try costs it the swing of its sword.
 
+On a ledge or a slope there is hardly ever room for a boat beside one, and it is down to blows. An enderman comes to wherever it is called
+from, so before it stares at a calm one the bot walks to flat ground, if there is any within 14 blocks with the enderman in view.
+
+**Fish** it swims after, straight at them while they are in view within 16 blocks, instead of by a path.
+
+**A drowned with a trident** hits twice as hard as an arrow, from water where there is no getting at it. `outmatched` counts the swim there as
+time under fire, and the retreat looks for cover instead of distance, as from blazes. An order to hunt an animal ends when the bot is below 14 health and such a one is
+after it, and says where it is.
+
 **Badly hurt, it doesn't go after the next one.** In an attack that was ordered, below 45% health and with nothing after it
 within 7 blocks, it eats, digs in and heals to 80% first. If it can't, the order fails and says why.
 
 A blaze burns for 60 ticks before the first of its three shots, so the shield only goes up for the last dozen.
 Holding it up all the time it burned, it never got to move with several blazes about.
+
+**Its back to the tunnel** (`Cover`, the user's advice: blazes don't chase). It remembers where it came in from out of their sight, and doesn't go
+more than 12 blocks from there after one without waiting five seconds first. At 12 health, less the fire still to burn, it breaks off, goes out of
+sight, eats, heals to 17 and goes back. With nothing to eat the attack ends there and says so. Hidden means from where each blaze is and from 3
+blocks to any side of that (`Goal.drifting`): a corner of their own room hid it for a second, and three of four died in one.
+
+**Hit while walking off a ledge.** Beside a drop `AttackTask.findFooting` walks to firm ground for up to 5 seconds and does not fight meanwhile. An
+enderman and then a magma cube with 4 health killed it that way, the second in the basalt deltas on December 30: eight hits, not one blow back. Now the
+walk ends once it has cost 3 health (`TOLL`), and it fights where it stands for 10 seconds before it looks for firm ground again. On that very ledge
+(`ledge3.sh`, 18 fights each): under 9 health in 7 and one death before, never under 12 since. With endermen on a ledge (`ledge2.sh`, 8 each) no
+difference, no deaths. Turning round at the first or second hit had made none against vindicators (`slope.sh`, `ledgev.sh`, 24 each), which never got it stuck like that.
+
+**In lava** (`EscapeTask`) it heads for the nearest shore, and uses a potion against fire at 12 health, after a second, or at once when the lava is
+over its head. A splash potion reaches 2 blocks up and down, and lava doesn't break it: with no block within 3 it is thrown straight up and comes down on
+its own head. Fireproof, it swims to a shore up to 40 blocks off and tries another when it gets no nearer. It counts as out only with no lava
+under it. Falling into a deep lake (`deep.sh`) with two splash potions: 0 of 8 lived before, 8 of 8 since. In a shallow pool at 14 health (`lava.sh`): all with a potion live. Without one, both are deadly.
+
+**Ghast fireballs** (`AiPlayer.batsAway`): whatever it is doing, it hits one back once it is within 3 blocks, as any player would. A shield stops the
+burn but not the blast, which threw it off its bridges. A minute on a one-block bridge with a ghast about (`deep.sh`): 9 of 12 died before, none since.
+
+**A potion of fire resistance** goes by itself (`AttackTask.worthPotion`) in sight of a blaze spawner within 24 blocks, or
+at 10 health or less, one bottle at a time; the answer to an `attack` on blazes says so. It used to go at the first blaze in sight: two potions on strays
+in a corridor brought one rod, one by the spawner four.
+Whatever else it is doing, it goes at 10 health with a blaze after it, at 14 with two or more within 24 blocks, and when the fire alone would kill it (`AiPlayer.needsFireproof`): it
+once burned to death running away with one in the pack. Told to run from two blazes at 9 health (`scorch.sh`): 9 of 18 live before, 18 of 18 since. In fire at 5 health
+(`scorch2.sh burn`): 0 of 12 before, 12 of 12 since. Six different orders with three blazes about (`scorch2.sh blaze`): 11 of 12 before, 12 of 12 since.
+Each update says what is working on it and for how long (`WorldUpdate.effects`), and `use_item` turns down a second one meanwhile: not told, Haiku took the empty
+bottle for no protection, fled, and threw the other one 25 seconds later. It also turns one down with no spawner it has seen within 24 blocks and more than 14 health: on December 30 Haiku overruled that with `anyway` as the message offered, far from the spawner, so there is no `anyway` for it now.
+
+**Tried and dropped: fetching rods under fire.** On December 30 six rods lay ten blocks off until they were gone, since the reflex turned on a blaze each
+time the bot went for them. Fetching them first, above 12 or 16 health and with nothing near, cost 11 of 24 lives against 3 of 16 without
+(`blg.sh`), for no more rods. Not tried: only while fire resistance lasts.
 
 Whatever comes on foot is fought first: something that is after it, in sight and within 7 blocks goes before a blaze
 or a ghast. In a fortress it once ran past two wither skeletons to get at a blaze, and they killed it.
@@ -121,12 +175,15 @@ These interrupt a task and give it back afterwards:
   From blazes and ghasts, which shoot as far as they see, it doesn't run far but to the nearest spot none of them can see
   (`Goal.hidden`), and stays there until it has stopped burning and nothing has hit it for 5 seconds. With no such spot it runs as from the rest.
 - **Spares bystanders** (`ActionPack.wouldScratch`): a sword at full swing also hits what stands beside its target, and one scratch on a
-  zombified piglin brings the pack. When a swing would, it hits from a jump, which sweeps nothing, or waits a moment.
+  zombified piglin brings the pack. When a swing would, it hits from a jump, which sweeps nothing, or waits a moment. With a calm piglin of either
+  kind within 6 blocks every blow comes from a jump, on the way down: a crit.
 - **Walls itself in** (`BunkerTask`) instead of running when that happens below 14 health and nothing is within reach yet: a block on each
   side of its legs and head and one on top, about ten in all. In there it eats and heals to 18, then digs out on the side away from
   them. Not in the End, nor against endermen: they are there before the walls are up. At 8 health
   against two of them, 16 of 16 bots lived by standing and fighting, 11 of 16 with walls. Against several that bite, only if they are far
-  enough off for all the walls to go up, and once one of them hits it meanwhile it drops the walls and fights.
+  enough off for all the walls to go up, and once one of them hits it meanwhile it drops the walls and fights. Orders wait until it is out
+  again, unless it is hurt with nothing to eat (`hopeless`): then it says so, and the next order takes it out. On December 30 it sat like
+  that with 2 health for ten minutes in a fortress and turned every order down.
 - **Takes an animal it comes past** (`ForageTask`) on a walk by day, when it carries fewer than 6 meals, or a sheep when it has no bed.
 - **Lets go of a fight it can't get at.** After failing to reach something it doesn't hit back for 4 seconds, so
   that getting away, eating or an order gets its turn. A creeper within 7 blocks, or anything within 2.5, doesn't wait.
@@ -144,7 +201,7 @@ These interrupt a task and give it back afterwards:
 - **Catches itself.** Knocked off an edge with lava or nothing below, it puts a cheap block under its feet
   against whatever is beside it. It needs such a block, and something within a block to place it on.
 - **Breaks its fall** (`Clutch`), when it would cost 4 health or more, or its life. At the last moment it uses the first of
-  these that it carries: a bucket of water (not in the Nether, nor onto what soaks it up), a slime block, a boat to land
+  these that it carries (falling fast it puts no block under its own feet any more: that is only what it would hit): a bucket of water (not in the Nether, nor onto what soaks it up), a slime block, a boat to land
   in, a hay bale. Water and boat it takes along again.
 - **Leaves harmful clouds**, such as dragon's breath (`LeaveCloudTask`). It never eats or rests in one.
   `DragonFight` does this itself, and [paths go round clouds](pathfinding.md#harmful-clouds).

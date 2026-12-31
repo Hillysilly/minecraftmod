@@ -10,6 +10,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -155,6 +157,24 @@ public final class Kit {
                 .isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
+    /** Away from the Overworld and out of rock it builds with planks, logs, wool and the like: with twelve logs it was stranded 45 blocks from its portal. */
+    private static boolean bridgesWithAnything(AiPlayer bot) {
+        return bot.level().dimension() != Level.OVERWORLD && throwaways(bot) == 0;
+    }
+
+    private static boolean isSpare(ItemStack stack) {
+        return isLid(stack) && !stack.is(Items.CRAFTING_TABLE) && !stack.is(Items.TNT);
+    }
+
+    /** Blocks it has to bridge and climb with. */
+    public static int toBuildWith(AiPlayer bot) {
+        return bridgesWithAnything(bot) ? count(bot, Kit::isSpare) : throwaways(bot);
+    }
+
+    public static boolean holdToBuild(AiPlayer bot) {
+        return holdThrowaway(bot) || bridgesWithAnything(bot) && (isSpare(bot.getMainHandItem()) || hold(bot, find(bot, Kit::isSpare)));
+    }
+
     /** Sand and gravel: no roof, but they shut a tunnel, one on top of the other. */
     public static boolean isLoose(ItemStack stack) {
         return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof FallingBlock
@@ -230,7 +250,7 @@ public final class Kit {
             boolean food = stack.has(DataComponents.FOOD) && !stack.is(Items.ROTTEN_FLESH);
             if (!stack.isEmpty() && !stack.isDamageableItem() && !food && !ALL_NEEDED.contains(stack.getItem())
                 && !OF_USE.contains(stack.getItem()) && !THROWAWAY.contains(stack.getItem()) && !stack.is(ItemTags.LOGS)
-                && !stack.is(ItemTags.PLANKS) && ONE_NEEDED.stream().noneMatch(kind -> kind.test(stack))) {
+                && !stack.is(ItemTags.PLANKS) && !isPotion(stack) && ONE_NEEDED.stream().noneMatch(kind -> kind.test(stack))) {
                 idle.merge(ItemFilter.id(stack.getItem()), stack.getCount(), Integer::sum);
             }
         }
@@ -257,7 +277,7 @@ public final class Kit {
             if (wearable != null && wearable.slot().getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                 boolean onlyGold = stack.is(ItemTags.PIGLIN_SAFE_ARMOR) && !PiglinAi.isWearingSafeArmor(bot)
                     && !better(bot, slot, other -> other.is(ItemTags.PIGLIN_SAFE_ARMOR), 1);
-                surplus = !onlyGold && armour(stack, wearable.slot()) <= armour(bot.getItemBySlot(wearable.slot()), wearable.slot());
+                surplus = !onlyGold && !outdoes(stack, bot.getItemBySlot(wearable.slot()), wearable.slot());
             } else if (stack.is(ItemTags.PICKAXES)) {
                 surplus = better(bot, slot, other -> other.is(ItemTags.PICKAXES), 2);
             } else if (stack.is(Items.SHIELD)) {
@@ -404,7 +424,31 @@ public final class Kit {
 
     /** Gear better than stone, and what is hard to come by. */
     public static boolean isGood(ItemStack stack) {
-        return stack.getMaxDamage() > 131 || VALUABLE.contains(stack.getItem());
+        return stack.getMaxDamage() > 131 || VALUABLE.contains(stack.getItem()) || isPotion(stack);
+    }
+
+    /** One that does something, not a bottle of water. */
+    private static boolean isPotion(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).hasEffects();
+    }
+
+    /** The different potions or books it carries that this fits, if there are several; else empty. */
+    public static String sorts(AiPlayer bot, Predicate<ItemStack> what) {
+        java.util.Set<String> sorts = new java.util.TreeSet<>();
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            ItemStack stack = bot.getInventory().getItem(slot);
+            if (what.test(stack) && (stack.has(DataComponents.POTION_CONTENTS) || stack.has(DataComponents.STORED_ENCHANTMENTS))) {
+                sorts.add(com.hillysilly.hillysillymod.aiplayer.task.ItemFilter.describe(stack));
+            }
+        }
+        return sorts.size() < 2 ? "" : String.join(" or ", sorts);
+    }
+
+    /** A potion against fire, to drink or to throw. */
+    public static boolean isFireproof(ItemStack stack) {
+        PotionContents contents = stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
+        return (stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION))
+            && (contents.is(Potions.FIRE_RESISTANCE) || contents.is(Potions.LONG_FIRE_RESISTANCE));
     }
 
     // ---- getting ready to fight --------------------------------------------
@@ -499,11 +543,29 @@ public final class Kit {
                 bot.setItemSlot(equippable.slot(), stack);
                 continue;
             }
-            if (armour(stack, equippable.slot()) > armour(worn, equippable.slot())) {
+            if (outdoes(stack, worn, equippable.slot())) {
                 inventory.setItem(slot, worn.copy());
                 bot.setItemSlot(equippable.slot(), stack);
             }
         }
+    }
+
+    /** Puts on the piece in this slot, whatever it wears there now. False if it is nothing to wear. */
+    public static boolean wear(AiPlayer bot, int slot) {
+        ItemStack stack = slot < 0 ? ItemStack.EMPTY : bot.getInventory().getItem(slot);
+        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        if (equippable == null || equippable.slot().getType() != EquipmentSlot.Type.HUMANOID_ARMOR || stack.getCount() != 1) {
+            return false;
+        }
+        bot.getInventory().setItem(slot, bot.getItemBySlot(equippable.slot()).copy());
+        bot.setItemSlot(equippable.slot(), stack);
+        return true;
+    }
+
+    /** More armour, or as much and clearly less worn: by a margin, or two worn pieces would trade places at every hit. */
+    private static boolean outdoes(ItemStack stack, ItemStack worn, EquipmentSlot slot) {
+        double more = armour(stack, slot) - armour(worn, slot);
+        return more > 0.0 || more == 0.0 && stack.isDamageableItem() && left(stack) > left(worn) + 20;
     }
 
     /** Takes off the first thing it wears like this, into a free slot. False if there is none, or no room. */

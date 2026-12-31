@@ -31,6 +31,8 @@ final class Clutch {
     /** Blocks one falls without harm. */
     private static final double FREE = 3.0;
     private static final int DEEPEST = 80;
+    /** Half a boat, and a little. */
+    private static final double WIDE = 0.7;
     /** Ticks to get the water or the boat back. */
     private static final int AFTER = 100;
 
@@ -84,6 +86,12 @@ final class Clutch {
         }
     }
 
+    /** Whether it carries anything to land on. */
+    boolean softens() {
+        return Kit.find(this.bot, stack -> stack.is(ItemTags.BOATS) || stack.is(Items.SLIME_BLOCK) || stack.is(Items.HAY_BLOCK)
+            || stack.is(Items.WATER_BUCKET) && this.bot.level().dimension() != Level.NETHER) >= 0;
+    }
+
     /** What it did it with; null if it has nothing that works here. */
     private @Nullable String put(BlockPos floor, Vec3 land) {
         BlockState ground = this.bot.level().getBlockState(floor);
@@ -101,7 +109,7 @@ final class Clutch {
             return "a slime block";
         }
         if (this.holds(stack -> stack.is(ItemTags.BOATS))) {
-            this.bot.actions.lookAt(land);
+            this.bot.actions.lookAt(this.room(land));
             if (this.bot.actions.useHeld()) {
                 for (Entity entity : this.bot.level().getEntities(this.bot, new AABB(floor.above()).inflate(1.5),
                         entity -> entity instanceof AbstractBoat && entity.getPassengers().isEmpty())) {
@@ -116,6 +124,22 @@ final class Clutch {
             return "a hay bale";
         }
         return null;
+    }
+
+    /** The nearest spot beside there that a boat fits on: mostly one falls along a wall, and right beside that it doesn't. */
+    private Vec3 room(Vec3 land) {
+        for (double off : new double[] {0.0, 0.3, 0.6, 0.9}) {
+            for (int turn = 0; turn < (off == 0.0 ? 1 : 8); turn++) {
+                Vec3 spot = land.add(off * Math.cos(turn * Math.PI / 4.0), 0.0, off * Math.sin(turn * Math.PI / 4.0));
+                if (this.bot.getEyePosition().distanceTo(spot) < this.bot.blockInteractionRange()
+                    && this.bot.level().noCollision(this.bot, new AABB(spot.x - WIDE, spot.y + 0.01, spot.z - WIDE,
+                        spot.x + WIDE, spot.y + 0.57, spot.z + WIDE))
+                    && !this.bot.level().getBlockState(BlockPos.containing(spot.x, spot.y - 0.01, spot.z)).isAir()) {
+                    return spot;
+                }
+            }
+        }
+        return land;
     }
 
     private boolean holds(Predicate<ItemStack> what) {

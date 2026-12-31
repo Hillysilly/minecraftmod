@@ -4,6 +4,8 @@ import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
@@ -32,6 +34,8 @@ public final class RetreatTask extends Task {
     private static final double APART = 5.0;
     private boolean hides;
     private boolean exposed;
+    /** Whether out of sight for the moment will have to do. */
+    private boolean anywhere;
 
     public RetreatTask(AiPlayer bot, double distance) {
         super(bot);
@@ -63,7 +67,7 @@ public final class RetreatTask extends Task {
             return this.failed("it could not shake them off");
         }
         Status status = this.run();
-        if (status == Status.RUNNING && this.path.leadsIntoOne()) {
+        if (status == Status.RUNNING && !this.hides && this.path.leadsIntoOne()) {
             // Past them is no way to get away. With its back to the wall it had better fight.
             this.path.halt();
             return this.failed("cornered: " + this.path.blocker().getDisplayName().getString() + " is between it and the way out");
@@ -103,12 +107,13 @@ public final class RetreatTask extends Task {
                 if (threats.stream().allMatch(threat -> threat.distanceTo(this.bot.position()) > this.distance - 1.0)) {
                     yield this.done("got away");
                 }
-                this.path.redirect(Goal.away(threats, this.distance));
+                this.path.redirect(this.away(threats));
                 yield Status.RUNNING;
             }
             case FAILED -> {
                 if (this.hides) {
-                    this.exposed = true; // no cover about: far away is the next best thing
+                    this.exposed = this.anywhere; // no cover about: far away is the next best thing
+                    this.anywhere = true;
                     this.path = new PathFollower(this.bot, this.goal(this.threats()), PathOptions.WALK_ONLY);
                     yield Status.RUNNING;
                 }
@@ -116,20 +121,29 @@ public final class RetreatTask extends Task {
                     yield this.failed("cornered: " + this.path.problem());
                 }
                 this.digging = true;
-                this.path = new PathFollower(this.bot, Goal.away(this.threats(), this.distance), PathOptions.ANYTHING);
+                this.path = new PathFollower(this.bot, this.away(this.threats()), PathOptions.ANYTHING);
                 yield Status.RUNNING;
             }
         };
     }
 
-    /** Distance is no help against what throws fire as far as it can see: from those it hides. */
+    /** Distance is no help against what throws fire, or a trident, as far as it can see: from those it hides. */
     private Goal goal(List<Vec3> threats) {
         List<Vec3> eyes = this.exposed ? List.of() : this.bot.level().getEntitiesOfClass(Mob.class,
                 this.bot.getBoundingBox().inflate(SIGHT),
-                mob -> FlyerFight.suits(mob) && mob.isAlive() && mob.getTarget() == this.bot)
+                mob -> (FlyerFight.suits(mob) || Danger.throwsTridents(mob)) && mob.isAlive() && mob.getTarget() == this.bot)
             .stream().map(Mob::getEyePosition).toList();
         this.hides = !eyes.isEmpty();
-        return this.hides ? Goal.hidden(this.bot.level(), eyes, APART) : Goal.away(threats, this.distance);
+        // Under water is no place to hide, least of all from a drowned.
+        return this.hides ? Goal.dry(this.bot.level(), Goal.hidden(this.bot.level(),
+            this.anywhere ? eyes : Goal.drifting(this.bot.level(), eyes), APART)) : this.away(threats);
+    }
+
+    /** Far off; and on land, if one of them is in the water. */
+    private Goal away(List<Vec3> threats) {
+        Goal away = Goal.away(threats, this.distance);
+        boolean swim = threats.stream().anyMatch(threat -> this.bot.level().getFluidState(BlockPos.containing(threat)).is(FluidTags.WATER));
+        return swim ? Goal.dry(this.bot.level(), away) : away;
     }
 
     private List<Vec3> threats() {
@@ -141,7 +155,7 @@ public final class RetreatTask extends Task {
         for (Mob mob : this.bot.level().getEntitiesOfClass(Mob.class,
                 this.bot.getBoundingBox().inflate(this.distance),
                 mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this.bot
-                    && (!this.bot.ignored().has(mob) || Danger.shoots(mob)))) {
+                    && (!this.bot.ignored().has(mob) || Danger.ranged(mob)))) {
             threats.add(mob.position());
         }
         return threats;

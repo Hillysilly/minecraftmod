@@ -18,6 +18,8 @@ public final class BreatheTask extends Task {
     private static final int LOW = 140;
     private static final int LOW_ROOFED = 260;
     private static final int LIMIT = 1200;
+    /** Ticks of air to spare on a path under water, below which it looks for the nearest instead. */
+    private static final int CLOSE_CALL = 30;
 
     private final PathFollower path;
     private boolean arrived;
@@ -37,7 +39,7 @@ public final class BreatheTask extends Task {
             public double heuristic(int x, int y, int z) {
                 return 0.0; // no telling where there is air, so look every way alike
             }
-        }, PathOptions.ANYTHING).bold();
+        }, PathOptions.ANYTHING).bold().gasping();
     }
 
     private static boolean open(ServerLevel level, BlockPos pos) {
@@ -59,6 +61,10 @@ public final class BreatheTask extends Task {
 
     /** With nothing to do down there it comes up at once; otherwise when it has to. */
     public static boolean needed(AiPlayer bot, boolean idle) {
+        if (!idle && bot.airPlan() >= 0) {
+            // On its way to air already, and reckoning with it.
+            return bot.isEyeInFluid(FluidTags.WATER) && bot.getAirSupply() < bot.airPlan() + CLOSE_CALL;
+        }
         return bot.isEyeInFluid(FluidTags.WATER)
             && bot.getAirSupply() < (idle ? bot.getMaxAirSupply() - 20 : roofed(bot) ? LOW_ROOFED : LOW);
     }

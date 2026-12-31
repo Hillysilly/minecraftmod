@@ -4,6 +4,7 @@ import com.hillysilly.hillysillymod.AiOnly;
 import com.hillysilly.hillysillymod.Config;
 import com.hillysilly.hillysillymod.aiplayer.claude.ClaudeSession;
 import com.hillysilly.hillysillymod.aiplayer.claude.McpServer;
+import com.hillysilly.hillysillymod.aiplayer.task.ExploreTask;
 import com.hillysilly.hillysillymod.aiplayer.task.Task;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.level.Level;
@@ -97,6 +98,8 @@ public final class AiAgent implements ClaudeSession.Listener {
         int toldChat;
         int lastSent = Integer.MIN_VALUE / 2;
         boolean eager;
+        /** Whether to show it the map next time: a search has come up empty, and it has to think of somewhere else. */
+        boolean wantsMap;
         int turns;
         double cost;
         long lastMillis;
@@ -123,6 +126,8 @@ public final class AiAgent implements ClaudeSession.Listener {
     private final AiMemory memory;
     private final Places places;
     private final Searched searched;
+    private final Halls halls;
+    private final Clock clock = new Clock();
     private final EndFrames frames;
     private final Mind strategist = new Mind(AiTools.Role.STRATEGIST);
     private final Mind operator = new Mind(AiTools.Role.OPERATOR);
@@ -148,22 +153,38 @@ public final class AiAgent implements ClaudeSession.Listener {
     private int troubles;
     private int waitUntil;
     private final Map<String, Float> damage = new TreeMap<>();
+    /** The people who hit it, by name, and when they last did. Dying doesn't wipe that out. */
+    private final Map<String, Integer> grudges = new TreeMap<>();
     /** Whether home is beside a bed, and lasts only as long as the bed does. */
     private boolean bed;
+    /** Whether they get a map at all: {@code -Dhillysillymod.aiMaps=false} is for comparing. */
+    private static final boolean MAPS = !"false".equals(System.getProperty("hillysillymod.aiMaps"));
+    /** Wide enough to take in a square with one fortress in it. */
+    static final int MAP_ZOOM = 2;
     private static final int LEFT_NEAR = 130;
     /** From this near it sees whether any of it is still there. */
     private static final double LEFT_SEEN = 6.0;
     private static final int LEFT_LASTS = 6000;
     private final BlackBox box = new BlackBox(this);
+    private final Experience experience = new Experience(this);
+    private String toldRecord = "";
     private final TalkLog talk = new TalkLog(this);
     private final Sight sight = new Sight();
     private final Furnaces furnaces = new Furnaces();
+    private final Drops drops = new Drops();
+    private final Explored explored = new Explored();
+    private final Trail trail;
     /** The order that last failed, when and where. */
     private @Nullable Task failed;
     private int failedAt;
     private BlockPos failedPos = BlockPos.ZERO;
     private int snaggedAt = Integer.MIN_VALUE / 2;
     private final Conversation conversation = new Conversation(this);
+
+    /** How long somebody who hit it stays fair game. */
+    private static final int GRUDGE_TICKS = 12000;
+    /** A blow this long after the last one is another attack. */
+    private static final int BOUT_TICKS = 200;
 
     /** Which real players it may attack. Whoever attacks it is always fair game. */
     enum Quarrels {
@@ -185,6 +206,8 @@ public final class AiAgent implements ClaudeSession.Listener {
             .resolve(name.toLowerCase(Locale.ROOT) + ".json"));
         this.places = new Places(this.memory);
         this.searched = new Searched(this.memory);
+        this.trail = new Trail(this.memory);
+        this.halls = new Halls(this.memory);
         this.frames = new EndFrames(this.memory);
         this.body = AiPlayer.spawn(server, this, level, pos, yRot);
         this.recallHome();
@@ -211,6 +234,14 @@ public final class AiAgent implements ClaudeSession.Listener {
         return this.frames;
     }
 
+    Clock clock() {
+        return this.clock;
+    }
+
+    Halls halls() {
+        return this.halls;
+    }
+
     Searched searched() {
         return this.searched;
     }
@@ -221,6 +252,18 @@ public final class AiAgent implements ClaudeSession.Listener {
 
     public Furnaces furnaces() {
         return this.furnaces;
+    }
+
+    Drops drops() {
+        return this.drops;
+    }
+
+    public Trail trail() {
+        return this.trail;
+    }
+
+    Explored explored() {
+        return this.explored;
     }
 
     public Sight sight() {
@@ -298,6 +341,11 @@ public final class AiAgent implements ClaudeSession.Listener {
         }
     }
 
+    /** What the strategist is told of its earlier games. */
+    String record() {
+        return prompt("experience") + "\n" + this.experience.describe();
+    }
+
     boolean thinking() {
         return this.thinking;
     }
@@ -313,21 +361,29 @@ public final class AiAgent implements ClaudeSession.Listener {
     /** Real people are off limits unless allowed, unless they started it, or unless it has fallen out with them. */
     public boolean mayFight(LivingEntity target) {
         return !AiPlayer.isPerson(target) || !(target instanceof Player player) || this.quarrels == Quarrels.ANYONE
-            || this.body != null && this.body.attackedBy(player)
+            || this.body != null && this.body.attackedBy(player) || this.bearsGrudge(player)
             || this.quarrels == Quarrels.PROVOKED
                 && this.memory.feeling(player.getGameProfile().name()) == AiMemory.Feeling.ENEMY;
+    }
+
+    private boolean bearsGrudge(Player player) {
+        Integer at = this.grudges.get(player.getGameProfile().name());
+        return at != null && this.server.getTickCount() - at < GRUDGE_TICKS;
     }
 
     /** What it thinks of a player from now on. Null, or why not. */
     @Nullable String feel(ServerPlayer who, AiMemory.Feeling feeling, String why) {
         String name = who.getGameProfile().name();
         if (feeling == AiMemory.Feeling.ENEMY && !this.conversation.heardLately()
-            && (this.body == null || !this.body.attackedBy(who))) {
+            && (this.body == null || !this.body.attackedBy(who)) && !this.bearsGrudge(who)) {
             return "nobody has said or done anything to you lately";
         }
         String problem = this.memory.feel(name, feeling, why);
         if (problem == null && feeling != AiMemory.Feeling.ENEMY && this.body != null) {
             this.body.forgive(who);
+        }
+        if (problem == null && feeling != AiMemory.Feeling.ENEMY) {
+            this.grudges.remove(name);
         }
         return problem;
     }
@@ -341,6 +397,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     void hasKilled(ServerPlayer player) {
         this.lastKill = player;
         String name = player.getGameProfile().name();
+        this.grudges.remove(name);
         if (this.memory.feeling(name) == AiMemory.Feeling.ENEMY) {
             this.memory.feel(name, AiMemory.Feeling.WARY, "you had a quarrel and killed them, which settled it");
             this.event("You killed " + name + ". That settles it, unless they start again");
@@ -439,6 +496,10 @@ public final class AiAgent implements ClaudeSession.Listener {
         if (!done || this.body != null && this.body.idle()) {
             this.operator.eager = true;
         }
+        if (!done && MAPS && task instanceof ExploreTask) {
+            this.operator.wantsMap = true;
+            this.strategist.wantsMap = true;
+        }
         if (!done && this.body != null) {
             this.failed = task;
             this.failedAt = this.server.getTickCount();
@@ -482,20 +543,36 @@ public final class AiAgent implements ClaudeSession.Listener {
     void hurt(@Nullable Entity by, DamageSource source, float amount) {
         String from = by == null ? source.getMsgId() : by.getDisplayName().getString();
         this.damage.merge(from, amount, Float::sum);
+        if (by instanceof ServerPlayer player && AiPlayer.isPerson(player)) {
+            String name = player.getGameProfile().name();
+            int now = this.server.getTickCount();
+            Integer last = this.grudges.put(name, now);
+            if (last == null || now - last > BOUT_TICKS) {
+                this.memory.wronged(name, false);
+            }
+        }
         this.box.note("hurt", String.format(Locale.ROOT, "%.1f by %s (%s)", amount, from, source.getMsgId()));
     }
 
     /** @param left what it carried that is worth going back for; @param gone whether that is lost for good */
-    void died(String how, BlockPos where, String left, boolean gone) {
+    void died(String how, BlockPos where, String left, boolean gone, @Nullable LivingEntity killer) {
         LOGGER.info("{} died: {}", this.name, how);
         this.box.save(how, null, "");
+        this.experience.died();
         this.talk.game("DIED: " + how);
         this.fallen = this.body;
         this.body = null;
         this.respawnAt = this.server.getTickCount() + RESPAWN_TICKS;
         this.damage.clear();
         this.checkHome();
-        String event = "YOU DIED at " + where.toShortString() + ": " + how
+        String who = "";
+        if (killer instanceof ServerPlayer player && AiPlayer.isPerson(player)) {
+            String name = player.getGameProfile().name();
+            this.grudges.put(name, this.server.getTickCount());
+            this.memory.wronged(name, true);
+            who = ". You may attack " + name + " for that";
+        }
+        String event = "YOU DIED at " + where.toShortString() + ": " + how + who
             + ". You are back at " + BlockPos.containing(this.home).toShortString() + ". "
             + (gone ? "What you carried is gone for good." : left.isEmpty() ? "You carried nothing worth going back for."
                 : this.noteLeft(where, left));
@@ -574,6 +651,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     /** False once its player has left for good (kicked, say), and it should be forgotten. */
     boolean tick() {
         this.box.tick();
+        this.experience.tick();
         int now = this.server.getTickCount();
         if (this.body == null) {
             if (now >= this.respawnAt) {
@@ -654,7 +732,12 @@ public final class AiAgent implements ClaudeSession.Listener {
         mind.toldChat = this.conversation.last();
         this.spokenTo &= mind != this.operator;
         this.box.told(mind.label(), message);
-        mind.session.send(message);
+        if (mind.wantsMap) {
+            mind.wantsMap = false;
+            mind.session.send(message, Explored.legend(MAP_ZOOM), ViewCheck.png(this.explored.picture(this.body, MAP_ZOOM)));
+        } else {
+            mind.session.send(message, "", null);
+        }
     }
 
     private String message(Mind mind, boolean fresh) {
@@ -674,6 +757,18 @@ public final class AiAgent implements ClaudeSession.Listener {
         }
         out.append(this.conversation.tell(mind.role, mind.toldChat, fresh));
         out.append(WorldUpdate.of(this.body));
+        if (mind.role == AiTools.Role.STRATEGIST) {
+            if (fresh) {
+                String page = this.memory.scratchpad();
+                out.append(prompt("experience")).append('\n');
+                out.append("Your scratchpad: ").append(page.isBlank() ? "empty" : "\n" + page).append('\n');
+            }
+            String record = this.experience.describe();
+            if (fresh || !record.equals(this.toldRecord)) {
+                this.toldRecord = record;
+                out.append(record);
+            }
+        }
         if (mind.role == AiTools.Role.OPERATOR && this.idleUpdates >= NUDGE) {
             out.append("YOU HAVE STOOD IDLE FOR ").append(this.idleUpdates).append(" UPDATES, with a plan that is not done. \"ok\" is "
                 + "no answer to that. Give the order for its next step now; if none of it can be done, ask_strategist, and say why.\n");
@@ -794,6 +889,7 @@ public final class AiAgent implements ClaudeSession.Listener {
     /** Ends both conversations; its player is somebody else's business. */
     void shutDown() {
         this.box.close();
+        this.experience.close();
         this.thinking = false;
         this.forget(this.strategist);
         this.forget(this.operator);

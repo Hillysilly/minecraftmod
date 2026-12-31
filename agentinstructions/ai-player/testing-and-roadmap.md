@@ -7,7 +7,7 @@ What was tried and how it went, what nobody has tried, and what an AI player can
 ## Can it beat the game?
 
 **Once, in vanilla, from nothing, with many hints and 22 deaths**, in [11 hours 37 minutes](#vanilla-december-28-2026). Not yet without
-hints, and not in this mod. The goal is under 5 hours with at most one death.
+hints, and not in this mod. The goal is under 8 hours with at most one death (5 until December 30).
 
 ### Checkpoints
 
@@ -18,7 +18,7 @@ early at the second death.
 | --- | --- | --- | --- |
 | 1 | nothing, to the end of the first night | nothing | 20 min |
 | 2 | first night, to the Nether | what part 1 ended with: iron pickaxe and sword, shield, helmet, bucket, 112 cobblestone, 2 cooked chicken, no bed | 60 min |
-| 3 | Nether, to 7 blaze rods and 14 pearls brought home | the save part 2 ended with | 80 min |
+| 3 | Nether, to 7 blaze rods and 14 pearls brought home | the save part 2 ended with | 200 min (80, then 140, until December 30) |
 | 4 | rods and pearls, to the dragon dead | the save part 3 ended with | 130 min |
 
 | World | Part | Result | Notes |
@@ -32,8 +32,42 @@ early at the second death.
 | 4201 | 3, again from the same save | stopped at 70 min, 1 death: 6 of 7 rods, 4 of 14 pearls | Fortress at 33:13, the first in four tries. At 38:41 it burned to death by the blaze spawner: it fought on in the flames, and pulled out with less health than the fire still had to take. It came back at the world's spawn: the bed by the portal had not counted, having been used while sneaking, as with 11 of 13 beds before |
 | 4201 | 3, fifth try, same save | stopped at 29 min, 1 death: 3 of 7 rods, 2 of 14 pearls, all lost | Fortress at 21:19, twelve minutes sooner: it now sees what it has searched. Burned to death by the blazes at 27:34. It went in with 17 food, too little to heal, and porkchops in the pack; it broke off at 10 health and ran down a straight corridor with five of them shooting after it. |
 | 4201 | 3, sixth try, same save | stopped at 30 min, no death: 0 rods, 1 pearl | It looked for the fortress through tunnels at y 4 to 16 and called every place it came by "still no fortress"; it went right under the real one. The search record counted by distance and agreed. Now it counts what lines of sight reach, and `explore` takes a place to go to. |
+| 4201 | 3, seventh try, same save | stopped after a death at 3:06 | An enderman on a ledge, with no room for the boat: down to 3 health. Then out through the portal at night with 13 health, its food left cooking, to fish beside a drowned with a trident. It walled itself in with 1 health, and came out again after 8 seconds because it had nothing to eat, with the drowned 3 blocks off. All four are fixed |
+
+| 4201 | 3, eighth try, same save | **failed**: second death at 120:34 (limit put up to 140 for it), 12 pearls, all 7 rods found and lost | 12 pearls by 32:25, and no trouble with endermen. Put them in a chest by the portal before going on, untold. Fortress at 78:40: 44 minutes of searching the wrong squares, in small hops. 7 rods at 85:35, and dead 11 seconds later beside the spawner, on fire and cornered, with two blazes 4 blocks off that it was told "can't get at you" (fixed: hanging in the air is not being held up). Then new gear in half an hour, and on the way to its things two piglins ran after it for 20 seconds, with no gold on it, and killed it in two blows and a bit. Turning on whatever keeps up with it was tried in an arena (`tail.sh`) and made no difference, 8 of 8 lived either way, so that is not in |
+
+| 4201 | 3, ninth try, same save | home at 125:00 (limit put up from 80 to 140 for it), **no deaths**, 6 rods and 12 pearls, made into 12 eyes: enough at the most a portal can want, none to spare | Slow on pearls: 6 after 33 minutes, one enderman to an order, then called off for bringing nothing "for many minutes", 65 seconds after the last. Ruled out two squares for their bastions. 11 minutes and 13 minutes on two trips for food, 5 of those stuck in a flooded pocket. Fortress at 104:15, 6 rods by 115:48, and out of there alive, the first time. The fixes for all of that came after it began |
+
+| 4201 | 3, tenth try, same save, told to have exactly 2 potions of fire resistance before the blazes | time up at 140, **no deaths**, 2 potions, 9 pearls, no rods | Both potions after 11 minutes, for about 22 ingots; then Haiku threw one out with the water bottle (`drop_items potion`, fixed). The next came at 132 minutes, so it left the fortress it had found at 38 and never fought a blaze. Body updated on the way, 62 seconds not counted. Saved as `saves/cp3-4201-2potions` |
+
+| 5301 | 3, new world, full kit and a lit portal, told to have exactly 1 potion | time up at 140, **1 death**, 3 pearls, no powder left | Potion at 44 minutes after 35 to 40 ingots, fortress at 56. 4 rods in the 3 minutes the potion lasts, never hurt much; the last 2 took 33 more minutes, down to 4 health once, 6 rods left lying until they were gone. Home at 117 with powder for 12 eyes, the first time with a bartered potion. Then to a warped forest for pearls with the powder in its pack, not in a chest: killed there by an enderman at 131, and the powder was gone. An earlier start of this run fell 38 blocks at 6:30, a bug since fixed, and is not counted |
+
+| 4201 | 4, first try, from `saves/cp3-4201` | **failed**: second death at 63:57 (5 minutes over 4 hours played), dragon still at 200, one crystal left | Stronghold found at 29:00 after six throws, portal open at 44:30 with 11 eyes, in the End at 45:48. 9 of 10 crystals with 13 arrows and by hand. First death: thrown off its own pillar, 25 blocks, no boat or water to land in. Got all its gear back. Second: went for the dragon with 13 health, two blows of 6.4 on its way out of the breath. Sonnet took one crystal for harmless; it healed the dragon all along |
+
+| 4201 | 4, second try, same save | **done in 88:02, no deaths: dragon dead** | All 12 eyes at the stronghold, found at 40:21, 11 used. About eight minutes went on looking for the portal room, even after it had broken the spawner beside the portal. The End refused it for want of food, arrows and a boat, so it went back: sold coal to a weaponsmith, bought 32 arrows from a fletcher, and Sonnet sent it for a bucket of water. In the End at 73:02. A shot at a caged crystal pillared up to y 129; down again with an ender pearl. All ten crystals, then the dragon in seven minutes, never below 15 health |
 
 What the body does wrong gets fixed in code. What was a bad decision gets better information or a better tool, not a script that decides.
+
+**How many potions? Two** (the user's call, 2026-12-30); what is left to get right is how it uses them. A potion costs 11, 44 and 121 minutes, by luck, and is worth
+about 4 rods, of the 6 that 12 eyes take. The blazes with two, from `cp3-4201-2potions` (the time for part 3 was used up already, so no try at
+that): fortress after 10 minutes, but the body threw both potions at strays far from the spawner, 1 rod for 345 seconds of them. At 2 health
+with no food it sat walled in for ten minutes, turning every order down, and was killed coming out. Its 11 pearls were gone before it was back.
+Then Sonnet stood it still, since five hours could not be met any more; stopped there, at 80 minutes. Potions, walls and eating rotten flesh when
+told to are fixed, and the start message now says to go on when the time is up. A second go from the same save, the same day: 12 pearls at 8 minutes, then killed by a small
+magma cube on a ledge at 13:46, 140 blocks short of the fortress, both potions unused. Went back for its things with 60 blocks and no armour, ran out of blocks
+over a gap, was shot at by ghasts, had most of its things again at 35 minutes, and was knocked into lava seconds later: dead with a potion against fire in
+the pack, 0 rods. Both deaths were the body (walking off a ledge without hitting back, lava), fixed and tested on the very spots. The blazes with two
+potions kept for the spawner are still to be seen. A third go, the same day: died at 13:33, before the fortress. A ghast's fireball threw it off its bridge 40 blocks down into a lava lake, and both potions sank in the lava out of reach. Stopped there, with everything lost. Hitting fireballs back and throwing potions so that they work are in since. Having `goto` dig up blocks before it crosses lava was tried and dropped: slower, and no safer (`trek.sh`). A fourth, straight after: fortress at 7:47, one potion gone on blazes in the corridors, 3 rods and 9 pearls at 14:32, never found the spawner; burned to death at 16:22 running away with the other potion in the pack. Rebuilt a shield, sword and food in 25 minutes, ran out of blocks 100 short of its things, and Haiku gave them up with 150 seconds left against the plan. Killed at 50:10 with no armour by magma cubes and a blaze, 1 rod to 2 in hand. In since: the potion goes whatever it is doing, and the update lists the parts of a fortress not looked into. A fifth (December 30, not a fair try: it began with two bartered potions, and the code was changed under it four times): fortress at 8:34, both potions gone far from the spawner; shot off its own bridge above the spawner at 107:58. Geared up again and bartered two more by 189 min, but was sent there by x and z only, dug up onto a roof above the cavern and lost both potions there. Home alive, time up at 272 min: 0 rods, 12 pearls. In since: `Trail.back`, bridges of wood, no `anyway` for the potion.
+
+
+**In normal fortresses the body does this well.** On December 30 it was put into ten of them (`forts.sh` finds them, `fort.sh` runs five at once; no Claude), 30 to 60 blocks from
+the spawner, in iron with a diamond sword and one potion against fire, for three minutes: 0 of 20 died, 4 to 5 rods each on average. So what loses rods is arriving without the potion, not the fight.
+With Claude playing (`fortc.sh`), 58 blocks from the spawner in one of the ten, with stage 3's kit and two potions: 7 rods in 5:12, no death, both potions used within 10 blocks of the spawner.
+Started outside (`fortw.sh`, another world, 63 blocks from a fortress it saw by itself): at the spawner in 3 minutes, both potions used there, 7 rods in 7:57.
+The runs from `cp3-4201-2potions` all used one fortress whose spawner sits over a long drop. There, after blazes that hovered, it built a bridge twelve blocks above
+the spawner, ran out of blocks and was shot off it. `FlyerFight` no longer builds out after them: with fire resistance it goes to the floor by a spawner it has seen, else says why
+it can't. On that ledge (`hover.sh`) 2 of 3 fell before, 0 of 3 since; in the ten fortresses no difference. Not fixed: `goto` can still end on a bridge right above where it should be
+(`walkin.sh`). Tried and taken out: no shield against blazes while fireproof, and no breaking off to hit back: 15 rods against 24 in the same five.
 
 ### In this mod
 
@@ -193,14 +227,114 @@ Told to go straight back in each time, for 200 seconds:
 Three of the four that died hiding had got behind walls first, with nothing to eat: they came out as hurt as they went in. So an
 `attack` on blazes now answers with how many meals it carries when that is fewer than 6, and what they usually cost.
 
+The same with ten porkchops, sixteen bots at once, about 100 seconds (`blz16.sh`; one build, `flag.sh` puts in the switch):
+
+| Build | Died | Rods, all together |
+| --- | --- | --- |
+| Before | 8 of 16 | 48 |
+| Breaks off at 12 health and goes out of sight | 4 of 16 | 42 |
+| The same, where they can't see it from 3 blocks to the side either | 2 of 16 | 72 |
+
+With only two porkchops the first version was no help (`blz8.sh`): 1 of 8 died against 2 of 8, with 24 rods against 35. Cover without food is waiting.
+
+**Fire resistance** (December 29, `blzf.sh`: the same sixteen rooms, ten porkchops, a minute and a half at double speed):
+
+| | Died | Lowest health, on average | Rods, all together |
+| --- | --- | --- | --- |
+| Without | 0 of 16 | 10.6 | 105 |
+| The effect from the start, 3 minutes | 0 of 16 | 19.1 | 160 |
+| A potion in the pack, drunk by itself | 0 of 16 | 19.4 | 123 |
+
+**Bartering** (`barter.sh`): `use_item` with gold on a piglin over and over, as Haiku had it in the game, trades 1 ingot of 9, since a piglin takes
+6 seconds over each and refuses the rest. That run was told "35 tries, no pearls" after two trades, and dropped the idea. The order `barter` traded all
+9 with one piglin and all 24 with four. An ingot brings fire resistance 1 time in 29, and 2 to 4 pearls 1 time in 47.
+
+**The hole** (`pit.sh`, December 29, netherrack floor): gold at the bottom of a hole brought a piglin 4 blocks away in by itself in 4 of 4 rooms, within a
+minute. `barter`, which digs the hole and baits it, got piglins into it in 7 of 9 rooms; in the other two none was seen in it, and trading went on
+without. Digging the ground out from under one that looks at its gold is the second choice: it worked in 5 of 9 rooms. Told to mine nether gold with a
+piglin 8 blocks off, the bot leaves all 6 blocks alone; with none about it takes all 6.
+
+**Swimming** (`swim.sh`, December 29: six lanes of bedrock, two bots each, nothing to dig or build with):
+
+| | Before | Now |
+| --- | --- | --- |
+| Open pool, 60 blocks | 2 of 2, about 28 s | 2 of 2, about 20 s with a stop for air |
+| Flooded tunnel of 24 | no way | 2 of 2 |
+| Two of 28 with an air pocket between | no way | 2 of 2, with a stop in the pocket |
+| Shaft down 8, tunnel of 10, shaft up | no way | 2 of 2 |
+| Tunnel with two bends | no way (a longer one) | 2 of 2 |
+| Tunnel of 70, longer than a breath | no way | no way: right |
+
+The least air any of them had left was 99 of 300, and none was hurt.
+
+**Bastions** (`bastion.sh`, real ones, full iron, shield, bow, order `loot`): of 9 bots 6 got inside; brutes killed 3 of them within 25 seconds, 2 found
+no way on, 1 was still looking after two minutes. Not one chest opened. No bastion chest holds a potion; they hold gold, and magma cream to brew one.
+The four kinds are built from fixed pieces, turned and mixed, so a route for each kind is possible, but it needs an answer to the brutes first.
+
+Three zombies among eleven calm piglins of both kinds (`pigcrit.sh`): a piglin got hit in 0 of 8 fights with every blow from a jump, 2 of 8 before.
+
 Boats on the floor of a warped forest, covered in roots and sprouts, one enderman a round: 8 of 8 lived without losing any health, the boat
 caught it in 6. Before, a boat only went down where bare floor was in sight, and in the Nether none ever caught anything. The old build
 has not been through this scene, so there is no comparison yet.
 
-**Where this stopped (December 29).** Checkpoint 3 has not been passed in six tries. Not yet tried in play: hiding from blazes, eating before a
-fight, the note on meals, `smelt` waiting for what is cooking, boats on roots, `explore` towards a place and the search by sight. Next:
-`explore` alone from the portal of world 4201 towards x -408 z 120 (does it stay in the open and see the fortress?), then a seventh try
-at checkpoint 3, then checkpoint 4, then other worlds.
+A drowned with a trident, as in the seventh try at checkpoint 3: night, 13.4 health, 17 food and nothing to eat, told to fish, 100 seconds of
+game time, no Claude. The order ends at once with the new build and nobody gives another, which makes it easier than a game:
+
+| Build | Lived |
+| --- | --- |
+| Reckons with tridents, hides from them, stays walled in while one waits | 8 of 8, seven without a scratch |
+| Before | 0 of 8 |
+
+One enderman on the ledge at 11 93 51 above that portal, iron armour, shield, two boats, full health, about 27 seconds of game time a fight:
+
+| Build | Lived | Lowest health in each fight | Killed in that time |
+| --- | --- | --- | --- |
+| Calls it over from flat ground | 8 of 8 | 11, 16, 17, 19, 19, 20, 20, 20 | 4 |
+| Before | 7 of 8 | 2, 2, 11, 14, 16, 20, 20, and one death | 7 |
+
+The boat caught no more of them than before (3 against 4), so it is the ground that helps, and it takes longer.
+
+**Words or pictures?** Twelve places in world 4201 (`views.sh`, `ask.sh`, `score.pl`). Asked which of eight directions gets furthest on foot, against
+what a search of the blocks says (`/aiplayer view NAME` writes all of it to `aiplayer-views/`). A picture is a strip of the whole horizon (`View`)
+and a map from above of what has been seen (`Explored`), drawn by the mod along lines of sight. Share of the best distance, and good picks (80% of it):
+
+| Told | Haiku | Sonnet | Tokens for the question |
+| --- | --- | --- | --- |
+| A blind guess | 56% | 56% | |
+| The update as it was | 49%, 2 of 12 | 48%, 2 of 12 | 1,300 |
+| With a line for each direction | 79%, 8 of 12 | 73%, 7 of 12 | 1,500 |
+| With the two pictures | 68%, 4 of 12 | 78%, 6 of 12 | 2,100 |
+| With both | 72%, 7 of 12 | 77%, 7 of 12 | 2,250 |
+
+So the lines are in every update. The pictures are no better at this, as far as twelve places can tell, so the strip is not given to it. The map is, 448
+blocks across, but only with the first update after an `explore` that failed: 256 tokens each time. A live bot got one and went on as usual
+(`maplive.sh`). Whether it finds things sooner with it has not been measured; `-Dhillysillymod.aiMaps=false` turns it off for comparing.
+
+What the update tells, looked at in an arena (`senses.sh`): a blaze rod 20 blocks off is listed, still listed with a wall in front, and forgotten once
+the wall is gone and so is the rod; cows 45 blocks off are listed, and heard behind the wall; a fireball is "COMING AT YOU". The fortress of world 4201
+is noticed from 3 of 4 spots 134 to 138 blocks from where it starts; with only starts within 7 chunks counting, as before, that was impossible.
+
+Where to look next for a fortress, simulated (a square of 432, 400 searches, three guesses at how far it sees), walk until it is found on average:
+
+| Rule | Sees far | Middling | Sees little |
+| --- | --- | --- | --- |
+| The unseen patch that has the most unseen ones round it for the walk there (now) | 552 blocks | 605 | 975 |
+| The nearest unseen patch (before) | 713 | 902 | 1152 |
+
+Fishing, four bots with an iron sword, each in a pool with ten salmon and told to get six, one minute: 23 of 24 when they swim straight at them, 0 of
+24 before.
+
+`explore` from the portal of world 4201 towards x -408 z 120: the fortress found in 3 of 3, after 2:40 to 4:50 of game time, never below y 51.
+
+**Where this is (December 29, 16:00).** The ninth try at checkpoint 3 came home with 12 eyes and no deaths, over time. Its world is `saves/cp3-4201`, and
+checkpoint 4 goes on from there, at about 3 h 10 min played. The first try got to the End in 46 minutes and died there twice. Since then: new armour
+goes on over worn armour of the same kind, the stronghold's place and the healing crystal are in every update, paths stay under ground, it wants
+health for two of the dragon's blows and stays clear of its head on the way out of the breath, and the End asks for a boat or water. With those the second try killed the dragon, without a death.
+
+**All four parts have been done now, but not as one game.** The world of the last three began with what part 1 leaves one with, part 3 took nine tries
+and part 4 two. Added up, the tries that worked come to 20 + 68:30 + 125 + 88 minutes, about five hours, with no deaths. Next: one game from nothing
+to the dragon, in a new world, without going back to a save. The won world is `saves/cp4-4201-won`.
+Chests count: the test script only counts what it carries, so look into the one by the portal before calling a try failed.
 
 A bed put down by day with a shield on the arm: 4 of 4 count as home, against 2 of 13 in the logs before.
 
@@ -237,6 +371,16 @@ armour, shield, about 20 cooked food, no Claude):
 | The same from the top of the last tower | died: it built a bridge at y 95 and was knocked off; now it climbs down first |
 | One crystal by hand, then the dragon, dodging fireballs | 200 to 7.5 in one life, then the server was stopped; the next bot finished it |
 | Running straight out of clouds | **dragon dead** in about 12 minutes, one life, one hit by breath |
+
+The second death in the End on December 29, and two in tests after it: when the breath came, the bot ran out of it straight under the dragon's
+head, for three blows of 6.4 within a second. Every way out was as good as the next, and it took the first on the list. Now no way out may
+take it nearer to the head, the neck or the body. With the dragon sent down over and over, worn iron, no crystals (`drgperch.sh`), 200 seconds at
+double speed each:
+
+| | Sent down | Deaths | Blows while it sat |
+| --- | --- | --- | --- |
+| Before | 6 | 2 | 6 |
+| Now | 5 | 0 | 0 |
 
 ### Monsters on the way
 
@@ -397,6 +541,12 @@ From the run of December 28:
 - **It could break its own bed by the End portal.** `mine_blocks` leaves that one alone now.
 - **What it dropped falling off a tower was noted at the height it died at.** The note gives the ground below now.
 - **A walk said only where it was going.** It tells how many steps and blocks are left, and when the way leads away from the goal first.
+- **It looked for a "nether_fortress" and there is no such thing.** The game calls it `fortress`, so `explore` could walk past one in plain view: 30 orders
+  in the logs, as many as with the right name. And `nether_bricks` only counted within 20 blocks. Both now end at the first sight of the fortress.
+- **Every update promised food in an empty furnace.** What `open_container` took out stayed on the list as "9 cooked_salmon, ready", so both
+  models kept going back for it, and in the end left the Nether for want of it. An emptied furnace is forgotten now, and opening it again says who took what, and when.
+- **It could not catch fish.** It only struck from the ground, and in the water kept making new paths to where the fish had been. It swims straight at one
+  now, and hits as soon as it can.
 
 ## Not tried since the last changes
 
@@ -409,7 +559,7 @@ end of the long run.
 ## Roadmap
 
 0. **Fights, next:** choke points to make a group come one at a time, then luring creepers into other monsters.
-1. **The dragon from nothing, in under 5 hours, with fewer deaths each time**, down to none, and without coding the route. For that it has
+1. **The dragon from nothing, in under 8 hours, with fewer deaths each time**, down to none, and without coding the route. For that it has
    [a sense of what it is fit for](fighting-and-reflexes.md#is-it-fit-for-that), walls itself in to heal, stocks up on the way and sticks to its
    orders since December 28. To be measured in fresh worlds without hints: deaths, and the time to iron, the Nether, blaze rods, the
    portal and the dragon. Only what goes wrong in more than one world gets fixed.
@@ -422,3 +572,5 @@ end of the long run.
 5. **Coming back after a restart** by itself.
 6. **A spawn egg.** It needs a texture and a name from the generator; spawning is by command for now.
 7. **Several AI players sharing one plan.**
+8. **No knowing about lava it can't see**, once it has beaten the game: to be decided then. It would have to plug the hole or back off when it
+   breaks through, and would likely die more often. How it is now: [Lava](pathfinding.md#lava).

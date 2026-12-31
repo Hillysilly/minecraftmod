@@ -45,7 +45,7 @@ final class Moves {
     static final Map<String, List<String>> PLACES = Map.ofEntries(
         Map.entry("goto", List.of("x", "y", "z")), Map.entry("follow", List.of("target", "distance")),
         Map.entry("mine_blocks", List.of("blocks", "count", "radius")), Map.entry("mine_pattern", List.of("pattern")),
-        Map.entry("collect_items", List.of("radius")), Map.entry("attack", List.of("targets")),
+        Map.entry("collect_items", List.of("radius", "back")), Map.entry("attack", List.of("targets")),
         Map.entry("retreat", List.of("distance")), Map.entry("place_block", List.of("block", "x", "y", "z")),
         Map.entry("use_item", List.of("item")), Map.entry("craft", List.of("item", "count")),
         Map.entry("smelt", List.of("item", "count")), Map.entry("open_container", List.of("x", "y", "z")),
@@ -53,7 +53,7 @@ final class Moves {
         Map.entry("trade", List.of("buy", "count")), Map.entry("librarian", List.of("books")),
         Map.entry("enchant", List.of("item")), Map.entry("anvil", List.of("item", "with")),
         Map.entry("brew", List.of("potion", "count")), Map.entry("farm", List.of("crop", "size")),
-        Map.entry("breed", List.of("animal", "pairs")), Map.entry("sail", List.of("x", "z")),
+        Map.entry("breed", List.of("animal", "pairs")), Map.entry("barter", List.of("count", "until", "until_count")), Map.entry("sail", List.of("x", "z")),
         Map.entry("ride", List.of("x", "z")), Map.entry("dive", List.of("x", "y", "z")), Map.entry("equip", List.of("item")), Map.entry("say", List.of("text")), Map.entry("run_script", List.of("name")));
 
     private Moves() {
@@ -126,7 +126,7 @@ final class Moves {
         if (!bot.getFoodData().needsFood()) {
             throw new BadStep("it is not hungry, so there is nothing it can eat but a golden_apple");
         }
-        return new EatTask(bot);
+        return new EatTask(bot).ordered();
     }
 
     private static double number(Map<String, @Nullable Object> args, String key, double otherwise, double least,

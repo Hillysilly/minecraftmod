@@ -12,5 +12,7 @@ public record PathOptions(boolean mayBreak, boolean mayPlace) {
     /** Builds itself a way up or across, but breaks nothing: for working on something it is building. */
     public static final PathOptions CLIMB = new PathOptions(false, true);
     public static final PathOptions ANYTHING = new PathOptions(true, true);
+    /** Mines its way, but builds nothing: after what hovers over a drop, a bridge ends in mid-air. */
+    public static final PathOptions DIG = new PathOptions(true, false);
 
 }

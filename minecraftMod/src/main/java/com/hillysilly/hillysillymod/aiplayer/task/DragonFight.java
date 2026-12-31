@@ -45,6 +45,9 @@ public final class DragonFight {
     private static final double NEAREST = 2.6;
     private static final double FARTHEST = 3.0;
     private static final double TOUCHES = 1.2;
+    /** How wide of it one runs, and how high it has to be to run under. */
+    private static final double BERTH = 4.0;
+    private static final double LOW = 5.0;
     /** Where the breath falls, seen from the head, how far one stays off its middle, and the ticks of roaring before it. */
     private static final double BREATH = 2.5;
     private static final double OFF = 7.0;
@@ -91,10 +94,11 @@ public final class DragonFight {
         return this.bot.tickCount - this.scratchedAt > STALE;
     }
 
-    /** What the next brush with it would cost, armour reckoned in. */
+    /** What the next brush with it would cost, armour reckoned in: head and wing, half a second apart, and then a fall. */
     private float brush() {
         int armour = this.bot.getArmorValue();
-        return BRUSH * (1.0F - Math.clamp(armour - BRUSH / 2.0F, armour * 0.2F, 20.0F) / 25.0F) + FALL;
+        float blow = BRUSH * (1.0F - Math.clamp(armour - BRUSH / 2.0F, armour * 0.2F, 20.0F) / 25.0F);
+        return Math.min(2.0F * blow + FALL, WELL - 2.0F);
     }
 
     /** Eats and heals out of the dragon's way, when one more blow could be the last. True while it is at it. */
@@ -320,6 +324,9 @@ public final class DragonFight {
             int far = 0;
             while (far < 7) {
                 Vec3 next = here.add(way.scale(far + 1));
+                if (this.pastIt(here, next)) {
+                    break;
+                }
                 BlockPos step = BlockPos.containing(next.x, at.getY(), next.z);
                 if (!this.open(step)) {
                     step = step.below();
@@ -337,6 +344,18 @@ public final class DragonFight {
             }
         }
         return best;
+    }
+
+    /** Whether going there takes it by the head, the neck or the body: each touch is a blow, and three of them kill from full health. */
+    private boolean pastIt(Vec3 here, Vec3 next) {
+        for (int part = 0; part < 3; part++) { // head, neck, body
+            Vec3 at = this.dragon.getSubEntities()[part].position();
+            double now = at.subtract(here).horizontalDistance();
+            if (at.y < here.y + LOW && at.subtract(next).horizontalDistance() < Math.min(now, BERTH)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static double off(List<Vec3> breath, Vec3 at) {

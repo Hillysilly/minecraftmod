@@ -4,6 +4,7 @@ import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.task.BlockFilter;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -14,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -31,12 +33,17 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -67,9 +74,12 @@ public final class Sight {
     private static final int LISTED_AT_MOST = 14;
     /** As near as this to another, they are one vein. */
     private static final double VEIN = 6.0;
-    private static final int STRUCTURE_CHUNKS = 7;
-    private static final double STRUCTURE_RANGE = 112.0;
-    private static final int STRUCTURE_RAYS = 160;
+    /** How far a building shows; the fog of the Nether swallows it sooner. */
+    private static final double STRUCTURE_RANGE = 160.0;
+    private static final double STRUCTURE_RANGE_NETHER = 112.0;
+    /** Looks at one structure at a time, each at another piece of it, and at them all together. */
+    private static final int STRUCTURE_LOOKS = 24;
+    private static final int STRUCTURE_RAYS = 240;
 
     /** A structure it has seen some of. */
     public record Place(String name, BoundingBox box) {
@@ -220,6 +230,11 @@ public final class Sight {
             .filter(pos -> pos.closerToCenterThan(bot.position(), range)).toList();
     }
 
+    /** The spawners it has seen in this dimension and that are still there. */
+    public List<BlockPos> spawners(AiPlayer bot) {
+        return this.remembered(bot, state -> state.is(Blocks.SPAWNER));
+    }
+
     /** What it remembers of these, nearest first. Forgets what is no longer there. */
     private List<BlockPos> remembered(AiPlayer bot, Predicate<BlockState> wanted) {
         List<BlockPos> found = new ArrayList<>();
@@ -330,45 +345,97 @@ public final class Sight {
         return List.copyOf(this.places.getOrDefault(bot.level().dimension(), Map.of()).values());
     }
 
+    /** The parts of those of this name that it has seen some of and that lie about. */
+    List<BoundingBox> parts(AiPlayer bot, String name) {
+        Set<String> known = this.places.getOrDefault(bot.level().dimension(), Map.of()).keySet();
+        List<BoundingBox> parts = new ArrayList<>();
+        for (Optional<Standing> met : this.standing.getOrDefault(bot.level().dimension(), Map.of()).values()) {
+            met.filter(one -> one.name.contains(name) && known.contains(one.key)
+                    && one.start.getBoundingBox().inflatedBy(64).isInside(bot.blockPosition()))
+                .ifPresent(one -> one.start.getPieces().forEach(piece -> parts.add(piece.getBoundingBox())));
+        }
+        return parts;
+    }
+
+    /** One that some part of lies about, whether it has seen any of it or not. */
+    private record Standing(String key, String name, StructureStart start) {
+    }
+
+    /** Those met so far: looking one up can mean reading the chunk it starts in from disk. */
+    private final Map<ResourceKey<Level>, Map<String, Optional<Standing>>> standing = new HashMap<>();
+
     private void lookForPlaces(AiPlayer bot) {
         ServerLevel level = bot.level();
-        Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         Map<String, Place> known = this.places.computeIfAbsent(level.dimension(), key -> new LinkedHashMap<>());
-        int cx = SectionPos.blockToSectionCoord(bot.getBlockX());
-        int cz = SectionPos.blockToSectionCoord(bot.getBlockZ());
+        double range = level.dimension() == Level.NETHER ? STRUCTURE_RANGE_NETHER : STRUCTURE_RANGE;
+        List<Standing> about = new ArrayList<>(this.about(bot, (int) (range / 16.0)));
+        Random random = new Random(bot.getRandom().nextLong());
+        Collections.shuffle(about, random);
         int rays = STRUCTURE_RAYS;
-        for (int x = cx - STRUCTURE_CHUNKS; x <= cx + STRUCTURE_CHUNKS; x++) {
-            for (int z = cz - STRUCTURE_CHUNKS; z <= cz + STRUCTURE_CHUNKS; z++) {
-                LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
-                if (chunk == null) {
-                    continue;
+        for (Standing one : about) {
+            if (known.containsKey(one.key)) {
+                continue;
+            }
+            List<BoundingBox> pieces = new ArrayList<>();
+            for (StructurePiece piece : one.start.getPieces()) {
+                BoundingBox box = piece.getBoundingBox();
+                if (box.isInside(bot.blockPosition())) {
+                    pieces.clear();
+                    known.put(one.key, new Place(one.name, one.start.getBoundingBox()));
+                    break;
                 }
-                for (StructureStart start : chunk.getAllStarts().values()) {
-                    Identifier id = start.isValid() ? registry.getKey(start.getStructure()) : null;
-                    if (id == null || known.containsKey(id + "@" + x + "," + z)) {
-                        continue;
-                    }
-                    for (StructurePiece piece : start.getPieces()) {
-                        if (rays <= 0) {
-                            return; // the rest another time
-                        }
-                        BoundingBox box = piece.getBoundingBox();
-                        if (bot.position().distanceTo(Vec3.atCenterOf(box.getCenter())) > STRUCTURE_RANGE) {
-                            continue;
-                        }
-                        rays--;
-                        if (box.isInside(bot.blockPosition()) || this.glimpses(bot, box)) {
-                            known.put(id + "@" + x + "," + z, new Place(id.getPath(), start.getBoundingBox()));
-                            break;
-                        }
-                    }
+                if (bot.position().distanceTo(Vec3.atCenterOf(box.getCenter())) <= range) {
+                    pieces.add(box);
+                }
+            }
+            Collections.shuffle(pieces, random);
+            for (BoundingBox box : pieces.subList(0, Math.min(STRUCTURE_LOOKS, pieces.size()))) {
+                if (--rays < 0) {
+                    return; // the rest another time
+                }
+                if (this.glimpses(bot, box)) {
+                    known.put(one.key, new Place(one.name, one.start.getBoundingBox()));
+                    break;
                 }
             }
         }
     }
 
+    /** Every chunk knows which structures reach into it, wherever those start. */
+    private Collection<Standing> about(AiPlayer bot, int chunks) {
+        ServerLevel level = bot.level();
+        Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        Map<String, Optional<Standing>> met = this.standing.computeIfAbsent(level.dimension(), key -> new HashMap<>());
+        Map<String, Standing> about = new LinkedHashMap<>();
+        int cx = SectionPos.blockToSectionCoord(bot.getBlockX());
+        int cz = SectionPos.blockToSectionCoord(bot.getBlockZ());
+        for (int x = cx - chunks; x <= cx + chunks; x++) {
+            for (int z = cz - chunks; z <= cz + chunks; z++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) {
+                    continue;
+                }
+                chunk.getAllReferences().forEach((structure, starts) -> {
+                    Identifier id = registry.getKey(structure);
+                    if (id == null) {
+                        return;
+                    }
+                    for (long at : starts) {
+                        String key = id + "@" + ChunkPos.getX(at) + "," + ChunkPos.getZ(at);
+                        met.computeIfAbsent(key, unmet -> {
+                            List<StructureStart> found = new ArrayList<>();
+                            level.structureManager().fillStartsForStructure(structure, LongSet.of(at), found::add);
+                            return found.stream().findFirst().map(start -> new Standing(key, id.getPath(), start));
+                        }).ifPresent(one -> about.put(key, one));
+                    }
+                });
+            }
+        }
+        return about.values();
+    }
+
     /** One look at some point of it, a different one each time. */
-    private boolean glimpses(AiPlayer bot, BoundingBox box) {
+    boolean glimpses(AiPlayer bot, BoundingBox box) {
         Vec3 point = new Vec3(box.minX() + bot.getRandom().nextDouble() * box.getXSpan(),
             box.minY() + bot.getRandom().nextDouble() * box.getYSpan(),
             box.minZ() + bot.getRandom().nextDouble() * box.getZSpan());

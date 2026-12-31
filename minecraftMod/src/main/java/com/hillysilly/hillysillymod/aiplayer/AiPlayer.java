@@ -1,5 +1,7 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import com.hillysilly.hillysillymod.aiplayer.task.RideTask;
 import com.hillysilly.hillysillymod.aiplayer.task.SailTask;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
@@ -23,6 +25,8 @@ import com.hillysilly.hillysillymod.aiplayer.task.ExploreTask;
 import com.hillysilly.hillysillymod.aiplayer.task.FetchTask;
 import com.hillysilly.hillysillymod.aiplayer.task.GotoTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
+import com.hillysilly.hillysillymod.aiplayer.task.UseItemTask;
+import net.minecraft.world.entity.monster.Blaze;
 import com.hillysilly.hillysillymod.aiplayer.task.CraftTask;
 import com.hillysilly.hillysillymod.aiplayer.task.MineTask;
 import com.hillysilly.hillysillymod.aiplayer.task.LeaveCloudTask;
@@ -44,6 +48,7 @@ import com.hillysilly.hillysillymod.fakeplayer.FightTactics;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.PropertyMap;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -73,9 +78,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.Deque;
@@ -107,6 +114,9 @@ public final class AiPlayer extends FakePlayer {
     private static final float VERY_HURT = 6.0F;
     /** Health it wants to have left after a fight it could as well leave alone. */
     private static final float SPARE = 5.0F;
+    /** Blocks a second towards something in the water, and what a trident thrower costs a second without armour, as measured. */
+    private static final double SWIM = 2.5;
+    private static final double TRIDENT = 2.3;
     /** How far it backs off from monsters it can't get past, and how often before it says so. */
     private static final double BACK_OFF = 16.0;
     private static final int MAX_BLOCKS = 4;
@@ -189,7 +199,11 @@ public final class AiPlayer extends FakePlayer {
         this.steadyItself();
         // Unless it is about them, orders wait until it has dealt with whoever is hitting it.
         LivingEntity threat = this.threat();
-        if (!(this.reflex instanceof BunkerTask) && (next instanceof RetreatTask || next instanceof ShelterTask
+        if (this.reflex instanceof BunkerTask walls && walls.hopeless()) {
+            this.bunkerAt = this.tickCount + NO_WALLS;
+            this.standUntil = this.tickCount + 40;
+            this.stopTasks();
+        } else if (!(this.reflex instanceof BunkerTask) && (next instanceof RetreatTask || next instanceof ShelterTask
             || next instanceof AttackTask attack && threat != null && attack.wants(threat))) {
             this.stopTasks();
         } else {
@@ -281,6 +295,11 @@ public final class AiPlayer extends FakePlayer {
         return this.task == null || this.reflex == null && this.tickCount - this.busyAt > 160 ? null : this.task;
     }
 
+    /** What it was told to do and is at, or would be but for a reflex. */
+    @Nullable Task order() {
+        return this.task;
+    }
+
     /** What it is doing, for Claude and for {@code /aiplayer status}. */
     public String doing() {
         String doing = this.task == null ? "idle" : this.task.describe();
@@ -295,12 +314,21 @@ public final class AiPlayer extends FakePlayer {
         if (this.isAlive() && !this.isRemoved()) {
             this.agent.sight().tick(this);
             this.agent.searched().tick(this);
+            this.agent.halls().tick(this);
+            this.agent.explored().tick(this);
+            if (this.tickCount % Drops.EVERY == 0) {
+                this.agent.drops().tick(this);
+            }
+            this.agent.trail().tick(this);
+            if (this.tickCount % Clock.EVERY == 5) {
+                this.agent.clock().tick(this);
+            }
             if (this.tickCount % 20 == 10) {
                 this.agent.furnaces().tick(this);
                 this.agent.frames().tick(this);
             }
             this.reflexes();
-            if (!this.stepsBack()) {
+            if (!this.batsAway() && !this.stepsBack()) {
                 this.runTasks();
             }
             if (!this.isAlive() || this.isRemoved()) {
@@ -315,6 +343,69 @@ public final class AiPlayer extends FakePlayer {
         }
         super.tick();
         this.avertEyes();
+    }
+
+    /** Health at which a potion against fire is for now and not for later: with one blaze after it, and with more. */
+    private static final float SCORCHED = 10.0F;
+    private static final float SCORCHED_BY_MANY = 14.0F;
+    private static final double MANY_NEAR = 24.0;
+    private int fireproofAt;
+
+    /**
+     * About to burn to death, or hurt with blazes after it, and a potion against that in the pack. A fight sees to it itself,
+     * but it was after something to eat, and then running away, when it burned to death with one unused.
+     */
+    private boolean needsFireproof() {
+        float health = this.healthLeft();
+        if (health > SCORCHED_BY_MANY || this.tickCount < this.fireproofAt || this.hasEffect(MobEffects.FIRE_RESISTANCE)
+            || Kit.find(this, Kit::isFireproof) < 0) {
+            return false;
+        }
+        if (this.isOnFire() && !this.isInWaterOrRain() && this.getRemainingFireTicks() / 20.0F >= health - 1.0F) {
+            return true;
+        }
+        List<Blaze> blazes = this.level().getEntitiesOfClass(Blaze.class, this.getBoundingBox().inflate(48.0),
+            blaze -> blaze.isAlive() && blaze.getTarget() == this && (this.isOnFire() || this.hasLineOfSight(blaze)));
+        return !blazes.isEmpty() && health <= SCORCHED
+            || blazes.stream().filter(blaze -> this.distanceTo(blaze) <= MANY_NEAR).count() > 1;
+    }
+
+    /** How near a ghast's fireball has to be to be hit with the hand, as for any player. */
+    private static final double BAT = 3.0;
+
+    /**
+     * Hits a ghast's fireball back where it came from. A shield stops the burn but not the blast, which threw it off its
+     * bridge and into the lava; this stops both, and may well kill the ghast. True in the tick it does so.
+     */
+    private boolean batsAway() {
+        if (this.isSleeping()) {
+            return false;
+        }
+        Vec3 eyes = this.getEyePosition();
+        for (LargeFireball ball : this.level().getEntitiesOfClass(LargeFireball.class, this.getBoundingBox().inflate(BAT + 1.0),
+                ball -> ball.getOwner() != this && ball.getDeltaMovement().dot(this.position().subtract(ball.position())) > 0.0)) {
+            if (ball.getBoundingBox().distanceToSqr(eyes) > BAT * BAT || !this.hasLineOfSight(ball)) {
+                continue;
+            }
+            this.actions.stop(ActionPack.Type.USE);
+            this.actions.setForward(0.0F);
+            this.actions.setStrafing(0.0F);
+            this.actions.lookAt(ball.getBoundingBox().getCenter());
+            this.actions.hit(ball);
+            return true;
+        }
+        return false;
+    }
+
+    private final Noises noises = new Noises();
+
+    Noises noises() {
+        return this.noises;
+    }
+
+    @Override
+    protected void hear(String sound, SoundSource source, Vec3 at) {
+        this.noises.hear(this, sound, source, at);
     }
 
     private final Clutch clutch = new Clutch(this);
@@ -359,6 +450,8 @@ public final class AiPlayer extends FakePlayer {
     private int restAt;
     /** The same for walling itself in, and for going after an animal it comes past. */
     private int bunkerAt;
+    /** Ordered out of walls that did it no good, it doesn't build the next ones until this many ticks have gone. */
+    private static final int NO_WALLS = 600;
     private int forageAt;
     private int spawnerAt;
     /** There being no way out of a cloud, trying again every tick only keeps it from doing anything else. */
@@ -373,6 +466,9 @@ public final class AiPlayer extends FakePlayer {
             }
             if (status != Task.Status.RUNNING) {
                 this.agent.event("Reflex over: " + this.reflex.describe() + ": " + this.reflex.result());
+                if (this.reflex instanceof UseItemTask && this.hasEffect(MobEffects.FIRE_RESISTANCE)) {
+                    this.tookFireproof(this.getEffect(MobEffects.FIRE_RESISTANCE).getDuration() / 20);
+                }
                 if (this.reflex instanceof BunkerTask) {
                     this.bunkerAt = this.tickCount + (status == Task.Status.DONE ? 200 : 100);
                     this.standUntil = this.tickCount + 40;
@@ -492,6 +588,15 @@ public final class AiPlayer extends FakePlayer {
         }
         boolean cloud = LeaveCloudTask.needed(this);
         LivingEntity threat = this.threat();
+        if (this.reflex instanceof UseItemTask) {
+            return; // the potion
+        }
+        if (this.needsFireproof()) {
+            this.fireproofAt = this.tickCount + 100;
+            // Looking down, for the kind that is thrown.
+            this.react(new UseItemTask(this, new ItemFilter("fire_resistance"), null, null, null, null, new Vec3(0.0, -1.0, 0.0), 0, 1));
+            return;
+        }
         if (this.reflex instanceof BunkerTask) {
             return; // it sees to everything itself in there
         }
@@ -509,6 +614,9 @@ public final class AiPlayer extends FakePlayer {
         boolean running = this.reflex instanceof RetreatTask || this.task instanceof RetreatTask;
         // What it can't get at may still shoot it, and what it can't see just now comes round the corner.
         boolean hunted = threat != null || this.getHealth() < BunkerTask.HURT && this.hunted();
+        if ((this.reflex == null ? this.task : this.reflex) instanceof AttackTask attack && attack.takesCover()) {
+            return; // it is on its way behind something, or there already, and sees to eating itself
+        }
         if (hunted && (running || this.healthLeft() <= this.retreatBelow || this.healthLeft() < VERY_HURT || this.outmatched())
             && this.tickCount >= this.bunkerAt && (code == null || this.getHealth() <= this.retreatBelow) && BunkerTask.suits(this)) {
             this.react(new BunkerTask(this));
@@ -607,8 +715,9 @@ public final class AiPlayer extends FakePlayer {
         }
         BlockPos feet = this.blockPosition();
         if (!new Footing(new Terrain(this)).deadly(feet.getX(), feet.getY() - 1, feet.getZ()) && !this.fallsHard(feet)
+            || this.fallDistance > 5.0 && (this.fallDistance > this.getHealth() || this.clutch.softens())
             || !Kit.holdThrowaway(this)) {
-            return;
+            return; // too late for a block: it would only be what it hits. A boat may still do
         }
         for (int down = 1; down <= 2; down++) {
             BlockPos cell = feet.below(down);
@@ -682,11 +791,16 @@ public final class AiPlayer extends FakePlayer {
         return this.tickCount >= this.reactAt;
     }
 
+    /** It drank a potion against fire in a fight, which is good for so long. */
+    public void tookFireproof(int seconds) {
+        this.agent.event("Took a potion of fire resistance: for " + seconds + " seconds neither blazes' fire nor lava hurts it");
+    }
+
     /** What a second on fire costs, through iron armour. */
     private static final float BURN = 0.8F;
 
     /** Its health once the fire it is on has burnt out. In the Nether nothing puts it out sooner, and at 7 with 8 seconds to burn it is as good as dead. */
-    private float healthLeft() {
+    public float healthLeft() {
         if (!this.isOnFire() || this.isInWater() || this.hasEffect(MobEffects.FIRE_RESISTANCE) || EscapeTask.needed(this)) {
             return this.getHealth();
         }
@@ -707,12 +821,18 @@ public final class AiPlayer extends FakePlayer {
         }
         double seconds = 0.0;
         double harm = 0.0;
-        for (Mob mob : this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(16.0),
+        for (Mob mob : this.level().getEntitiesOfClass(Mob.class, this.getBoundingBox().inflate(24.0),
                 mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this
+                    && (this.getBoundingBox().inflate(16.0).intersects(mob.getBoundingBox()) || Danger.throwsTridents(mob))
                     && (!this.ignored.has(mob) || Danger.shoots(mob) && this.hasLineOfSight(mob)))
             .stream().sorted(Comparator.comparingDouble(this::distanceToSqr)).toList()) {
-            seconds += mob.getHealth() / swing;
-            harm += seconds * (mob instanceof Creeper ? 1.5 : Danger.shoots(mob) ? 0.6 : 0.25);
+            boolean trident = Danger.throwsTridents(mob);
+            // One in the water has to be swum to first, and it throws all the while.
+            seconds += mob.getHealth() / swing + (trident && mob.isInWater() ? this.distanceTo(mob) / SWIM : 0.0);
+            harm += seconds * (mob instanceof Creeper ? 1.5 : trident ? TRIDENT : Danger.shoots(mob) ? 0.6 : 0.25);
+        }
+        if (harm == 0.0 && this.huntedByPlayer()) {
+            return false; // no monsters. A player is as fast as it is, and strikes it down from behind
         }
         double margin = swing >= 0.5 * ARMED ? SPARE : 0.0;
         return harm * (1.0 - 0.04 * Math.min(20, this.getArmorValue())) > this.healthLeft() - margin;
@@ -806,9 +926,10 @@ public final class AiPlayer extends FakePlayer {
         String how = this.getCombatTracker().getDeathMessage().getString(); // forgotten once it has died
         String left = Kit.valuables(this);
         boolean gone = this.isInLava() || this.getY() < this.level().getMinY();
+        LivingEntity killer = this.getKillCredit(); // also whoever knocked it off an edge
         this.stopTasks();
         super.die(source);
-        this.agent.died(how, where, left, gone);
+        this.agent.died(how, where, left, gone, killer);
     }
 
     /** The bed it last used, by day or night, is where it comes back to life, as for anyone. */
@@ -824,6 +945,12 @@ public final class AiPlayer extends FakePlayer {
     /** Whether it was this player who hit it lately, which makes them fair game. */
     boolean attackedBy(Player player) {
         return this.attacker == player && this.tickCount - this.attackedAt < 600;
+    }
+
+    /** Whether a player is about who hit it lately. Walls don't stop them: they have a pickaxe. */
+    public boolean huntedByPlayer() {
+        return this.attacker instanceof Player player && player.isAlive() && this.attackedBy(player)
+            && player.level() == this.level() && this.distanceTo(player) < 16.0F;
     }
 
     /** Lets the last blow go, unless it was struck just now. */
@@ -889,6 +1016,20 @@ public final class AiPlayer extends FakePlayer {
     /** When a path last moved it, and whether one did as it last left the ground. */
     private int walkedAt = -1000;
     private boolean tookOff;
+
+    private int airIn;
+    private int airInAt = -1000;
+
+    /** The path it is on has its head out of the water in so many ticks. */
+    public void airIn(int ticks) {
+        this.airIn = ticks;
+        this.airInAt = this.tickCount;
+    }
+
+    /** Those ticks; -1 if it is on no such path. */
+    public int airPlan() {
+        return this.tickCount - this.airInAt <= 2 ? this.airIn : -1;
+    }
 
     /** A path is moving its feet this tick. */
     public void onPath() {
@@ -1073,6 +1214,12 @@ public final class AiPlayer extends FakePlayer {
         return true;
     }
 
+    /** Whether taking this block turns piglins on it: gold and chests, with a grown one within 16 blocks, whether it sees it or not. */
+    public boolean angersPiglins(BlockPos pos) {
+        return this.level().getBlockState(pos).is(BlockTags.GUARDED_BY_PIGLINS)
+            && !this.level().getEntitiesOfClass(Piglin.class, this.getBoundingBox().inflate(18.0), piglin -> piglin.isAlive() && piglin.isAdult() && piglin.getTarget() != this).isEmpty();
+    }
+
     /** Whether it stands on this block with nothing good below it, as on a bridge. */
     public boolean holdsItUp(BlockPos pos) {
         AABB body = this.getBoundingBox();
@@ -1094,6 +1241,12 @@ public final class AiPlayer extends FakePlayer {
         if (thrown != null) {
             this.thrownOut.put(thrown.getUUID(), this.tickCount + LEFT_ALONE);
         }
+    }
+
+    /** It wants these back after all. */
+    public void takeBack(java.util.function.Predicate<ItemStack> what) {
+        this.level().getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(48.0), item -> what.test(item.getItem()))
+            .forEach(item -> this.thrownOut.remove(item.getUUID()));
     }
 
     public boolean threwOut(ItemEntity item) {

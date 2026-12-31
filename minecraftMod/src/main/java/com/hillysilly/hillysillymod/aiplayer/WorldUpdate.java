@@ -1,10 +1,13 @@
 package com.hillysilly.hillysillymod.aiplayer;
 
+import java.util.stream.Collectors;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import com.hillysilly.hillysillymod.aiplayer.task.TradeTask;
 import com.hillysilly.hillysillymod.aiplayer.task.ItemFilter;
 import com.hillysilly.hillysillymod.aiplayer.task.CraftTask;
+import com.hillysilly.hillysillymod.aiplayer.task.Danger;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Item;
 import com.hillysilly.hillysillymod.AiOnly;
@@ -24,6 +27,7 @@ import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -49,21 +53,39 @@ import java.util.TreeMap;
  */
 final class WorldUpdate {
     private static final double SIGHT = 32.0;
+    /** Creatures further off than {@link #SIGHT} are told by kind, up to here. */
+    private static final double FAR_SIGHT = 64.0;
+    private static final int FAR_KINDS = 6;
     /** Near enough to hear through a wall. */
     private static final double HEARING = 8.0;
     private static final int MAX_CREATURES = 12;
     private static final int BLOCKS_AROUND = 16;
     private static final int BLOCKS_UP = 8;
-    private static final double STRUCTURE_RANGE = 128.0;
+    private static final double STRUCTURE_RANGE = 192.0;
     /** As near as this, the update says what is worth having there. */
     private static final double ABOUT = 64.0;
 
     private WorldUpdate() {
     }
 
+    /** What a player sees in the corner of the screen. Not told, it threw its second potion against fire while the first was working. */
+    private static String effects(AiPlayer bot) {
+        return bot.getActiveEffects().stream().map(effect -> {
+            String name = effect.getEffect().getRegisteredName().replace("minecraft:", "");
+            int seconds = effect.getDuration() / 20;
+            return name + (effect.getAmplifier() > 0 ? " " + (effect.getAmplifier() + 1) : "")
+                + (effect.isInfiniteDuration() ? "" : String.format(Locale.ROOT, " for %d:%02d more", seconds / 60, seconds % 60))
+                + (effect.is(MobEffects.FIRE_RESISTANCE) ? " (until then neither fire, lava nor a blaze's fireballs hurt you)" : "");
+        }).sorted().collect(Collectors.joining(", "));
+    }
+
     static String of(AiPlayer bot) {
         StringBuilder out = new StringBuilder();
         out.append("You: ").append(JarvisStatus.of(bot)).append('\n');
+        String effects = effects(bot);
+        if (!effects.isEmpty()) {
+            out.append("Working on you now: ").append(effects).append('\n');
+        }
         if (bot.getFoodData().getFoodLevel() < 18 && Kit.foodSlot(bot) < 0) {
             out.append("NO FOOD: you carry nothing to eat").append(bot.getHealth() < bot.getMaxHealth() - 1.0F
                 ? ", and your health does not come back until you have eaten" : "")
@@ -84,11 +106,29 @@ final class WorldUpdate {
             out.append("Running low: ").append(low).append('\n');
         }
         out.append("Place: ").append(place(bot)).append('\n');
+        out.append("Around you: ").append(new View(bot).describe()).append('\n');
         String activity = bot.activity();
         out.append("Doing: ").append(bot.doing()).append(activity.isEmpty() ? "" : "; right now: " + activity)
             .append('\n');
 
+        out.append("By the clock: ").append(bot.agent().clock().describe(bot)).append('\n');
+        String stronghold = bot.level().dimension() == Level.OVERWORLD ? bot.bearings().describe(bot.position()) : "";
+        if (!stronghold.isEmpty()) {
+            out.append("Stronghold: ").append(stronghold).append('\n');
+        }
         out.append("Creatures: ").append(creatures(bot)).append('\n');
+        String distant = distant(bot);
+        if (!distant.isEmpty()) {
+            out.append("Creatures further off: ").append(distant).append('\n');
+        }
+        String shots = shots(bot);
+        if (!shots.isEmpty()) {
+            out.append("In the air: ").append(shots).append('\n');
+        }
+        String heard = bot.noises().describe(bot);
+        if (!heard.isEmpty()) {
+            out.append("Heard just now, out of sight: ").append(heard).append('\n');
+        }
         String dragon = dragon(bot);
         if (!dragon.isEmpty()) {
             out.append("The End: ").append(dragon).append('\n');
@@ -96,6 +136,10 @@ final class WorldUpdate {
         String items = items(bot);
         if (!items.isEmpty()) {
             out.append("On the ground: ").append(items).append('\n');
+        }
+        String drops = bot.agent().drops().describe(bot);
+        if (!drops.isEmpty()) {
+            out.append("Worth fetching, seen lying: ").append(drops).append('\n');
         }
         String blocks = blocks(bot);
         if (!blocks.isEmpty()) {
@@ -128,6 +172,10 @@ final class WorldUpdate {
         String searched = bot.agent().searched().describe(bot);
         if (!searched.isEmpty()) {
             out.append("Searched for a fortress: ").append(searched).append('\n');
+        }
+        String halls = bot.agent().halls().describe(bot);
+        if (!halls.isEmpty()) {
+            out.append("Fortress: ").append(halls).append('\n');
         }
         String structures = structures(bot);
         if (!structures.isEmpty()) {
@@ -210,11 +258,12 @@ final class WorldUpdate {
         }
         List<String> lines = new ArrayList<>();
         for (LivingEntity entity : near.subList(0, Math.min(MAX_CREATURES, near.size()))) {
-            String name = entity instanceof Player player ? "player " + player.getGameProfile().name()
-                : shorten(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+            String name = entity instanceof Player player ? "player " + player.getGameProfile().name() : kind(entity);
             lines.add(String.format(Locale.ROOT, "%s #%d %s, %.0f/%.0f health%s", name, entity.getId(),
                 where(bot, entity.position()), entity.getHealth(), entity.getMaxHealth(),
-                bot.ignored().has(entity) ? ", can't get at you or told to ignore it: you pay it no heed"
+                bot.ignored().has(entity) ? entity instanceof Mob mob && Danger.ranged(mob)
+                        ? ", you gave up getting at it or were told to ignore it, BUT IT CAN STILL SHOOT YOU: get out of its sight"
+                        : ", can't get at you or told to ignore it: you pay it no heed"
                     : entity instanceof Mob mob && mob.getTarget() == bot ? ", AFTER YOU"
                     : entity instanceof Player player ? outfit(player)
                     : entity instanceof AbstractVillager villager ? trade(villager) : ""));
@@ -222,6 +271,55 @@ final class WorldUpdate {
         if (near.size() > MAX_CREATURES) {
             lines.add("and " + (near.size() - MAX_CREATURES) + " more");
         }
+        return String.join("; ", lines);
+    }
+
+    /** Young ones say so: they give nothing, and young piglins don't trade. */
+    private static String kind(LivingEntity entity) {
+        return (entity.isBaby() ? "young " : "") + shorten(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+    }
+
+    /** By kind, and where the nearest is: enough to go hunting, or to keep away. */
+    private static String distant(AiPlayer bot) {
+        List<LivingEntity> far = bot.level().getEntitiesOfClass(LivingEntity.class, bot.getBoundingBox().inflate(FAR_SIGHT),
+            entity -> entity != bot && entity.isAlive() && !entity.isSpectator()
+                && !bot.getBoundingBox().inflate(SIGHT).intersects(entity.getBoundingBox()) && bot.hasLineOfSight(entity));
+        far.sort(Comparator.comparingDouble(bot::distanceToSqr));
+        Map<String, List<LivingEntity>> kinds = new LinkedHashMap<>();
+        for (LivingEntity entity : far) {
+            kinds.computeIfAbsent(kind(entity), kind -> new ArrayList<>()).add(entity);
+        }
+        List<String> lines = new ArrayList<>();
+        kinds.forEach((kind, those) -> {
+            if (lines.size() < FAR_KINDS) {
+                lines.add(kind + (those.size() > 1 ? " x" + those.size() + ", nearest" : "") + " #" + those.getFirst().getId()
+                    + " " + where(bot, those.getFirst().position()));
+            }
+        });
+        return String.join("; ", lines);
+    }
+
+    /** Arrows, fireballs and the like that others have let fly. */
+    private static String shots(AiPlayer bot) {
+        List<Projectile> shots = bot.level().getEntitiesOfClass(Projectile.class, bot.getBoundingBox().inflate(SIGHT),
+            shot -> shot.isAlive() && shot.getOwner() != bot && shot.getDeltaMovement().lengthSqr() > 0.01
+                && bot.hasLineOfSight(shot));
+        shots.sort(Comparator.comparingDouble(bot::distanceToSqr));
+        Map<String, List<Projectile>> kinds = new LinkedHashMap<>();
+        for (Projectile shot : shots) {
+            kinds.computeIfAbsent(shorten(BuiltInRegistries.ENTITY_TYPE.getKey(shot.getType()).toString()),
+                kind -> new ArrayList<>()).add(shot);
+        }
+        List<String> lines = new ArrayList<>();
+        kinds.forEach((kind, those) -> {
+            Projectile nearest = those.getFirst();
+            boolean atIt = nearest.getDeltaMovement().normalize().dot(bot.getEyePosition().subtract(nearest.position())
+                .normalize()) > 0.9;
+            lines.add(kind + (those.size() > 1 ? " x" + those.size() + ", nearest" : "") + " " + where(bot, nearest.position())
+                + (atIt ? ", COMING AT YOU" : "") + (nearest.getOwner() == null ? ""
+                    : ", from " + shorten(BuiltInRegistries.ENTITY_TYPE.getKey(nearest.getOwner().getType()).toString())
+                        + " #" + nearest.getOwner().getId()));
+        });
         return String.join("; ", lines);
     }
 
@@ -257,7 +355,13 @@ final class WorldUpdate {
             bot.getBoundingBox().inflate(128.0));
         crystals.sort(Comparator.comparingDouble(bot::distanceToSqr));
         parts.add(crystals.size() + " end crystals left" + (crystals.isEmpty() ? "" : ", nearest at "
-            + crystals.getFirst().blockPosition().toShortString()));
+            + crystals.getFirst().blockPosition().toShortString()
+            + "; any one of them heals the dragon 2 health a second whenever it is within about 32 blocks, perched on the portal too"));
+        for (EnderDragon dragon : bot.level().getDragons()) {
+            if (dragon.nearestCrystal != null) {
+                parts.add("the crystal at " + dragon.nearestCrystal.blockPosition().toShortString() + " is HEALING it right now");
+            }
+        }
         return String.join("; ", parts);
     }
 
@@ -265,7 +369,7 @@ final class WorldUpdate {
         Map<String, Integer> counts = new TreeMap<>();
         Entity nearest = null;
         for (ItemEntity item : bot.level().getEntitiesOfClass(ItemEntity.class,
-                bot.getBoundingBox().inflate(16.0), item -> item.isAlive()
+                bot.getBoundingBox().inflate(Drops.RANGE), item -> item.isAlive()
                     && (bot.distanceTo(item) < HEARING || bot.hasLineOfSight(item)))) {
             counts.merge(shorten(BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).toString()),
                 item.getItem().getCount(), Integer::sum);
@@ -347,13 +451,16 @@ final class WorldUpdate {
     /** "12 blocks NE, 3 up". */
     static String where(AiPlayer bot, Vec3 at) {
         Vec3 to = at.subtract(bot.position());
-        String[] compass = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
-        int point = Math.floorMod(Math.round(Math.toDegrees(Math.atan2(-to.x, to.z)) / 45.0), 8);
-        String text = String.format(Locale.ROOT, "%.0f blocks %s", to.horizontalDistance(), compass[point]);
+        String text = String.format(Locale.ROOT, "%.0f blocks %s", to.horizontalDistance(), compass(to));
         if (Math.abs(to.y) >= 2.0) {
             text += String.format(Locale.ROOT, " and %.0f %s", Math.abs(to.y), to.y > 0 ? "up" : "down");
         }
         return text;
+    }
+
+    static String compass(Vec3 to) {
+        String[] compass = {"S", "SW", "W", "NW", "N", "NE", "E", "SE"};
+        return compass[Math.floorMod(Math.round(Math.toDegrees(Math.atan2(-to.x, to.z)) / 45.0), 8)];
     }
 
     private static String shorten(String id) {

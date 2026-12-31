@@ -9,12 +9,16 @@ import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.server.PlayerAdvancements;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
@@ -226,7 +230,19 @@ public class FakePlayer extends ServerPlayer {
             this.pendingMotion = motion.movement();
         } else if (packet instanceof ClientboundSystemChatPacket message && message.overlay()) {
             this.notice = message.content().getString();
+        } else if (packet instanceof ClientboundSoundPacket sound) {
+            this.hear(sound.getSound().value().location().getPath(), sound.getSource(),
+                new Vec3(sound.getX(), sound.getY(), sound.getZ()));
+        } else if (packet instanceof ClientboundSoundEntityPacket sound) {
+            Entity maker = this.level().getEntity(sound.getId());
+            if (maker != null) {
+                this.hear(sound.getSound().value().location().getPath(), sound.getSource(), maker.position());
+            }
         }
+    }
+
+    /** A sound the game would have played to a player standing here. */
+    protected void hear(String sound, SoundSource source, Vec3 at) {
     }
 
     /** What the game last wrote above its hotbar ("You can only sleep at night"), once; empty if nothing. */

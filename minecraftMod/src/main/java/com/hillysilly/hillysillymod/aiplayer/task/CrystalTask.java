@@ -40,6 +40,9 @@ public final class CrystalTask extends Task {
     private static final int OUT = 3;
     private static final int SPARE = 8;
     private static final int LEAPING = 300;
+    /** Higher than this over nearly all that is round it, it is up on a pillar or a tower. */
+    private static final int PERCHED = 8;
+    private static final PathOptions DIG = new PathOptions(true, false);
     /** Health it wants before the blow, cover or not. */
     private static final float WELL = 12.0F;
     private static final int COVERING = 400;
@@ -65,6 +68,8 @@ public final class CrystalTask extends Task {
     private boolean onlyDown;
     /** It has tried to get down after the last one. */
     private boolean landed;
+    /** There is no digging its way down from here, so it may build. */
+    private boolean builds;
 
     public CrystalTask(AiPlayer bot) {
         super(bot);
@@ -129,7 +134,7 @@ public final class CrystalTask extends Task {
             : this.crystals().stream().min(Comparator.comparingDouble(this::bother)).orElse(null);
         if (this.crystal == null) {
             if (this.base == Integer.MIN_VALUE && this.onlyDown) {
-                this.base = this.ground(this.bot.level());
+                this.base = ground(this.bot);
             }
             // Up there one flap of the dragon's wing is the end of it.
             if (this.base != Integer.MIN_VALUE && this.high() && !this.landed) {
@@ -141,7 +146,7 @@ public final class CrystalTask extends Task {
         this.turned = 0;
         this.side = this.towards();
         if (this.base == Integer.MIN_VALUE) {
-            this.base = this.ground(this.bot.level());
+            this.base = ground(this.bot);
         }
         // Not through the air from tower to tower: that takes more blocks than it has, and strands it up there.
         return this.go(this.high() && Math.hypot(this.crystal.getX() - this.bot.getX(), this.crystal.getZ() - this.bot.getZ()) > 8.0
@@ -153,18 +158,31 @@ public final class CrystalTask extends Task {
     }
 
     /** About how high the ground lies round here, going by the middle one of what is round about. */
-    private int ground(ServerLevel level) {
+    static int ground(AiPlayer bot) {
+        List<Integer> heights = around(bot);
+        return heights.isEmpty() ? bot.getBlockY() : Math.min(bot.getBlockY(), heights.get(heights.size() / 2));
+    }
+
+    /** How high the ground is at 16 places 8 blocks off, from low to high, without those over the void. */
+    private static List<Integer> around(AiPlayer bot) {
+        ServerLevel level = bot.level();
         List<Integer> heights = new ArrayList<>();
         for (int turn = 0; turn < 16; turn++) {
-            BlockPos at = BlockPos.containing(this.bot.getX() + 8.0 * Math.cos(turn * Math.PI / 8.0), 0.0,
-                this.bot.getZ() + 8.0 * Math.sin(turn * Math.PI / 8.0));
+            BlockPos at = BlockPos.containing(bot.getX() + 8.0 * Math.cos(turn * Math.PI / 8.0), 0.0,
+                bot.getZ() + 8.0 * Math.sin(turn * Math.PI / 8.0));
             int y = level.isLoaded(at) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()) : level.getMinY();
             if (y > level.getMinY() + 1) {
                 heights.add(y);
             }
         }
         heights.sort(null);
-        return heights.isEmpty() ? this.bot.getBlockY() : Math.min(this.bot.getBlockY(), heights.get(heights.size() / 2));
+        return heights;
+    }
+
+    /** Whether it is up on a pillar or a tower, with land to come down to and all of it far below. */
+    static boolean perched(AiPlayer bot) {
+        List<Integer> heights = around(bot);
+        return bot.onGround() && heights.size() >= 4 && heights.get(heights.size() * 3 / 4) < bot.getBlockY() - PERCHED;
     }
 
     /** Down the way it came up, taking its own pillar apart; or else a leap, with a boat to land in. */
@@ -186,13 +204,17 @@ public final class CrystalTask extends Task {
                     public double heuristic(int x, int y, int z) {
                         return Math.max(0, y - low);
                     }
-                }, PathOptions.ANYTHING, "the ground");
+                }, this.builds ? PathOptions.ANYTHING : DIG, "the ground"); // with blocks to spare it wanders off over the sky
             }
             if (this.climb.tick() != Status.FAILED) {
                 return Status.RUNNING;
             }
             if (Kit.find(this.bot, stack -> stack.is(ItemTags.BOATS) || stack.is(Items.SLIME_BLOCK)
                 || stack.is(Items.WATER_BUCKET)) < 0) {
+                if (!this.builds) {
+                    this.builds = true;
+                    return this.go(Stage.DOWN);
+                }
                 return this.over("it is stuck up at " + this.bot.blockPosition().toShortString() + ": " + this.climb.result());
             }
             for (int far = 2; far <= 8 && this.leap == null; far++) { // the nearest edge with land below

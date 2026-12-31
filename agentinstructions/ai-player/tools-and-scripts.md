@@ -33,8 +33,8 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | `follow` | `target`, `distance` (3) |
 | `mine_blocks` | `blocks`, `count` (1), `radius` (24, at most 48), `caves` (true) |
 | `mine_pattern` | `pattern` and its arguments, below |
-| `collect_items` | `radius` (16): what is hard to come by first, then the rest. With a full pack it throws junk out to make room for the former, and names what it left |
-| `attack` | `targets`, `radius` (32), `count` (0: until none is left) |
+| `collect_items` | `radius` (16), `back` (an item id: something it threw away itself and wants again): what is hard to come by first, then the rest. With a full pack it throws junk out to make room for the former, and names what it left |
+| `attack` | `targets`, `radius` (32), `count` (0: until none is left; the text says to order the whole number at once, since Sonnet once planned "one at a time" and had 4 pearls after 25 minutes, against 10 endermen in 5 minutes with one order) |
 | `retreat` | `distance` (24) |
 | `place_block` | `block`, `x` `y` `z` |
 | `use_item` | a right click, [below](#using-items) |
@@ -42,15 +42,16 @@ An order is JSON, the same in a tool call, a script and `/aiplayer do`:
 | `smelt` | `item` (what goes in or what comes out), `count` (all), `wait` (true in a script, false as a tool): makes a furnace, finds fuel; if it is in a furnace nearby already, waits there and takes it out; [cooks by itself](#no-standing-around) |
 | `open_container` | `x` `y` `z`, `take`, `put` (neither: take everything) |
 | `loot` | `structure` (the nearest), `anyway`: goes through a structure it has seen, see [looting](#looting) |
-| `enter_portal` (or `goto` onto a portal block) | goes through the nearest lit portal, Nether or End (`goto` walks up to one that is further off first); for the Nether it first wants gold armour, 64 blocks and 8 food, unless `anyway` |
-| `explore` | `find`, `direction`, `distance` (256), or `x` and `z` in place of the last two: one way, or towards there, until it sees a block, creature, structure or biome. In the Nether each leg of 48 blocks ends in a cavern: `goto` may tunnel past what is looked for. A search for farm animals that finds none names the salmon or cod it passed. In the Nether with fewer than 40 blocks to build with it first digs until it has 48 |
-| `drop_items` | `item`, `keep` (0), `anyway`: of blocks to build with 64 always stay in the Nether and the End, 16 in the Overworld; it leaves what it threw out alone for five minutes. It refuses to part with what the way to the dragon needs (`Kit.needed`: eyes, pearls, blaze rods and powder, diamonds, arrows, the last bed, boat, bow, shield, bucket, sword and pickaxe) unless told `anyway`; an order that fails on a full pack names what is of least use in it (`Kit.full`) |
-| `equip` | `item`, or `armor` for the best armour it has |
+| `enter_portal` (or `goto` onto a portal block) | goes through the nearest lit portal, Nether or End (`goto` walks up to one that is further off first); it looks for the portal when its turn comes, not when it is queued, and steps out first if it has only just come through; for the Nether it first wants gold armour, 64 blocks and 8 food; out of the Nether it doesn't go with food still cooking and little to eat, or hurt into the night; unless `anyway`. Checked when its turn comes, so a queued one is checked too |
+| `explore` | `find`, `direction`, `distance` (256), or `x` and `z` in place of the last two: one way, or towards there, until it sees a block, creature, structure or biome. In the Nether each leg of 48 blocks ends in a cavern: `goto` may tunnel past what is looked for. A search for farm animals that finds none names the salmon or cod it passed. It takes the names Claude uses (`nether_fortress`, `desert_temple`), counts a fortress coming into view when told to look for `nether_bricks`, and refuses names the game has nothing for, such as `cave`. In the Nether with fewer than 40 blocks to build with it first digs until it has 48 |
+| `drop_items` | `item`, `keep` (0), `anyway`: with several sorts of potion or book in the pack a bare `potion` drops nothing and asks which, since a potion of fire resistance once went out with the water bottle; of blocks to build with 64 always stay in the Nether and the End, 16 in the Overworld; it leaves what it threw out alone for five minutes. It refuses to part with what the way to the dragon needs (`Kit.needed`: eyes, pearls, blaze rods and powder, diamonds, arrows, the last bed, boat, bow, shield, bucket, sword and pickaxe) unless told `anyway`; an order that fails on a full pack names what is of least use in it (`Kit.full`) |
+| `equip` | `item` (a piece of armour is put on, anything else held), or `armor` for the best armour it has |
 | `eat` | |
 | `run_script` | `name`, `args` |
 | `trade`, `librarian` | [villagers](#villagers) |
 | `enchant`, `anvil`, `brew` | [enchanting and brewing](#enchanting-and-brewing) |
 | `farm`, `breed` | [food that doesn't run out](#farming-and-breeding) |
+| `barter` | digs a hole two by two and two deep, throws gold in, and feeds the piglins that go in after it from the edge, one ingot at a time (6 seconds each); picks up what they throw back. Makes ingots of nuggets first. `count`, `until` it carries such as `fire_resistance`, `until_count`, `pit` false to leave them where they stand. `mine_blocks` leaves gold alone while a piglin is within 16 blocks. A fight with a blaze begins with drinking that potion, if it carries one |
 | `sail`, `ride`, `dive` | [other ways of getting about](#boats-horses-and-diving) |
 
 A coordinate is a number, or `"~5"` for 5 from where it stands when the step begins. A target is an
@@ -59,7 +60,7 @@ id (`#123`), a player's name, a kind of mob (`zombie`) or `hostile`; `attack` wo
 **A full pack** (`Kit.tidy`). When it fills up while mining, junk goes out by itself: seeds, dyes, rotten flesh and the
 like, then the smallest heap of rock as long as 64 blocks to build with stay. What the order is for is never thrown out.
 
-**Armour** (`Kit.wearBest`): every two seconds it puts on what is better than what it wears; in the Nether one piece of
+**Armour** (`Kit.wearBest`): every two seconds it puts on what is better than what it wears, or as good and with over 20 more uses left; in the Nether one piece of
 gold stays on, or goes on.
 
 ### Using items
@@ -144,6 +145,8 @@ against the game's own loot tables (26.2).
   which parts are left. A patch of 48 blocks counts once 3 of 48 lines from its eyes, up to 80 blocks long, get into it, so a tunnel
   counts for nothing, and the update says so while it is in one. In a test it turned off 140 blocks short of a fortress, in the right square, having lost count. Which way to go
   is still the models' affair.
+- **And of the parts of a fortress it has looked into** (`Halls`, same file): the update lists parts seen or walked past but not looked into, nearest first. On
+  December 30 it searched the same arms for the spawner until it died; both were right above where it had stood. Where the spawner is it is not told.
 - **It remembers its places** (`Places`, in the memory file): crafting tables, furnaces, chests, barrels and beds that it put down or
   used, up to 60. `craft` and `smelt` walk back to one within 32 blocks if there is none nearby and none in the pack.
   Having slept in a bed, it is told that the bed still stands there if it carries no other: it left two behind that way.
@@ -158,8 +161,7 @@ against the game's own loot tables (26.2).
   a lectern goes down beside it, and forgets that when the lectern goes, as long as nobody has traded with it. So: lectern down, read the
   offers, lectern away, until one of the books is there; then it buys it, and the villager sells it for good. One particular
   enchantment takes about 60 tries of 5 seconds, a list is quicker. In tests: unbreaking 3 out of a list of four after 6 tries.
-- The prompts name Protection and Mending from librarians as the strongest upgrade there is, with what to sell for the
-  emeralds. The update shows each villager's trade and level.
+- The update shows each villager's trade and level.
 
 An item name can be an enchantment (`mending`, `protection_4`: a book with at least that) or a potion (`fire_resistance`)
 in every order that takes one (`ItemFilter`), and lists show both: `enchanted_book (mending 1)`.
@@ -268,6 +270,8 @@ done("the dragon is dead");
 ```
 
 - **In order.** It goes from top to bottom. An action (`shoot`, `goto`) runs to its end before the next line.
+- **A `whenever` that gets nowhere rests.** If it went for something in vain (`fight`, `hit`, `shoot`), it waits 2 seconds, then twice as long
+  each time, 10 at most, unless what it is after hits it. Before, a wither skeleton out of reach kept breaking into a blaze script for minutes (`futile.sh`).
 - **`whenever` breaks in.** Its condition is looked at every tick, whatever is being done. Dodging can't wait for its
   turn in a loop. The first one written goes first, and what was interrupted goes on afterwards.
 - **Checks and actions.** A check answers at once and goes into conditions. An action takes time: a fight move, or

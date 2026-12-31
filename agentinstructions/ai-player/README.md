@@ -111,5 +111,6 @@ about $0.10. It rests when every goal is done, and stops after three failures in
 | [models-and-sessions.md](models-and-sessions.md) | When each model is asked, what it is sent, and how the mod runs and secures Claude. |
 | [pathfinding.md](pathfinding.md) | A small Baritone: A* over a player's moves, with digging and bridging weighed against walking. |
 | [testing-and-roadmap.md](testing-and-roadmap.md) | What was tried and how it went, what nobody has tried, and what an AI player cannot do yet. |
+| [worklog.md](worklog.md) | What was done when, where it stands, and how to go on from another computer. |
 | [tools-and-scripts.md](tools-and-scripts.md) | Every tool each model has, the mining patterns, and how Claude automates a job with a script, as steps or as code with `while` and `if`. |
 | [vanilla-world.md](vanilla-world.md) | `-Pvanilla`: the ordinary game with only the AI players in it, to see how they do there. |

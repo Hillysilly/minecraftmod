@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
 import net.minecraft.core.BlockPos;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 /**
  * Where a slip, or a push, would be the end of it: beside a drop into lava,
  * into the void, or too deep to live through.
@@ -89,6 +91,59 @@ public final class Footing {
             }
             if (open && this.isLevel(pos, within)) {
                 best = pos.immutable();
+            }
+        }
+        return best;
+    }
+
+    /** How many of the 49 places in a square of seven round here are at the same height, with this much air above. */
+    public int flatness(BlockPos feet, int air) {
+        int flat = 0;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                flat += this.flat(feet.getX() + dx, feet.getY(), feet.getZ() + dz, air) ? 1 : 0;
+            }
+        }
+        return flat;
+    }
+
+    private boolean flat(int x, int y, int z, int air) {
+        if (!this.terrain.at(x, y - 1, z).floor()) {
+            return false;
+        }
+        for (int up = 0; up < air; up++) {
+            if (this.terrain.at(x, y + up, z).kind() != Kind.OPEN) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The nearest place that is as flat as that and suits otherwise, or null. */
+    public @Nullable BlockPos flatGround(BlockPos from, int range, int updown, int air, int least, Predicate<BlockPos> suits) {
+        int side = 2 * (range + 3) + 1;
+        BlockPos best = null;
+        for (int dy = -updown; dy <= updown; dy++) {
+            int y = from.getY() + dy;
+            // Added up once, or every place would be looked at 49 times.
+            int[][] sums = new int[side + 1][side + 1];
+            for (int i = 0; i < side; i++) {
+                for (int k = 0; k < side; k++) {
+                    boolean flat = this.flat(from.getX() + i - range - 3, y, from.getZ() + k - range - 3, air);
+                    sums[i + 1][k + 1] = sums[i][k + 1] + sums[i + 1][k] - sums[i][k] + (flat ? 1 : 0);
+                }
+            }
+            for (int dx = -range; dx <= range; dx++) {
+                for (int dz = -range; dz <= range; dz++) {
+                    int i = dx + range;
+                    int k = dz + range;
+                    BlockPos pos = from.offset(dx, dy, dz);
+                    if (sums[i + 7][k + 7] - sums[i][k + 7] - sums[i + 7][k] + sums[i][k] >= least
+                        && (best == null || pos.distSqr(from) < best.distSqr(from))
+                        && this.flat(pos.getX(), y, pos.getZ(), air) && suits.test(pos)) {
+                        best = pos;
+                    }
+                }
             }
         }
         return best;

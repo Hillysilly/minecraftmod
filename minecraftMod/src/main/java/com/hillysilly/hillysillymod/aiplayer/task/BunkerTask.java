@@ -41,6 +41,9 @@ public final class BunkerTask extends Task {
     /** Even with nothing to heal by it stays this long, for them to lose interest. */
     private static final int LIE_LOW = 160;
     private static final int LIMIT = 20 * 120;
+    /** With one of them waiting outside it stays longer, fed or not: it once came out with 1 health, three blocks from what had driven it in. */
+    private static final int BESIEGED = 20 * 300;
+    private static final double OUTSIDE = 16.0;
 
     private final BlockPos feet;
     private boolean closed;
@@ -50,6 +53,7 @@ public final class BunkerTask extends Task {
     private int since;
     private @Nullable EatTask eating;
     private @Nullable Direction out;
+    private boolean waiting;
 
     public BunkerTask(AiPlayer bot) {
         super(bot);
@@ -59,7 +63,7 @@ public final class BunkerTask extends Task {
     /** Whether there is time, room and stuff for it, right here. */
     public static boolean suits(AiPlayer bot) {
         if (bot.getHealth() >= HURT || !bot.onGround() || bot.isInWater() || bot.isInLava() || bot.isOnFire()
-            || bot.level().dimension() == Level.END) {
+            || bot.level().dimension() == Level.END || bot.huntedByPlayer()) {
             return false;
         }
         BlockPos feet = bot.blockPosition();
@@ -112,7 +116,7 @@ public final class BunkerTask extends Task {
 
     @Override
     public Status tick() {
-        if (++this.ticks > LIMIT) {
+        if (++this.ticks > (this.closed && this.out == null && this.besieged() ? BESIEGED : LIMIT)) {
             return this.leave("it has been in here long enough");
         }
         if (this.out != null) {
@@ -211,11 +215,36 @@ public final class BunkerTask extends Task {
         if (this.bot.getHealth() >= WELL) {
             return this.leave("it is well again");
         }
+        if (this.besieged()) {
+            return Status.RUNNING;
+        }
         if (food < FED && this.inside > LIE_LOW) {
             return this.leave("it has nothing to eat, and heals on a full stomach only"
                 + (Kit.count(this.bot, stack -> stack.has(DataComponents.FOOD)) > 0 ? " (what it has is not fit to eat)" : ""));
         }
         return this.since > NO_BETTER ? this.leave("it is not getting any better") : Status.RUNNING;
+    }
+
+    /** Whether it is too hurt to meet what is still waiting for it out there. */
+    private boolean besieged() {
+        if (this.bot.getHealth() >= HURT) {
+            return false;
+        }
+        if (this.inside % 20 == 0) {
+            this.waiting = !this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(OUTSIDE),
+                mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this.bot).isEmpty();
+        }
+        return this.waiting;
+    }
+
+    /**
+     * Walled in, hurt, and with nothing that would heal it: waiting changes nothing. Whether to wait for them to lose
+     * interest or to dig its way out is for whoever gives the orders. It once sat there with 2 health for ten
+     * minutes, and turned down every one of them.
+     */
+    public boolean hopeless() {
+        return this.closed && this.out == null && this.eating == null && this.bot.getHealth() < WELL
+            && this.bot.getFoodData().getFoodLevel() < FED && Kit.foodSlot(this.bot) < 0;
     }
 
     private void stopEating() {
@@ -264,6 +293,8 @@ public final class BunkerTask extends Task {
 
     @Override
     public String describe() {
-        return this.out != null ? "coming out of its walls" : this.closed ? "walled in, eating and healing; orders wait until it comes out" : "walling itself in to heal; orders wait until then";
+        return this.out != null ? "coming out of its walls"
+            : this.hopeless() ? "walled in with nothing to eat, so it does not heal in here; the next order takes it out (a tunnel dug away from them, goto)"
+            : this.closed ? "walled in, eating and healing; orders wait until it comes out" : "walling itself in to heal; orders wait until then";
     }
 }

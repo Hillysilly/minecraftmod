@@ -31,13 +31,23 @@ path to the most promising place found and searches again from there.
 
 - A path never goes next to lava, and never breaks a block that touches it.
 - It will not break a block with contents, such as a chest, to get past.
+- **It knows about lava behind rock, which no player could.** The planner reads the real blocks (`Terrain.lava`), seen or not. Fortresses and
+  ore have to come into view first (`Sight`); lava to steer clear of does not. Left so on purpose until it has beaten the game, see the
+  [roadmap](testing-and-roadmap.md#roadmap).
+- If it is in lava all the same, `EscapeTask` swims for the nearest firm spot within 8 blocks at once. Water doesn't put it out in the Nether.
 
 ## Water
 
-- **Air is always straight up.** From dry land, or from open water, a path never goes under a ceiling, so
-  swimming up always gets it out. Things lying in a covered pool are left there.
-- A path stays under water for 10 moves at most (80 if it starts out down there). Flooded caves have a
-  ceiling, and a breath lasts 15 seconds.
+- **It swims flat out** (`Swimmer`), head first, straight at the furthest point within 6 blocks that is in the clear: about 4 blocks a second, twice that of
+  treading water. Knee-deep, or with 6 food or less, it wades.
+- **The search counts breath.** Every place under water knows for how long the head has been under on the way there. More than 240 of the 300 ticks is no
+  way through. A place is looked at again if it can be reached with more air left, which is how a way with a stop in an air pocket is found. A column of
+  rising bubbles counts as air.
+- **Up for air.** At the surface it puts its head out at 100 ticks of air until it has it all back. Before it goes under it waits until it has what the
+  stretch ahead takes, and three seconds more.
+- A path may end under a ceiling only if half a breath gets it there. Half a path, to a place that isn't the goal, never does.
+- While the next air on its path is within reach, the reflex for breathing (`BreatheTask`) leaves it alone (`airIn`). If it doesn't get on for 2 seconds, it
+  goes for the nearest air instead; only then may a way take longer than the air it has.
 - Mining takes 5 times as long under water, and 25 times when it is also afloat. The search costs it
   so, and it stands on the bottom to dig when it can: with a floor under it, it lets itself sink while digging.
 - From dry land it never digs into water. From inside the water it may: that is the way out.
@@ -86,11 +96,27 @@ more onto solid ground counts as deadly, like lava or the void.
 ## Limits
 
 - It opens doors and gates that open by hand, and shuts them behind it; iron doors it leaves alone. It does not climb ladders.
-- A goal deep under water fails with "there is no way there": that takes
+- It needs two blocks of height under water, though a swimmer fits through one. Blocks and chests under water take
   [`dive`](tools-and-scripts.md#boats-horses-and-diving). Boats and horses have a search of their own.
 - Mining that takes longer than 30 seconds a block, such as obsidian with an iron pickaxe, is no way through.
 - Bridging and pillaring need cheap blocks in its inventory.
 - As in Baritone, a search does not account for the blocks its own path will change.
+- From one place under ground to another it stays under ground. A long way ends in half a path, to the spot nearest the goal, and that can be the surface
+  right above it: at the bottom of its own stairs, it walked back up and out onto the ice over the stronghold, and found no way down. When half a path leads up
+  10 blocks or more and the goal lies as far below its end, the search is done again with a lid on it (`lid`). From the bottom of the stairs to a place
+  80 blocks off under the sea (`under.sh`): 3 of 3 there, 0 of 3 before.
+- Back into the ground it goes the way it came out (`Trail`). It notes its place every 4 blocks it walks, and a `goto` from outside to a place 10 blocks or
+  more down, within 8 of that trail, goes by the trail: to where it comes into the open, and down along it. Before, it went to the spot above, out at
+  sea three times in one game, and found no way down (`trail.sh`). Its last 400 marks are in the memory file, so they outlast a restart.
+- Out of a wrong floor of the Nether it goes the way it came in, too (`Trail.back`). Sent somewhere by x and z only, it dug up to a roof 46 blocks above the spawner and
+  found no way down. A `goto` with a height that fails more than 16 blocks above or below it now goes back along the trail to where it was near that height, once, and tries again from there; if that
+  fails too, the answer says how far off its height is. The order's text asks for a height in the Nether. Tests: `back.sh`, `back1.sh` (one bot to a world: several push each other off ledges).
+  Tried and taken out: scoring the end of half a path worse for being steeply above the goal; it stopped at another place on the same roof (`roof.sh`).
+- Out of rock away from the Overworld it builds with planks, logs, wool and other whole blocks, but never the crafting table (`Kit.toBuildWith`). With twelve warped stems in the pack it was told it had nothing, and stood 45 blocks from its portal (`ledge.sh`).
+- Breath is counted in ticks, digging and sinking included, and only a head under water makes digging slower for being there. It sinks with the sneak key held, as
+  a player does. Before, it counted moves and took a pocket of air for deep water: it lost five minutes in one under a river, sinking nine
+  blocks to dig out from the bottom, and coming up for air every time. Eight copies of that pocket (`pocket8.sh`): 8 of 8 on the bank within
+  20 seconds or so, 0 of 8 in 30 seconds before.
 
 ## Monsters on the way
 

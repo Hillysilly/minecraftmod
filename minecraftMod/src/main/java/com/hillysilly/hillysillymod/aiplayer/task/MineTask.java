@@ -130,6 +130,8 @@ public final class MineTask extends Task {
     private @Nullable PathFollower toCave;
     private int ticks;
     private int footing;
+    /** Gold left alone for the piglins about. */
+    private int guarded;
     /** What the block being mined is, and the ores got so far. */
     private String kind = "";
     private final Map<String, Integer> ores = new TreeMap<>();
@@ -314,6 +316,11 @@ public final class MineTask extends Task {
         }
         if (settled) {
             this.sinking = 0;
+        }
+        if (settled && this.bot.inReach(this.target) && this.bot.angersPiglins(this.target)) {
+            this.guarded++;
+            this.skip(false);
+            return Status.RUNNING;
         }
         if (settled && (this.through ? this.bot.inReach(this.target) : this.bot.canHit(this.target))) {
             this.through = true; // now that it has begun
@@ -603,6 +610,10 @@ public final class MineTask extends Task {
         }
         if (this.flooding > 0) {
             report += ", left " + this.flooding + " with water behind them";
+        }
+        if (this.guarded > 0) {
+            report += ", left " + this.guarded + " because piglins are within 16 blocks, and all of those would turn on it for taking gold, seen or not: "
+                + "look for gold further from them";
         }
         if (this.noTool > 0) {
             report += this.source instanceof InPattern

@@ -69,8 +69,8 @@ public final class Ignored {
         Map<Integer, Anchor> held = new HashMap<>();
         for (Mob mob : this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(LOOK),
                 mob -> mob instanceof Enemy && mob.isAlive() && mob.getTarget() == this.bot)) {
-            // Archers stand still to shoot, and an enderman does when it is looked at.
-            if (Danger.shoots(mob) || mob instanceof EnderMan || mob instanceof EnderDragon) {
+            // Archers stand still to shoot, blazes hang in the air to, and an enderman does when it is looked at.
+            if (Danger.ranged(mob) || mob instanceof EnderMan || mob instanceof EnderDragon) {
                 continue;
             }
             Anchor before = this.anchors.get(mob.getId());
@@ -112,7 +112,7 @@ public final class Ignored {
         }
         this.proven.remove(target.getId());
         this.entries.put(target.getId(), new Entry(this.bot.tickCount
-            + (target instanceof Mob mob && Danger.shoots(mob) ? UNREACHABLE_ARCHER_FOR : UNREACHABLE_FOR), false));
+            + (target instanceof Mob mob && Danger.ranged(mob) ? UNREACHABLE_ARCHER_FOR : UNREACHABLE_FOR), false));
     }
 
     /** What the operator wants; no ticks takes everything off the list. */
@@ -134,7 +134,7 @@ public final class Ignored {
 
     /** Whoever lands a blow is within reach. An arrow proves nothing. */
     void hitBy(LivingEntity attacker) {
-        if (!(attacker instanceof Mob mob && Danger.shoots(mob) && !this.close(mob))) {
+        if (!(attacker instanceof Mob mob && Danger.ranged(mob) && !this.close(mob))) {
             this.entries.remove(attacker.getId());
             this.anchors.remove(attacker.getId());
             this.proven.put(attacker.getId(), this.bot.tickCount + UNREACHABLE_ARCHER_FOR);

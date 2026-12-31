@@ -38,6 +38,8 @@ public final class CollectTask extends Task {
     private final PathOptions options;
     /** What it can't get to. */
     private Set<Integer> given = new HashSet<>();
+    /** Whether it sneaks, for the drop beside it. */
+    private boolean careful;
     private int limit = LIMIT;
     private boolean atHand;
     /** On the way to the very block it lies in. */
@@ -79,6 +81,7 @@ public final class CollectTask extends Task {
             this.target = null;
         }
         if (this.target == null) {
+            this.standUp();
             if (this.bot.getInventory().getFreeSlot() < 0 && this.lying().anyMatch(CollectTask::good)) {
                 Kit.tidy(this.bot, stack -> false);
             }
@@ -112,7 +115,9 @@ public final class CollectTask extends Task {
             this.given.add(this.target.getId());
             this.target = null;
         } else if (status == PathFollower.Status.ARRIVED) {
-            // The last step, onto the thing itself.
+            // The last step, onto the thing itself. Sneaking doesn't go over an edge.
+            this.careful = this.brink();
+            this.bot.actions.setSneaking(this.careful);
             this.bot.actions.turnTo(this.target.position(), ActionPack.Turn.EASY);
             this.bot.actions.walk(this.target.getX() - this.bot.getX(), this.target.getZ() - this.bot.getZ(), false);
         }
@@ -163,8 +168,42 @@ public final class CollectTask extends Task {
         List<String> over = this.bot.getInventory().getFreeSlot() >= 0 ? List.of() : this.lying()
             .filter(item -> !this.fits(item)).sorted(Comparator.comparing(item -> !good(item)))
             .map(item -> ItemFilter.id(item.getItem().getItem())).distinct().limit(8).toList();
+        String thrown = this.bot.level().getEntitiesOfClass(ItemEntity.class, this.bot.getBoundingBox().inflate(this.radius),
+            item -> item.isAlive() && this.bot.threwOut(item)).stream().map(item -> ItemFilter.describe(item.getItem())).distinct().limit(6)
+            .collect(java.util.stream.Collectors.joining(", "));
+        unreached += thrown.isEmpty() ? "" : ", left what you threw away yourself: " + thrown + " (back: an item id takes that up again)";
         return unreached + (over.isEmpty() ? "" : ", HAD NO ROOM for " + String.join(", ", over)
             + ": " + Kit.full(this.bot) + ". Drop some of that and collect_items again");
+    }
+
+    /** Whether the ground falls away right beside it, further than one can drop unhurt. */
+    private boolean brink() {
+        BlockPos feet = PathFollower.feet(this.bot);
+        for (BlockPos beside : BlockPos.betweenClosed(feet.offset(-1, 0, -1), feet.offset(1, 0, 1))) {
+            boolean floor = false;
+            for (int down = 0; down <= 4 && !floor; down++) {
+                BlockPos pos = beside.below(down);
+                floor = !this.bot.level().getBlockState(pos).getCollisionShape(this.bot.level(), pos).isEmpty()
+                    || !this.bot.level().getFluidState(pos).isEmpty();
+            }
+            if (!floor) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void stop() {
+        this.standUp();
+        super.stop();
+    }
+
+    private void standUp() {
+        if (this.careful) {
+            this.careful = false;
+            this.bot.actions.setSneaking(false);
+        }
     }
 
     /** The last step is a straight line, not a path, so it isn't taken anywhere near lava. */

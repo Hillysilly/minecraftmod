@@ -38,8 +38,11 @@ public final class CodeTask extends Task {
     private static final int MOST_AT_ONCE = 500;
     /** Ticks before a whenever is tried again after it came to nothing. */
     private static final int REST = 40;
+    /** The longest a whenever rests that keeps going for something it can't get at; twice as long each time until then. */
+    private static final int LONGEST_REST = 200;
     /** Ticks of nothing but failures before it gives up. */
     private static final int HOPELESS = 600;
+    private static final java.util.Set<String> AT_SOMETHING = java.util.Set.of("fight", "hit", "shoot");
     private static final int LONGEST_TEXT = 200;
     /** The most values a list may hold, those in lists within it included, and how deep those may go. */
     private static final int LARGEST = 16_384;
@@ -68,6 +71,9 @@ public final class CodeTask extends Task {
         Code.@Nullable Act act;
         int took;
         boolean achieved;
+        /** It went for something in vain, and nothing else it did worked. */
+        boolean futile;
+        boolean succeeded;
 
         Run(int rank, List<Code.Stmt> body) {
             this.rank = rank;
@@ -83,6 +89,7 @@ public final class CodeTask extends Task {
     private final Map<String, @Nullable Object> variables = new HashMap<>();
     private final Deque<Run> runs = new ArrayDeque<>();
     private final int[] restUntil;
+    private final int[] futile;
     private int ticks;
     private int combatAt = -1000;
     private int line;
@@ -101,6 +108,7 @@ public final class CodeTask extends Task {
         this.senses = new Senses(bot);
         this.origin = PathFollower.feet(bot);
         this.restUntil = new int[code.rules.size()];
+        this.futile = new int[code.rules.size()];
         List<String> missing = code.needs.stream().filter(need -> !arguments.containsKey(need)).toList();
         if (!missing.isEmpty()) {
             throw new BadStep("the code reads " + String.join(", ", missing) + " but nothing sets "
@@ -179,7 +187,7 @@ public final class CodeTask extends Task {
         int before = this.line;
         for (int i = 0; i < now.rank && i < this.restUntil.length; i++) {
             Code.Rule rule = this.code.rules.get(i);
-            if (this.ticks < this.restUntil[i]) {
+            if (this.ticks < this.restUntil[i] && !(this.futile[i] > 0 && this.struck())) {
                 continue;
             }
             this.line = rule.line();
@@ -254,12 +262,21 @@ public final class CodeTask extends Task {
         return true;
     }
 
+    /** Something beside it has just hit it, so that is within reach after all. */
+    private boolean struck() {
+        net.minecraft.world.entity.LivingEntity by = this.bot.getLastHurtByMob();
+        return by != null && by.isAlive() && this.bot.tickCount - this.bot.getLastHurtByMobTimestamp() < 10 && this.bot.distanceTo(by) < 4.0;
+    }
+
     private void finish(Run run) {
         if (run.rank == this.code.rules.size()) {
             this.end(true, "ran to its end");
             return;
         }
-        if (!run.achieved) {
+        this.futile[run.rank] = run.futile ? this.futile[run.rank] + 1 : 0;
+        if (run.futile) {
+            this.restUntil[run.rank] = this.ticks + Math.min(REST << Math.min(this.futile[run.rank] - 1, 8), LONGEST_REST);
+        } else if (!run.achieved) {
             this.restUntil[run.rank] = this.ticks + REST; // or it would never get round to anything else
         }
         this.runs.pop();
@@ -351,8 +368,11 @@ public final class CodeTask extends Task {
         }
         if (worked) {
             this.failingSince = -1;
+            run.futile = false;
+            run.succeeded = true;
             return;
         }
+        run.futile = !run.succeeded && AT_SOMETHING.contains(what);
         this.failures++;
         this.lastFailure = "line " + run.act.line() + ", " + what + ": " + over.result();
         if (this.failingSince < 0) {

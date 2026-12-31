@@ -44,6 +44,9 @@ public final class PathFollower {
     private static final int BUDGET = 1500;
     /** Ticks one move may take, mining aside, before it is stuck. */
     private static final int MOVE_LIMIT = 60;
+    /** So far below the open counts as under ground, and so far up it may go to stay there. */
+    private static final int DEEP = 10;
+    private static final int HEADWAY = 8;
     /** Searches in a row that get it nowhere before it gives up. */
     private static final int MAX_FAILURES = 3;
     /** Ticks without getting anywhere new, mining aside, before it gives up. */
@@ -78,6 +81,8 @@ public final class PathFollower {
     private Goal goal;
 
     private @Nullable Pathfinder search;
+    /** A path out into the open from one place under ground to another, while it looks for one that stays down. */
+    private Pathfinder.@Nullable Path out;
     private List<Step> steps = List.of();
     private int index;
     /** With more health than this it may take a small fall to get somewhere. */
@@ -120,11 +125,21 @@ public final class PathFollower {
     /** The door it opened last, and ticks it has stood before one. */
     private @Nullable BlockPos opened;
     private int doorTicks;
+    private final Swimmer swimmer;
+    /** Out of breath: any way to the air will do, however long it takes. */
+    private boolean gasping;
 
     public PathFollower(AiPlayer bot, Goal goal, PathOptions options) {
         this.bot = bot;
         this.goal = goal;
         this.options = options;
+        this.swimmer = new Swimmer(bot);
+    }
+
+    /** Looks for ways that take longer than the air it has: there may be no other. */
+    public PathFollower gasping() {
+        this.gasping = true;
+        return this;
     }
 
     /** Doesn't mind monsters: it is on its way to one, or has worse to get away from. */
@@ -307,6 +322,9 @@ public final class PathFollower {
         }
         this.cutCorners(feet);
         Step step = this.steps.get(this.index);
+        if (this.bot.isInWater()) {
+            this.swimmer.reckon(this.steps, this.index, this.moveTicks);
+        }
         if (this.careful && this.floorGone(step)) {
             this.halt();
             this.again("the floor ahead is gone");
@@ -453,8 +471,10 @@ public final class PathFollower {
 
     private Pathfinder search(BlockPos from, Goal goal, PathOptions options) {
         return new Pathfinder(new Terrain(this.bot).without(this.hopeless), from, goal, options,
-            options.mayPlace() ? Kit.throwaways(this.bot) : 0)
+            options.mayPlace() ? Kit.toBuildWith(this.bot) : 0)
             .shunning(this.shunned)
+            .breath(this.gasping ? Integer.MAX_VALUE : this.bot.getAirSupply(), Swimmer.gills(this.bot),
+                this.bot.getFoodData().getFoodLevel() > 6)
             .fallingHard(this.bot.getHealth() > WELL)
             .avoiding(Clouds.near(this.bot))
             .avoiding(this.wary && this.bot.tickCount >= this.unafraidUntil ? Foes.near(this.bot) : Foes.NONE);
@@ -621,18 +641,46 @@ public final class PathFollower {
             return Status.MOVING;
         }
         Pathfinder.Path path = this.search.path();
+        if (this.out != null) {
+            path = path == null || path.steps().isEmpty() ? this.out : path;
+            this.out = null;
+        } else if (path != null && !path.complete() && !path.steps().isEmpty() && this.options.mayBreak()) {
+            int lid = this.lid(feet, path.steps().getLast().to());
+            if (lid < Integer.MAX_VALUE) {
+                this.out = path;
+                this.search = this.search(feet, this.goal, this.options).below(lid);
+                return Status.MOVING;
+            }
+        }
         this.replan();
         if (path == null || path.steps().isEmpty()) {
             this.halt();
-            int blocks = Kit.throwaways(this.bot);
+            int blocks = Kit.toBuildWith(this.bot);
             this.problem = "there is no way there" + (this.options.mayBreak() ? "" : " without breaking blocks")
                 + (this.options.mayPlace() && blocks < FEW_BLOCKS ? " with only " + blocks
-                    + " cheap blocks (cobblestone, dirt, netherrack) to build with" : "");
+                    + " blocks (cobblestone, dirt, netherrack, basalt; away from the Overworld planks and logs too) to build with" : "");
             return Status.FAILED;
         }
         this.steps = path.steps();
         this.blocker = this.inTheWay();
         return Status.MOVING;
+    }
+
+    /**
+     * How high it should stay when half a path leads up although it is under ground, and where it wants to go is far
+     * below the end of that: the ground above is near it, and no way in. No limit otherwise.
+     */
+    private int lid(BlockPos feet, BlockPos end) {
+        if (end.getY() < feet.getY() + DEEP || this.bot.level().canSeeSky(feet)) {
+            return Integer.MAX_VALUE;
+        }
+        int goal = end.getY();
+        for (int y = end.getY(); y >= this.bot.level().getMinY(); y--) {
+            if (this.goal.heuristic(end.getX(), y, end.getZ()) < this.goal.heuristic(end.getX(), goal, end.getZ())) {
+                goal = y;
+            }
+        }
+        return goal > end.getY() - DEEP ? Integer.MAX_VALUE : Math.max(goal, feet.getY()) + HEADWAY;
     }
 
     private void again(String why) {
@@ -655,7 +703,8 @@ public final class PathFollower {
             boolean flat = step.move() == Move.WALK || step.move() == Move.DIAGONAL;
             // Turning early can clip a corner or miss the edge past it; carrying straight on can't.
             boolean flows = i + 1 < this.steps.size() && step.flowsInto(this.steps.get(i + 1));
-            if (!flat && !settled || !flows && this.offCentre(step.to()) > 0.35) {
+            double near = step.move() == Move.SWIM && i + 1 < this.steps.size() && this.steps.get(i + 1).move() == Move.SWIM ? 0.6 : 0.35;
+            if (!flat && !settled || !flows && this.offCentre(step.to()) > near) {
                 return;
             }
             this.index = i + 1;
@@ -805,6 +854,9 @@ public final class PathFollower {
             this.bends = true;
             this.walkedAt = this.bot.tickCount;
         }
+        if (move != Move.SWIM && this.bot.isInWater() && this.swimmer.standsUp()) {
+            return;
+        }
         switch (move) {
             case WALK, DIAGONAL -> {
                 this.walkTo(step.to(), this.straightAhead() || this.direct == this.index && this.clear > 2.5);
@@ -824,13 +876,42 @@ public final class PathFollower {
                 }
             }
             case SWIM -> {
+                if (this.swimmer.breathes(this.steps, this.index)) {
+                    this.moveTicks--;
+                    this.nowhere--;
+                    if (this.swimmer.standsUp()) {
+                        return;
+                    }
+                    if (this.swimmer.airless(this.steps, this.index) == 0) {
+                        this.walkTo(step.to(), false); // on along the surface meanwhile
+                    } else {
+                        pack.setForward(0.0F);
+                        this.holdOn(step.from());
+                    }
+                    this.swimUp();
+                    return;
+                }
+                if (this.swimmer.suits(step.to())) {
+                    int far = this.swimmer.furthest(this.steps, this.index);
+                    if (far > this.index) {
+                        this.index = far;
+                        this.moveTicks = 0;
+                    }
+                    this.direct = this.index;
+                    this.swimmer.swim(this.steps.get(far).to());
+                    return;
+                }
+                if (this.swimmer.standsUp()) {
+                    return;
+                }
                 this.walkTo(step.to(), false);
                 boolean down = step.to().getY() < step.from().getY();
                 // Going along under water it keeps its depth, or it ends up against the ceiling, above the way through.
                 boolean high = step.to().getY() == step.from().getY() && this.bot.getY() > step.to().getY() + 0.15
                     && !this.bot.level().getFluidState(step.to().above()).isEmpty();
+                pack.setSneaking(down);
                 if (down || high) {
-                    pack.stop(ActionPack.Type.JUMP); // it sinks by itself
+                    pack.stop(ActionPack.Type.JUMP); // it sinks by itself, and faster with that key held
                 } else {
                     this.swimUp();
                 }
@@ -848,7 +929,7 @@ public final class PathFollower {
             this.walkTo(step.to(), false);
             return;
         }
-        if (!Kit.holdThrowaway(this.bot)) {
+        if (!Kit.holdToBuild(this.bot)) {
             this.again("it ran out of blocks to bridge with");
             return;
         }
@@ -868,7 +949,7 @@ public final class PathFollower {
         ActionPack pack = this.bot.actions;
         pack.setForward(0.0F);
         pack.setSprinting(false);
-        if (!Kit.holdThrowaway(this.bot)) {
+        if (!Kit.holdToBuild(this.bot)) {
             this.again("it ran out of blocks to pillar with");
             return;
         }

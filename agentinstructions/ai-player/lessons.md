@@ -39,7 +39,7 @@ For an agent asked to go through them:
 1. Read `index.md`, and group remarks and deaths that look like the same problem.
 2. In each file, find the moment first ("Before", from the bottom up), then decide which layer was wrong:
    the plan, the order, the task, the path, the fight or a reflex.
-3. Look for the cause in the code. Change a prompt only when the body did what it was told and the order was bad.
+3. Look for the cause in the code. Change a prompt last: see [the prompts](models-and-sessions.md#the-prompts-and-where-sonnet-thinks).
 4. Prefer a rule that covers the whole group over a special case for one remark. Say so when a remark can't be
    explained from its file.
 5. Move files that are dealt with into `aiplayer-lessons/done/`.

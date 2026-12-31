@@ -115,7 +115,7 @@ public final class ItemFilter implements Predicate<ItemStack> {
     }
 
     /** The same, with what is special about it: "enchanted_book (mending 1)". */
-    static String describe(ItemStack stack) {
+    public static String describe(ItemStack stack) {
         return id(stack.getItem()) + JarvisStatus.special(stack);
     }
 

@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -177,8 +178,8 @@ public final class ClaudeSession {
         return this.turns;
     }
 
-    /** Sends one message. Only when not {@link #busy}. */
-    public void send(String text) {
+    /** Sends one message, with a picture (PNG) and what it shows before it if there is one. Only when not {@link #busy}. */
+    public void send(String text, String caption, byte @Nullable [] picture) {
         if (this.process == null || this.busy) {
             throw new IllegalStateException("Not ready for a message");
         }
@@ -187,7 +188,22 @@ public final class ClaudeSession {
         this.sentAt = System.currentTimeMillis();
         JsonObject message = new JsonObject();
         message.addProperty("role", "user");
-        message.addProperty("content", text);
+        if (picture == null) {
+            message.addProperty("content", text);
+        } else {
+            JsonObject source = new JsonObject();
+            source.addProperty("type", "base64");
+            source.addProperty("media_type", "image/png");
+            source.addProperty("data", Base64.getEncoder().encodeToString(picture));
+            JsonObject image = new JsonObject();
+            image.addProperty("type", "image");
+            image.add("source", source);
+            JsonArray content = new JsonArray();
+            content.add(words(caption));
+            content.add(image);
+            content.add(words(text));
+            message.add("content", content);
+        }
         JsonObject line = new JsonObject();
         line.addProperty("type", "user");
         line.add("message", message);
@@ -201,6 +217,13 @@ public final class ClaudeSession {
                 LOGGER.debug("{} is not listening", this.settings.label, e); // read() sees the end of it
             }
         });
+    }
+
+    private static JsonObject words(String text) {
+        JsonObject words = new JsonObject();
+        words.addProperty("type", "text");
+        words.addProperty("text", text);
+        return words;
     }
 
     /** Ends it, in the middle of a turn if need be. The listener hears nothing more. */

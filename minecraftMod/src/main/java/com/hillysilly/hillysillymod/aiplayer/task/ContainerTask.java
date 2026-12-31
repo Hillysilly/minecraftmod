@@ -79,7 +79,8 @@ public final class ContainerTask extends Task {
             return ++this.open < LOOK ? Status.RUNNING : this.move(menu);
         }
         if (this.bot.level().isLoaded(this.pos) && !this.bot.level().getBlockState(this.pos).hasBlockEntity()) {
-            return this.failed("there is no container at " + this.pos.toShortString());
+            return this.failed("there is no container at " + this.pos.toShortString()
+                + this.bot.agent().furnaces().takenBefore(this.bot, this.pos));
         }
         return switch (this.path.tick()) {
             case MOVING -> Status.RUNNING;
@@ -140,8 +141,12 @@ public final class ContainerTask extends Task {
                 left.merge(ItemFilter.id(slot.getItem().getItem()), slot.getItem().getCount(), Integer::sum);
             }
         }
+        String before = took.isEmpty() && left.isEmpty() ? this.bot.agent().furnaces().takenBefore(this.bot, this.pos) : "";
+        if (!took.isEmpty()) {
+            this.bot.agent().furnaces().took(this.bot, this.pos, list(took));
+        }
         return this.done("took " + list(took) + (gave.isEmpty() ? "" : "; put in " + list(gave))
-            + "; in it now: " + list(left)
+            + "; in it now: " + list(left) + before
             + (noRoom ? "; " + Kit.full(this.bot) + ". Drop some of that and open it again" : ""));
     }
 

@@ -58,6 +58,16 @@ public final class Danger {
             || mob.getMainHandItem().getItem() instanceof TridentItem;
     }
 
+    /** Whether it does harm from over there, by what it holds or, like a blaze, by what it is. */
+    public static boolean ranged(Mob mob) {
+        return shoots(mob) || FlyerFight.suits(mob);
+    }
+
+    /** A drowned with a trident: it hits twice as hard as an arrow, and mostly from out in the water, where there is no getting at it. */
+    public static boolean throwsTridents(Mob mob) {
+        return mob.getMainHandItem().getItem() instanceof TridentItem;
+    }
+
     public static boolean lit(Creeper creeper) {
         return creeper.getSwellDir() > 0 || creeper.isIgnited();
     }

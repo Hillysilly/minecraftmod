@@ -378,6 +378,9 @@ public final class UseItemTask extends Task {
         ServerLevel level = this.bot.level();
         Vec3 point = this.target.getBoundingBox().getCenter();
         int blocks = Kit.throwaways(this.bot);
+        // From the ground, and no higher than the target: what can't be seen from there is in a cage. Measured from where it stands, one
+        // pillar stood on the last, and it climbed 72 blocks up into the sky.
+        int base = CrystalTask.ground(this.bot);
         BlockPos best = null;
         double least = Double.MAX_VALUE;
         for (int turn = 0; turn < 24; turn++) {
@@ -392,11 +395,13 @@ public final class UseItemTask extends Task {
                     continue; // the dragon comes down to the middle, and would knock it off
                 }
                 BlockPos ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
-                if (ground.getY() <= level.getMinY() || Math.abs(ground.getY() - this.bot.getY()) > 12.0) {
+                double walk = Math.hypot(x - this.bot.getX(), z - this.bot.getZ());
+                boolean here = walk < 2.0 && Math.abs(ground.getY() - this.bot.getY()) < 2.0; // up one already, a little more may do
+                if (ground.getY() <= level.getMinY() || Math.abs(ground.getY() - base) > 12 && !here) {
                     continue;
                 }
-                double walk = Math.hypot(x - this.bot.getX(), z - this.bot.getZ());
-                for (int up = 0; up <= Math.min(blocks, 48); up++) {
+                walk += Math.abs(ground.getY() - this.bot.getY());
+                for (int up = 0; up <= Math.min(blocks, 48) && ground.getY() + up <= Math.max(point.y + 1.0, ground.getY()); up++) {
                     double bother = walk + 4.0 * up;
                     if (bother >= least) {
                         break;
@@ -812,8 +817,7 @@ public final class UseItemTask extends Task {
         String bearing = "";
         if (thrown instanceof EyeOfEnder) {
             boolean under = flat < 11.0 && this.thrownAt.y < this.thrownFrom.y;
-            bearing = under ? "; it went down, so the stronghold is right below here"
-                : "; " + this.bot.bearings().add(this.thrownFrom, went);
+            bearing = "; " + (under ? this.bot.bearings().below(this.thrownFrom) : this.bot.bearings().add(this.thrownFrom, went));
         }
         return String.format(Locale.ROOT, "a %s flew from x=%.1f z=%.1f %.1f blocks in direction dx=%.4f dz=%.4f "
                 + "(500 blocks that way is x=%.0f z=%.0f) and %s", name, this.thrownFrom.x, this.thrownFrom.z, flat,

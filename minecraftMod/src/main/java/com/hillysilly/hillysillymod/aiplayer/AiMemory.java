@@ -79,6 +79,9 @@ public final class AiMemory {
         String name = "";
         Feeling feeling = Feeling.NEUTRAL;
         String why = "";
+        /** How many times they went for it, and killed it. That stays, whatever it thinks of them. */
+        int attacks;
+        int kills;
     }
 
     /** What is in the file. */
@@ -88,6 +91,8 @@ public final class AiMemory {
         String owner = "";
         List<Goal> goals = new ArrayList<>();
         String plan = "";
+        /** The strategist's own thoughts; the operator never sees them. */
+        String scratchpad = "";
         Map<String, String> notes = new TreeMap<>();
         Map<String, Script> scripts = new TreeMap<>();
         /** By name in lower case. */
@@ -100,6 +105,10 @@ public final class AiMemory {
         List<Place> frames = new ArrayList<>();
         /** Patches of the Nether: see {@link Searched}. */
         java.util.Set<String> searched = new java.util.TreeSet<>();
+        /** Where it walked last: see {@link Trail}. */
+        java.util.List<String> trail = new java.util.ArrayList<>();
+        /** Parts of fortresses: see {@link Halls}. */
+        java.util.Set<String> halls = new java.util.TreeSet<>();
     }
 
     /** A crafting table, furnace, chest or bed that it put down or used: see {@link Places}. */
@@ -126,8 +135,27 @@ public final class AiMemory {
         }
     }
 
+    java.util.Set<String> halls() {
+        return this.saved.halls;
+    }
+
+    void halls(List<String> parts) {
+        if (this.saved.halls.addAll(parts)) {
+            this.save();
+        }
+    }
+
     java.util.Set<String> searched() {
         return this.saved.searched;
+    }
+
+    List<String> trail() {
+        return this.saved.trail == null ? List.of() : this.saved.trail;
+    }
+
+    void trail(List<String> marks) {
+        this.saved.trail = marks;
+        this.save();
     }
 
     void searched(List<String> patches) {
@@ -304,6 +332,7 @@ public final class AiMemory {
         this.saved.mission = mission;
         this.saved.goals.clear();
         this.saved.plan = "";
+        this.saved.scratchpad = "";
         this.changed();
     }
 
@@ -342,6 +371,16 @@ public final class AiMemory {
         return null;
     }
 
+    String scratchpad() {
+        return this.saved.scratchpad;
+    }
+
+    /** No change that anybody needs telling of: whoever wrote it knows. */
+    void setScratchpad(String text) {
+        this.saved.scratchpad = text;
+        this.save();
+    }
+
     void setPlan(String plan) {
         this.saved.plan = plan;
         this.changed();
@@ -378,12 +417,36 @@ public final class AiMemory {
             this.saved.people.remove(least);
         }
         Opinion opinion = new Opinion();
+        Opinion before = this.saved.people.get(key);
+        if (before != null) {
+            opinion.attacks = before.attacks;
+            opinion.kills = before.kills;
+        }
         opinion.name = player;
         opinion.feeling = feeling;
         opinion.why = why;
         this.saved.people.put(key, opinion);
         this.changed();
         return null;
+    }
+
+    private static String times(int times) {
+        return times == 1 ? "once" : times + " times";
+    }
+
+    /** Somebody went for it, or killed it. */
+    void wronged(String player, boolean killed) {
+        String key = player.toLowerCase(Locale.ROOT);
+        if (!this.saved.people.containsKey(key) && this.feel(player, Feeling.NEUTRAL, "") != null) {
+            return;
+        }
+        Opinion opinion = this.saved.people.get(key);
+        if (killed) {
+            opinion.kills++;
+        } else {
+            opinion.attacks++;
+        }
+        this.changed();
     }
 
     public @Nullable Script script(String name) {
@@ -435,7 +498,9 @@ public final class AiMemory {
         if (!this.saved.people.isEmpty()) {
             out.append("\nWhat you think of people:");
             this.saved.people.forEach((key, opinion) -> out.append("\n  ").append(opinion.name).append(": ")
-                .append(this.feeling(key).name().toLowerCase(Locale.ROOT)).append(opinion.why.isBlank() ? "" : ", " + opinion.why));
+                .append(this.feeling(key).name().toLowerCase(Locale.ROOT)).append(opinion.why.isBlank() ? "" : ", " + opinion.why)
+                .append(opinion.attacks == 0 ? "" : "; has attacked you " + times(opinion.attacks))
+                .append(opinion.kills == 0 ? "" : "; has killed you " + times(opinion.kills)));
         }
         // Its own come first in every sense: one saved under the name of a ready-made one replaces it.
         Map<String, Script> scripts = new TreeMap<>(READY_MADE);

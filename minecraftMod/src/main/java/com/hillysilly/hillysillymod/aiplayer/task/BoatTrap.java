@@ -2,9 +2,11 @@ package com.hillysilly.hillysillymod.aiplayer.task;
 
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
+import com.hillysilly.hillysillymod.aiplayer.path.Footing;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
+import com.hillysilly.hillysillymod.aiplayer.path.Terrain;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,6 +54,14 @@ final class BoatTrap {
     private static final int PATIENCE = 120;
     private static final int LATER = 300;
     private static final int PACKING = 100;
+    /** How much of the ground round it has to be flat for a boat to find room beside one: of 49 places, with air for an enderman. */
+    private static final int FLAT = 40;
+    private static final int TALL = 3;
+    private static final int LOOK_ROUND = 14;
+    private static final int UP_DOWN = 5;
+    /** Ticks for the walk there, and before it looks for such a place again. */
+    private static final int WALK = 200;
+    private static final int LOOK_AGAIN = 200;
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -59,6 +69,10 @@ final class BoatTrap {
     private @Nullable AbstractBoat boat;
     private boolean told = true;
     private @Nullable PathFollower path;
+    /** On its way to flat ground, before it calls one over. */
+    private @Nullable PathFollower walk;
+    private int walkUntil;
+    private int nextWalk;
     private int waited;
     private int packing;
     /** Ticks left to pick it up, broken. */
@@ -157,6 +171,10 @@ final class BoatTrap {
         }
         double distance = this.bot.distanceTo(target);
         boolean angry = target.getTarget() == this.bot;
+        if (angry && this.walk != null) {
+            this.walk.halt(); // it is coming already
+            this.walk = null;
+        }
         Vec3 spot = angry && this.bot.tickCount >= this.nextBoat && this.bot.hasLineOfSight(target)
             ? this.beside(target) : null;
         if (spot != null) {
@@ -168,6 +186,9 @@ final class BoatTrap {
         }
         if (!(target instanceof EnderMan)) {
             return false; // the others come by themselves, and meanwhile there is a sword
+        }
+        if (!angry && this.goesToFlatGround(target)) {
+            return true;
         }
         if (distance > CALLING || !this.bot.onGround() || !angry && !this.bot.hasLineOfSight(target)) {
             return false;
@@ -186,6 +207,46 @@ final class BoatTrap {
             this.bot.stare();
             this.bot.actions.lookAt(target.getEyePosition());
         }
+        return true;
+    }
+
+    /**
+     * It comes to wherever it is called from, so that had better be a place
+     * with room for a boat. On a ledge there is none, and it is down to blows.
+     */
+    private boolean goesToFlatGround(Mob target) {
+        if (this.walk != null) {
+            if (this.bot.tickCount < this.walkUntil && this.walk.tick() == PathFollower.Status.MOVING) {
+                return true;
+            }
+            this.walk.halt();
+            this.walk = null;
+            return false;
+        }
+        if (this.bot.tickCount < this.nextWalk || !this.bot.onGround() || this.bot.distanceTo(target) > CALLING
+            || !this.bot.hasLineOfSight(target)) {
+            return false;
+        }
+        this.nextWalk = this.bot.tickCount + LOOK_AGAIN;
+        Footing footing = new Footing(new Terrain(this.bot));
+        BlockPos feet = PathFollower.feet(this.bot);
+        if (footing.flatness(feet, TALL) >= FLAT) {
+            return false;
+        }
+        BlockPos flat = footing.flatGround(feet, LOOK_ROUND, UP_DOWN, TALL, FLAT, pos -> {
+            Vec3 eyes = Vec3.atBottomCenterOf(pos).add(0.0, this.bot.getEyeHeight(), 0.0);
+            return eyes.distanceTo(target.position()) < CALLING - 2.0 && !footing.atEdge(pos.getX(), pos.getY(), pos.getZ(), 4)
+                && this.bot.level().clip(new ClipContext(eyes, target.getEyePosition(), ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, this.bot)).getType() == HitResult.Type.MISS;
+        });
+        LOGGER.debug("{}: boat trap: {}", this.bot.getGameProfile().name(), flat == null ? "no flat ground about"
+            : "calls it over from flat ground at " + flat.toShortString());
+        if (flat == null) {
+            return false;
+        }
+        this.bot.stopFighting();
+        this.walk = new PathFollower(this.bot, Goal.near(flat, 0.0), PathOptions.WALK_ONLY).bold();
+        this.walkUntil = this.bot.tickCount + WALK;
         return true;
     }
 
@@ -297,6 +358,10 @@ final class BoatTrap {
     }
 
     void stop() {
+        if (this.walk != null) {
+            this.walk.halt();
+            this.walk = null;
+        }
         this.halt();
     }
 }

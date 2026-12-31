@@ -7,6 +7,8 @@ import com.google.gson.JsonObject;
 import com.hillysilly.hillysillymod.aiplayer.AiMemory;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
 import com.hillysilly.hillysillymod.aiplayer.path.PathFollower;
 import com.hillysilly.hillysillymod.aiplayer.path.PathOptions;
@@ -41,7 +43,7 @@ public final class Steps {
     /** Every order there is; each is also a tool of the same name. */
     public static final Set<String> ALL = Set.of("goto", "follow", "mine_pattern", "mine_blocks", "collect_items",
         "attack", "retreat", "shelter", "place_block", "use_item", "craft", "smelt", "open_container", "enter_portal", "explore",
-        "drop_items", "equip", "eat", "wait", "say", "run_script", "trade", "librarian", "enchant", "anvil", "brew", "farm", "breed", "sail", "ride", "dive", "loot");
+        "drop_items", "equip", "eat", "wait", "say", "run_script", "trade", "librarian", "enchant", "anvil", "brew", "farm", "breed", "barter", "sail", "ride", "dive", "loot");
 
     private static final int MAX_NESTING = 8;
 
@@ -60,8 +62,12 @@ public final class Steps {
                 new BlockFilter(strings(step, "blocks")),
                 whole(step, "count", 1, 1, 1024), whole(step, "radius", 24, 1, 48))
                 .anyway(step.has("anyway") && step.get("anyway").getAsBoolean());
-            case "collect_items" -> new CollectTask(bot, number(step, "radius", 16.0, 1.0, 48.0),
-                PathOptions.ANYTHING);
+            case "collect_items" -> {
+                if (step.has("back")) {
+                    bot.takeBack(new ItemFilter(required(step, "back")));
+                }
+                yield new CollectTask(bot, number(step, "radius", 16.0, 1.0, 48.0), PathOptions.ANYTHING);
+            }
             case "attack" -> attack(bot, step);
             case "attack_living"
  -> new AttackTask(bot, strings(step, "targets").stream().map(Targets::parse).toList(),
@@ -88,7 +94,7 @@ public final class Steps {
             case "drop_items" -> drop(bot, new ItemFilter(required(step, "item")), whole(step, "keep", 0, 0, 2304),
                 step.has("anyway") && step.get("anyway").getAsBoolean());
             case "equip" -> equip(bot, required(step, "item"));
-            case "eat" -> new EatTask(bot);
+            case "eat" -> new EatTask(bot).ordered();
             case "trade" -> new TradeTask(bot, text(step, "villager", ""), filter(step, "buy"), filter(step, "sell"),
                 whole(step, "count", step.has("buy") ? 1 : 0, 0, 640), whole(step, "max_price", 64, 1, 64));
             case "librarian" -> new LibrarianTask(bot, items(step, "books"), whole(step, "max_price", 64, 1, 64));
@@ -98,6 +104,8 @@ public final class Steps {
                 whole(step, "count", 3, 1, 3));
             case "farm" -> new FarmTask(bot, required(step, "crop"), whole(step, "size", 0, 0, 80));
             case "breed" -> new BreedTask(bot, Targets.parse(required(step, "animal")), whole(step, "pairs", 1, 1, 16));
+            case "barter" -> new BarterTask(bot, whole(step, "count", 999, 1, 999), step.has("until") ? new ItemFilter(required(step, "until")) : null,
+                whole(step, "until_count", 1, 1, 64), !step.has("pit") || step.get("pit").getAsBoolean());
             case "sail" -> new SailTask(bot, coordinate(step, "x", bot.getX()), coordinate(step, "z", bot.getZ()));
             case "ride" -> new RideTask(bot, coordinate(step, "x", bot.getX()), coordinate(step, "z", bot.getZ()));
             case "dive" -> new DiveTask(bot, position(bot, step, "x", "y", "z"));
@@ -165,11 +173,12 @@ public final class Steps {
             if (range <= 1.0 && PortalTask.leadsInto(bot, to)) {
                 return new PortalTask(bot, false, to);
             }
-            return new GotoTask(bot, Goal.near(to, range), options, to.toShortString());
+            return new GotoTask(bot, Goal.near(to, range), options, to.toShortString()).knowing(to)
+                .offPerch(to.getX(), to.getZ(), to.getY());
         }
         int x = coordinate(step, "x", bot.getX());
         int z = coordinate(step, "z", bot.getZ());
-        return new GotoTask(bot, Goal.column(x, z, range), options, "x=" + x + " z=" + z);
+        return new GotoTask(bot, Goal.column(x, z, range), options, "x=" + x + " z=" + z).offPerch(x, z, null);
     }
 
     private static Pattern pattern(AiPlayer bot, JsonObject step) {
@@ -199,6 +208,12 @@ public final class Steps {
         };
     }
 
+    /** Ticks left of a potion against fire at which the next one is no waste. */
+    private static final int SPENT = 200;
+    /** Drunk 55 blocks short of the spawner at 19 health, for having caught fire, half of one was gone on the way. */
+    private static final double BY_SPAWNER = 24.0;
+    private static final float HURT = 14.0F;
+
     private static Task use(AiPlayer bot, JsonObject step) {
         String item = text(step, "item", "").strip();
         String face = text(step, "face", "").strip().toLowerCase(Locale.ROOT);
@@ -206,6 +221,19 @@ public final class Steps {
         Direction side = face.isEmpty() ? null : Direction.byName(face);
         if (!face.isEmpty() && side == null) {
             throw new BadStep("\"face\" is up, down, north, south, east or west");
+        }
+        MobEffectInstance proof = bot.getEffect(MobEffects.FIRE_RESISTANCE);
+        if (proof != null && proof.getDuration() > SPENT && !item.isEmpty()
+            && Kit.find(bot, new ItemFilter(item)::test) >= 0 && Kit.find(bot, new ItemFilter(item)::test) == Kit.find(bot, Kit::isFireproof)) {
+            throw new BadStep("not used: a potion of fire resistance is still working on you, for " + proof.getDuration() / 20
+                + " seconds more, and a second one on top would be wasted. Keep it until then");
+        }
+        if (proof == null && !item.isEmpty() && Kit.find(bot, new ItemFilter(item)::test) >= 0
+            && Kit.find(bot, new ItemFilter(item)::test) == Kit.find(bot, Kit::isFireproof)
+            && bot.healthLeft() > HURT && !bot.isInLava() && SpawnerTask.blazes(bot, BY_SPAWNER) == null) {
+            throw new BadStep("not used: it lasts three minutes, no spawner of blazes you have seen is within " + (int) BY_SPAWNER
+                + " blocks, and you have " + Math.round(bot.getHealth()) + " health. The rods are at the spawner: keep it until you are there. "
+                + "Being on fire is no reason, a shield or cover stops blazes too. It goes by itself if you are about to burn to death");
         }
         Vec3 direction = null;
         if (!look.isEmpty() && !look.equals("ahead")) {
@@ -241,6 +269,10 @@ public final class Steps {
             @Override
             public Status tick() {
                 int over = Kit.count(bot, what) - keep;
+                String sorts = Kit.sorts(bot, what);
+                if (over > 0 && !sorts.isEmpty() && !what.toString().contains("(")) {
+                    return this.failed("dropped nothing, since " + what + " could be any of " + sorts + ": name the one you mean, just like that");
+                }
                 int free = anyway ? over : Math.min(over, Kit.count(bot, what) - Kit.needed(bot, what));
                 if (free < over) {
                     this.drop(Math.max(0, free));
@@ -284,7 +316,8 @@ public final class Steps {
                 Kit.wearBest(bot);
                 return null;
             }
-            return Kit.hold(bot, Kit.find(bot, Kit.named(item))) ? null : "it has no " + item;
+            int slot = Kit.find(bot, Kit.named(item));
+            return Kit.wear(bot, slot) || Kit.hold(bot, slot) ? null : "it has no " + item;
         });
     }
 
@@ -303,7 +336,8 @@ public final class Steps {
             }
             return new ScriptTask(bot, bot.unfinished);
         }
-        if (step.has("steps")) {
+        // Asked for by name with an empty list beside it, it means the saved one: a wall against blazes came to nothing that way.
+        if (step.has("steps") && !(step.get("steps").isJsonArray() && step.getAsJsonArray("steps").isEmpty() && step.has("name"))) {
             return new ScriptTask(bot, text(step, "name", ScriptTask.UNNAMED), steps(step), arguments);
         }
         if (step.has("code")) {

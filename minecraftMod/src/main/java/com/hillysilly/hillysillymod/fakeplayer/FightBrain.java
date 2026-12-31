@@ -498,6 +498,11 @@ public class FightBrain {
     /** Jump, and once its feet are clear of the cell it left, put a block in it. */
     private boolean pillar(double up, boolean reachable, Direction toward) {
         this.buildTicks++;
+        if (reachable || this.bot.hurtTime > 0) {
+            this.endBuild(); // with blocks in its hand it can't hit back
+            this.buildCooldown = 40;
+            return false;
+        }
         this.pack.setForward(0.0F);
         this.pack.setStrafing(0.0F);
         this.pack.setSprinting(false);
@@ -661,10 +666,11 @@ public class FightBrain {
         // starts about six ticks after a jump; landing about twelve).
         float delay = this.bot.getCurrentItemAttackStrengthDelay();
         float ticksToFull = delay * (1.0F - this.bot.getAttackStrengthScale(0.0F));
-        if (onGround && this.tactics.crit() > 0.0F && distance < reach + 0.4 && distance > 1.2
-            && ticksToFull <= 7.0F && !this.bot.isInWater() && this.eatCooldown < 40
+        boolean piglins = onGround && ticksToFull <= 7.0F && distance < reach + 0.4 && this.pack.amongPiglins(target);
+        if (onGround && (piglins || this.tactics.crit() > 0.0F && distance > 1.2) && distance < reach + 0.4
+            && ticksToFull <= 7.0F && !this.bot.isInWater() && (piglins || this.eatCooldown < 40)
             && !this.pack.isRunning(ActionPack.Type.JUMP)
-            && this.random.nextFloat() < this.tactics.crit() / 4.0F) {
+            && (piglins || this.random.nextFloat() < this.tactics.crit() / 4.0F)) {
             this.critPlanned = true;
             this.pack.setSprinting(false);
             this.pack.start(ActionPack.Type.JUMP, ActionPack.Action.once());

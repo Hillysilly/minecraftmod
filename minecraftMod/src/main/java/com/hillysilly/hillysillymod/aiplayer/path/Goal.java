@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -227,6 +228,26 @@ public interface Goal {
             }
         };
     }
+
+    /**
+     * These eyes, and where each could be a moment from now. A corner of the blazes' own room is no cover: one of them drifts a step to
+     * the side, and there it stands. Round the bend of a tunnel is.
+     */
+    static List<Vec3> drifting(ServerLevel level, List<Vec3> eyes) {
+        List<Vec3> all = new ArrayList<>(eyes);
+        for (Vec3 eye : eyes) {
+            for (Vec3 step : DRIFT) {
+                Vec3 to = eye.add(step);
+                if (!blocked(level, eye, to)) {
+                    all.add(to);
+                }
+            }
+        }
+        return all;
+    }
+
+    Vec3[] DRIFT = {new Vec3(3.0, 0.0, 0.0), new Vec3(-3.0, 0.0, 0.0), new Vec3(0.0, 0.0, 3.0), new Vec3(0.0, 0.0, -3.0),
+        new Vec3(0.0, 2.0, 0.0)};
 
     private static boolean blocked(ServerLevel level, Vec3 from, Vec3 to) {
         return level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,

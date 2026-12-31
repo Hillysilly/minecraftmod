@@ -19,6 +19,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.npc.villager.AbstractVillager;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
@@ -268,7 +270,7 @@ public class ActionPack {
         if (entity instanceof AbstractVillager) {
             return true;
         }
-        if (!(entity instanceof NeutralMob) || !(entity instanceof Mob mob) || mob.getTarget() == this.player
+        if (!(entity instanceof NeutralMob || entity instanceof AbstractPiglin) || !(entity instanceof Mob mob) || mob.getTarget() == this.player
             || this.player.getLastHurtMob() == entity) {
             return false;
         }
@@ -277,8 +279,33 @@ public class ActionPack {
             && other instanceof Mob angry && angry.getTarget() == this.player);
     }
 
+    /** Whether a piglin of either kind that minds its own business is about, with a sword in hand: then every blow had better come from a jump. */
+    public boolean amongPiglins(Entity target) {
+        if (!this.player.getMainHandItem().canPerformAction(ToolActions.SWORD_SWEEP)) {
+            return false;
+        }
+        List<LivingEntity> near = this.player.level().getEntitiesOfClass(LivingEntity.class,
+            this.player.getBoundingBox().inflate(PIGLINS), entity -> entity.isAlive() && entity != this.player && entity != target);
+        return near.stream().anyMatch(entity -> (entity instanceof ZombifiedPiglin || entity instanceof AbstractPiglin)
+            && this.standsBy(entity, near));
+    }
+
+    private static final double PIGLINS = 6.0;
+
     /** One hit on this, if it is within reach. The server decides whether it lands. */
     public void hit(Entity entity) {
+        if (entity instanceof LivingEntity && !this.player.isInWater() && this.amongPiglins(entity)) {
+            if (this.player.onGround()) {
+                this.setSprinting(false);
+                if (!this.isRunning(Type.JUMP)) {
+                    this.start(Type.JUMP, Action.once());
+                }
+                return;
+            }
+            if (this.player.fallDistance <= 0.0) {
+                return; // on the way down it is a crit, and sweeps nobody
+            }
+        }
         if (this.wouldScratch(entity)) {
             return; // a moment later they stand differently
         }
@@ -692,6 +719,9 @@ public class ActionPack {
         }
         this.player.xxa = move.x;
         this.player.zza = move.y;
+        if (this.sneaking && !onVehicle && this.player.isInWater() && !this.player.getAbilities().flying) {
+            this.player.setDeltaMovement(this.player.getDeltaMovement().add(0.0, -0.04, 0.0)); // the client's goDownInWater
+        }
 
         boolean canSprint = !this.player.isMobilityRestricted()
             && (onVehicle || this.player.getFoodData().getFoodLevel() > 6 || this.player.getAbilities().mayfly);

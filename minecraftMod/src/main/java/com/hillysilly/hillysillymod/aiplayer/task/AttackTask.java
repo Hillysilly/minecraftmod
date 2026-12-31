@@ -1,5 +1,8 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.phys.Vec3;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Footing;
@@ -38,6 +41,9 @@ import java.util.Set;
 public final class AttackTask extends Task {
     /** Near enough, and in sight, for the fight brain. */
     private static final double ENGAGE = 7.0;
+    /** How far off it swims straight at a fish, and how far its sword reaches. */
+    private static final double CHASE = 16.0;
+    private static final double ARM = 3.0;
     /** Further than this, and the pathfinder gets it back. */
     private static final double DISENGAGE = 11.0;
     /** Ticks in a fight without either side being hurt before trying another way in. */
@@ -58,6 +64,9 @@ public final class AttackTask extends Task {
     private static final int SHOVE = 3;
     private @Nullable PathFollower firm;
     private int firmUntil;
+    private float firmHealth;
+    /** What walking to firm ground may cost: about two blows. Whatever keeps up with it is better hit back. */
+    private static final float TOLL = 3.0F;
     private int nextFooting;
     private boolean fighting;
     private int quiet;
@@ -81,8 +90,19 @@ public final class AttackTask extends Task {
         return this.target instanceof EnderDragon ? this.dragon : null;
     }
 
+    /** Whether it has broken off for the moment to heal behind something. */
+    public boolean takesCover() {
+        return this.flyer != null && this.flyer.takesCover();
+    }
+
     /** How near something on foot has to be to come before a blaze. */
     private static final double WALKERS = 7.0;
+    /** How near a blaze is when the potion against fire is due. */
+    private static final double BLAZES = 24.0;
+    /** One blaze is worth a potion against fire anywhere, if it is this badly hurt. */
+    private static final float SCORCHED = 10.0F;
+    private @Nullable Task drinking;
+    private int nextDrink;
     private @Nullable EndermanFight pillar;
     private int nextPillar;
     private String ending = "";
@@ -166,6 +186,16 @@ public final class AttackTask extends Task {
         if (this.recovers()) {
             return Status.RUNNING;
         }
+        if (!this.reflex && this.target != null && this.bot.getHealth() < BunkerTask.HURT && this.prey(this.target)) {
+            Mob thrower = this.bot.level().getEntitiesOfClass(Mob.class, this.bot.getBoundingBox().inflate(24.0),
+                mob -> mob.isAlive() && mob.getTarget() == this.bot && Danger.throwsTridents(mob)).stream().findFirst().orElse(null);
+            if (thrower != null) {
+                return this.failed("stopped with " + Math.round(this.bot.getHealth()) + " health left: a "
+                    + thrower.getName().getString() + " with a trident at " + thrower.blockPosition().toShortString()
+                    + " is after it, and every throw costs about 4. Get well away from that water and look for food somewhere else"
+                    + (this.killed > 0 ? "; killed " + this.killed : ""));
+            }
+        }
         if (this.hopeless) {
             return this.failed("stopped with " + Math.round(this.bot.getHealth()) + " health left, too hurt to go after more of them, and with "
                 + this.bot.getFoodData().getFoodLevel() + " food it doesn't heal: eat first (18 or more), then go on"
@@ -196,6 +226,9 @@ public final class AttackTask extends Task {
             this.dragon.tick();
             return Status.RUNNING;
         }
+        if (this.drinksAgainstFire()) {
+            return Status.RUNNING;
+        }
         if (FlyerFight.suits(this.target)) {
             Mob walker = this.walker();
             if (walker != null) {
@@ -214,10 +247,16 @@ public final class AttackTask extends Task {
             }
             if (this.flyer == null) {
                 Kit.readyForFight(this.bot);
-                this.flyer = new FlyerFight(this.bot, this.target);
+                this.flyer = new FlyerFight(this.bot, this.target, !this.reflex);
             }
             if (!this.flyer.tick()) {
+                String spent = this.flyer.spent();
+                if (spent != null) {
+                    return this.failed(spent + (this.killed > 0 ? "; killed " + this.killed : ""));
+                }
                 this.given.add(this.target.getId());
+                this.outOfReach = ". They hover where it can't walk, and it builds no bridge out to them, to be shot off it. They come down to "
+                    + "somebody standing low, on the floor by their spawner; else it takes arrows";
                 this.drop();
             }
             return Status.RUNNING;
@@ -249,6 +288,9 @@ public final class AttackTask extends Task {
             this.fighting = false;
             return Status.RUNNING;
         }
+        if (this.target instanceof AbstractFish && this.swimsAfter()) {
+            return Status.RUNNING;
+        }
         if (this.path == null) {
             Kit.readyForFight(this.bot);
             this.aimed = this.target.blockPosition();
@@ -258,6 +300,40 @@ public final class AttackTask extends Task {
             this.lastHealth = this.target.getHealth();
         }
         return this.fighting ? this.fight() : this.approach();
+    }
+
+    /**
+     * Whether this is the place for a potion that lasts three minutes: by the spawner, or when it is that or dying. Two in a
+     * corridor are not enough: it once spent two on strays far from the spawner, and had one rod to show for them.
+     */
+    private boolean worthPotion() {
+        return this.bot.healthLeft() <= SCORCHED || SpawnerTask.ofBlazes(this.bot, BLAZES);
+    }
+
+    /** A blaze has seen it, or is about to: the potion against fire, if it carries one, before the first ball comes. */
+    private boolean drinksAgainstFire() {
+        if (this.drinking == null) {
+            if (!(this.target instanceof Blaze) || this.bot.hasEffect(MobEffects.FIRE_RESISTANCE) || this.bot.tickCount < this.nextDrink
+                || this.bot.distanceTo(this.target) > BLAZES || !this.bot.hasLineOfSight(this.target)
+                || Kit.find(this.bot, Kit::isFireproof) < 0 || !this.worthPotion()) {
+                return false;
+            }
+            if (this.flyer != null) {
+                this.flyer.stop();
+            }
+            // Looking down, for the kind that is thrown.
+            this.drinking = new UseItemTask(this.bot, new ItemFilter("fire_resistance"), null, null, null, null, new Vec3(0.0, -1.0, 0.0), 0, 1);
+        }
+        if (this.drinking.tick() == Status.RUNNING) {
+            return true;
+        }
+        this.drinking.stop();
+        this.drinking = null;
+        this.nextDrink = this.bot.tickCount + 100;
+        if (this.bot.hasEffect(MobEffects.FIRE_RESISTANCE)) {
+            this.bot.tookFireproof(this.bot.getEffect(MobEffects.FIRE_RESISTANCE).getDuration() / 20);
+        }
+        return false;
     }
 
     /**
@@ -397,8 +473,12 @@ public final class AttackTask extends Task {
     /** Beside a drop into lava one hit is the end of it, so it takes the fight somewhere else first. True while going. */
     private boolean findFooting() {
         if (this.firm != null) {
-            if (this.bot.tickCount < this.firmUntil && this.firm.tick() == PathFollower.Status.MOVING) {
+            boolean caught = this.bot.getHealth() < this.firmHealth - TOLL;
+            if (!caught && this.bot.tickCount < this.firmUntil && this.firm.tick() == PathFollower.Status.MOVING) {
                 return true;
+            }
+            if (caught || this.bot.tickCount >= this.firmUntil) {
+                this.nextFooting = this.bot.tickCount + 200; // it would only set off again
             }
             this.firm.halt();
             this.firm = null;
@@ -430,6 +510,7 @@ public final class AttackTask extends Task {
         this.fighting = false;
         this.firm = new PathFollower(this.bot, Goal.near(spot, 1.0), PathOptions.WALK_ONLY).bold();
         this.firmUntil = this.bot.tickCount + 100;
+        this.firmHealth = this.bot.getHealth();
         return true;
     }
 
@@ -442,6 +523,36 @@ public final class AttackTask extends Task {
         this.ending = how + (this.picked > 0 ? "; picked up " + this.picked + " stack(s) on the way" : "");
         this.collecting = new CollectTask(this.bot, 16.0, PathOptions.WALK_ONLY);
         return Status.RUNNING;
+    }
+
+    /** A path leads to where a fish was. In the water with it in view, it swims straight at it and hits as soon as it can. */
+    private boolean swimsAfter() {
+        double distance = Math.sqrt(this.target.getBoundingBox().distanceToSqr(this.bot.getEyePosition()));
+        if (distance > (this.bot.isInWater() ? CHASE : ARM) || !this.bot.hasLineOfSight(this.target)) {
+            return false;
+        }
+        if (this.path != null) {
+            this.path.halt();
+            this.path = null;
+        }
+        this.bot.stopFighting();
+        this.fighting = false;
+        Kit.holdWeapon(this.bot);
+        this.bot.actions.lookAt(this.target.getBoundingBox().getCenter());
+        if (this.bot.isInWater()) {
+            this.bot.actions.setForward(distance > 1.0 ? 1.0F : 0.0F);
+            this.bot.actions.setSprinting(distance > 1.0);
+            double up = this.target.getBoundingBox().getCenter().y - this.bot.getEyeY();
+            if (Math.abs(up) > 0.3) { // the keys for up and down
+                this.bot.setDeltaMovement(this.bot.getDeltaMovement().add(0.0, up > 0.0 ? 0.04 : -0.04, 0.0));
+            }
+        } else {
+            this.bot.actions.setForward(0.0F);
+        }
+        if (distance <= ARM && this.bot.getAttackStrengthScale(0.5F) >= 0.9F) {
+            this.bot.actions.hit(this.target);
+        }
+        return true;
     }
 
     private Status approach() {
@@ -570,6 +681,8 @@ public final class AttackTask extends Task {
             this.target.getHealth(), this.bot.distanceTo(this.target)))
             + (this.target instanceof EnderDragon boss && !boss.getPhaseManager().getCurrentPhase().isSitting()
                 ? "; it is in the air, and this order waits near the middle for it to land, a minute or two each time: leave it running" : "")
+            + (this.target instanceof EnderDragon boss && boss.nearestCrystal != null
+                ? "; the end crystal at " + boss.nearestCrystal.blockPosition().toShortString() + " IS HEALING IT, 2 health a second" : "")
             + (this.killed > 0 ? ", " + this.killed + " killed" : "");
     }
 }

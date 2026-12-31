@@ -1,5 +1,6 @@
 package com.hillysilly.hillysillymod.aiplayer.task;
 
+import java.util.Comparator;
 import com.hillysilly.hillysillymod.aiplayer.AiPlayer;
 import com.hillysilly.hillysillymod.aiplayer.Kit;
 import com.hillysilly.hillysillymod.aiplayer.path.Goal;
@@ -12,6 +13,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.jspecify.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * Breaks a monster spawner it can see near by, before what comes out of it
@@ -44,8 +47,34 @@ public final class SpawnerTask extends Task {
         if (bot.getHealth() < WELL && !pressed || !Kit.canHarvest(bot, Blocks.STONE.defaultBlockState())) {
             return null;
         }
+        SpawnerFound found = find(bot, NEAR, data -> !data.contains("minecraft:blaze") && (!pressed || data.contains("minecraft:silverfish")));
+        return found == null ? null : new SpawnerTask(bot, found.pos(), found.data().contains("minecraft:silverfish") ? "silverfish" : "monster");
+    }
+
+    /** Whether it can see a spawner of blazes from here, no further off than this. */
+    static boolean ofBlazes(AiPlayer bot, double near) {
+        return find(bot, near, data -> data.contains("minecraft:blaze")) != null;
+    }
+
+    /** The nearest one of blazes, whether it can see it from here or has seen it before. */
+    static @Nullable BlockPos blazes(AiPlayer bot, double near) {
+        SpawnerFound found = find(bot, near, data -> data.contains("minecraft:blaze"));
+        if (found != null) {
+            return found.pos();
+        }
+        return bot.agent().sight().spawners(bot).stream()
+            .filter(pos -> pos.closerThan(bot.blockPosition(), near)
+                && bot.level().getBlockEntity(pos) instanceof SpawnerBlockEntity entity
+                && entity.saveWithoutMetadata(bot.level().registryAccess()).toString().contains("minecraft:blaze"))
+            .min(Comparator.comparingDouble(pos -> pos.distSqr(bot.blockPosition()))).orElse(null);
+    }
+
+    private record SpawnerFound(BlockPos pos, String data) {
+    }
+
+    private static @Nullable SpawnerFound find(AiPlayer bot, double near, Predicate<String> wanted) {
         BlockPos feet = bot.blockPosition();
-        int reach = (int) NEAR;
+        int reach = (int) near;
         for (int x = SectionPos.blockToSectionCoord(feet.getX() - reach); x <= SectionPos.blockToSectionCoord(feet.getX() + reach); x++) {
             for (int z = SectionPos.blockToSectionCoord(feet.getZ() - reach); z <= SectionPos.blockToSectionCoord(feet.getZ() + reach); z++) {
                 LevelChunk chunk = bot.level().getChunkSource().getChunkNow(x, z);
@@ -53,15 +82,14 @@ public final class SpawnerTask extends Task {
                     continue;
                 }
                 for (BlockEntity entity : chunk.getBlockEntities().values()) {
-                    if (!(entity instanceof SpawnerBlockEntity) || !entity.getBlockPos().closerThan(feet, NEAR)
+                    if (!(entity instanceof SpawnerBlockEntity) || !entity.getBlockPos().closerThan(feet, near)
                         || !Goal.bare(bot.level(), bot.getEyePosition(), entity.getBlockPos())) {
                         continue;
                     }
                     String data = entity.saveWithoutMetadata(bot.level().registryAccess()).toString();
-                    if (data.contains("minecraft:blaze") || pressed && !data.contains("minecraft:silverfish")) {
-                        continue;
+                    if (wanted.test(data)) {
+                        return new SpawnerFound(entity.getBlockPos().immutable(), data);
                     }
-                    return new SpawnerTask(bot, entity.getBlockPos().immutable(), data.contains("minecraft:silverfish") ? "silverfish" : "monster");
                 }
             }
         }

@@ -61,6 +61,8 @@ final class AiTools implements McpServer.ToolBox {
     /** Longest any tool may wait for the server thread. */
     private static final int PATIENCE = 20;
     private static final int VIEW = 24;
+    /** Characters on the strategist's scratchpad. */
+    private static final int PAGE = 6000;
 
     private final AiAgent agent;
     private final Role role;
@@ -129,6 +131,8 @@ final class AiTools implements McpServer.ToolBox {
     }
 
     private void planning(JsonArray tools) {
+        tools.add(tool("write_scratchpad", "Your planning page for the approach, which only you see and which outlasts your conversation. "
+            + "Replaces what is on it.", text("text!", "the whole page, at most " + PAGE + " characters")));
         tools.add(tool("set_goals", "Replace the list of goals, in order of importance.",
             strings("goals!", "each one checkable: \"have 3 iron ingots\", not \"get stronger\"")));
         tools.add(tool("set_goal_status", "Mark a goal.", number("goal!", "its number"),
@@ -165,7 +169,8 @@ final class AiTools implements McpServer.ToolBox {
         tools.add(tool("set_goal_status", "Mark a goal once it is really done, or blocked.",
             number("goal!", "its number"), text("status!", "active, done, or blocked: why")));
         tools.add(tool("feel_about", "Make up your mind about a player, over what they said or did. It is kept, and "
-            + "you see it from then on. An enemy you may attack, by name, until you make up or kill them.",
+            + "you see it from then on. An enemy you may attack, by name, until you make up or kill them: "
+            + "for a duel they ask for, too. So you may whoever hit or killed you in the last ten minutes, without this.",
             text("player!", "their name"), text("feeling!", "friend, neutral, wary or enemy"),
             text("why!", "what they said or did, in a few words")));
         tools.add(tool("ask_strategist", "Ask for a new plan: the plan is finished, isn't working, or something big "
@@ -177,7 +182,7 @@ final class AiTools implements McpServer.ToolBox {
         List<JsonObject> orders = new ArrayList<>();
         orders.add(order("goto", "Go somewhere. Finds its own way: jumps, swims, and unless dig is false also mines, "
                 + "bridges and pillars with cheap blocks. Long trips are fine.",
-            place("x"), place("y (leave out for ground level)", "y"), place("z"),
+            place("x"), place("y (leave out for ground level; always give it in the Nether, which has none: you end up on any floor of it)", "y"), place("z"),
             text("target", "instead of x/z: a player's name, or #id of a creature"),
             number("range", "how many blocks off still counts as there; default 1"),
 
@@ -204,12 +209,15 @@ final class AiTools implements McpServer.ToolBox {
             number("height", "tunnel; default 2"), place("to_y"), number("branch", "strip: side tunnel length; 6"),
             number("spacing", "strip: blocks between side tunnels; 3"),
             place("x1"), place("y1"), place("z1"), place("x2"), place("y2"), place("z2"), offsets()));
-        orders.add(order("collect_items", "Pick up everything lying around.", number("radius", "default 16")));
+        orders.add(order("collect_items", "Pick up everything lying around, but for what you threw away yourself.",
+            number("radius", "default 16"), text("back", "an item id: something you threw away and want back after all")));
         orders.add(order("attack", "Fight through a list of targets, most important kind first. Gets to them, fights "
                 + "with your tactics, uses your best weapon and armour by itself.",
             strings("targets!", "#id, a kind like zombie, a player's name, hostile for any monster, or end_crystal: shot, or "
                 + "without arrows broken by hand from behind cover, all by itself"),
-            number("count", "how many to kill; default all"), number("radius", "how far to look; default 32, or 96 for a #id")));
+            number("count", "how many to kill; default all. Order the whole number you need at once: it takes them one at a time, eats "
+                + "and rests in between, picks up what they drop and goes on to the next. An order for each only adds waiting"),
+            number("radius", "how far to look; default 32, or 96 for a #id")));
         orders.add(order("retreat", "Run from everything that is after you.", number("distance", "default 24")));
         orders.add(order("shelter", "Dig in: finds dry ground close by, digs a hole three deep, closes it overhead and stays "
                 + "until morning (by day: until healed). With a pickaxe and 10 or more health it uses the night to dig a "
@@ -251,7 +259,7 @@ final class AiTools implements McpServer.ToolBox {
             flag("anyway", "into a bastion though you are not fit for it")));
         orders.add(order("enter_portal", "Go through the nearest lit portal, Nether or End, within 48 blocks. "
                 + "Checks first that you are packed for the Nether.",
-            flag("anyway", "go to the Nether without what it says is missing")));
+            flag("anyway", "go to the Nether without what it says is missing, or leave it hurt at night or with food still cooking")));
         orders.add(order("explore", "Walk one way until you see something you are looking for. Much better than goto "
                 + "for finding things.",
             strings("find!", "blocks (coal_ore, #logs, lava), creatures (cow, enderman), structures (village, "
@@ -296,6 +304,12 @@ final class AiTools implements McpServer.ToolBox {
         orders.add(order("breed", "Feed grown animals within 32 blocks two by two, so that there are more: food that never runs out.",
             text("animal!", "cow or sheep (wheat), pig (carrot, potato), chicken (seeds)"),
             number("pairs", "how many pairs; default 1")));
+        orders.add(order("barter", "Give gold ingots to the piglins within 24 blocks, one each at a time, and pick up what they throw back. "
+                + "One takes 6 seconds over an ingot, so the more piglins the quicker. Digs a hole two deep first and throws gold in, so that they come and "
+                + "can't wander off again, and makes ingots of your nuggets. Wear a piece of gold armour. One ingot in 29 brings fire resistance.",
+            number("count", "how many gold_ingot at most; default all"),
+            text("until", "stop once you carry this, such as fire_resistance"), number("until_count", "how many of that; default 1"),
+            flag("pit", "false: leave them where they stand")));
         orders.add(order("sail", "Go by boat as near to a place as the water leads, and take the boat along again. The way to cross seas "
                 + "and follow rivers: faster than running, costs no food. Uses a boat you carry or crafts one (5 planks).",
             number("x!", ""), number("z!", "")));
@@ -305,7 +319,7 @@ final class AiTools implements McpServer.ToolBox {
         orders.add(order("dive", "Dive for one block under water, up to 20 blocks down (64 with water_breathing): takes everything out of "
                 + "it if it is a chest, mines it otherwise, and comes back up in time, as often as it takes.",
             number("x!", ""), number("y!", ""), number("z!", "")));
-        orders.add(order("equip", "Hold an item, or put on your best armour.",
+        orders.add(order("equip", "Hold an item, put on a piece of armour, or put on your best armour.",
             text("item!", "an item id, or \"armor\"")));
         orders.add(order("eat", "Eat until full. You also do this by reflex when hungry and safe."));
         JsonObject steps = property("array", "steps", "instead of a saved one: the steps themselves");
@@ -385,6 +399,14 @@ final class AiTools implements McpServer.ToolBox {
                 yield Result.ok("Goals set.");
             }
             case "set_goal_status" -> this.goalStatus(arguments);
+            case "write_scratchpad" -> {
+                String text = string(arguments, "text");
+                if (text.length() > PAGE) {
+                    yield Result.problem("That is " + text.length() + " characters and " + PAGE + " fit. Leave out what no longer matters.");
+                }
+                memory.setScratchpad(text);
+                yield Result.ok("Written.");
+            }
             case "set_plan" -> {
                 memory.setPlan(string(arguments, "plan"));
                 this.agent.planned();
@@ -538,13 +560,16 @@ final class AiTools implements McpServer.ToolBox {
     /** What would make this hunt much safer and is not there: said when it matters, since nobody remembers it from the instructions. */
     private static String unprepared(AiPlayer bot, List<String> targets) {
         int meals = Risk.meals(bot);
-        if (meals < 6 && targets.stream().anyMatch(target -> target.contains("blaze"))) {
-            return " Note: you carry " + meals + " meal" + (meals == 1 ? "" : "s") + ". One fireball costs about 8 health with the burning, and you heal on nothing less than "
+        boolean blazes = targets.stream().anyMatch(target -> target.contains("blaze"));
+        String potion = !blazes || Kit.find(bot, Kit::isFireproof) < 0 ? "" : " Your potion of fire resistance gets used by itself, one bottle at a time: in sight of "
+            + "the blaze spawner, or when you are badly hurt. It lasts three minutes, and the rods are at the spawner.";
+        if (meals < 6 && blazes) {
+            return potion + " Note: you carry " + meals + " meal" + (meals == 1 ? "" : "s") + ". One fireball costs about 8 health with the burning, and you heal on nothing less than "
                 + "18 food, so blazes by their spawner take 6 to 10 meals. Without them, stop after the few that are here and get food first: "
                 + "hoglins and their pork are the nearest in the Nether.";
         }
         if (targets.stream().noneMatch(target -> target.contains("enderman")) || Kit.count(bot, stack -> stack.is(ItemTags.BOATS)) > 0) {
-            return "";
+            return potion;
         }
         int planks = Kit.count(bot, stack -> stack.is(ItemTags.PLANKS)) + 4 * Kit.count(bot, stack -> stack.is(ItemTags.LOGS));
         return " Note: you carry no boat. With one, the body traps an enderman in it and hardly gets hurt; without, two of them can kill it. "
@@ -642,7 +667,8 @@ final class AiTools implements McpServer.ToolBox {
                     }
                     this.agent.think(true); // nobody gave it anything to do, so it may as well do this
                 }
-                this.agent.askStrategist("The operator asks: " + string(arguments, "why"));
+                this.agent.askStrategist("The operator asks: " + string(arguments, "why")
+                    + " (It has no sense of time: for how long anything took, go by \"By the clock\" below.)");
                 yield Result.ok("Asked. A new plan will come with a later update.");
             }
             default -> Result.problem("There is no tool called " + tool + ".");
@@ -674,7 +700,7 @@ final class AiTools implements McpServer.ToolBox {
             if (!this.agent.mayFight(player)) {
                 return this.agent.quarrels() == AiAgent.Quarrels.NEVER
                     ? "Your owner doesn't let you attack players who haven't hit you."
-                    : name + " is not your enemy. Attack a player only over something they said or did: feel_about first.";
+                    : name + " is not your enemy. Attack a player only over something they said or did, or if they ask for a fight: feel_about enemy first.";
             }
             if (player.isCreative() || player.isSpectator()) {
                 return name + " is in " + player.gameMode().getName() + " mode, so nothing you do can hurt them.";

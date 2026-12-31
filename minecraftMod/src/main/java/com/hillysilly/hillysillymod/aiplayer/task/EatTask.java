@@ -11,8 +11,16 @@ public final class EatTask extends Task {
 
     private int ticks;
 
+    private boolean ordered;
+
     public EatTask(AiPlayer bot) {
         super(bot);
+    }
+
+    /** Told to eat, it eats rotten flesh too if there is nothing else, which it keeps for need when it is up to itself. */
+    EatTask ordered() {
+        this.ordered = true;
+        return this;
     }
 
     @Override
@@ -27,6 +35,9 @@ public final class EatTask extends Task {
             return Status.RUNNING;
         }
         int slot = Kit.foodSlot(this.bot);
+        if (slot < 0 && this.ordered) {
+            slot = Kit.find(this.bot, stack -> stack.is(Items.ROTTEN_FLESH));
+        }
         if (slot < 0) {
             return this.ticks > 1 ? this.done("ate all its food") : this.failed(Kit.find(this.bot, stack -> stack.is(Items.CHICKEN)) >= 0
                 ? "it has only raw chicken, which can poison it: smelt it first (a furnace takes 8 cobblestone), or use_item chicken if it is starving"
